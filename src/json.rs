@@ -12,7 +12,7 @@ pub enum Value {
 }
 
 impl Value {
-    pub fn object<const N: usize>(entries: [(&str, Value); N]) -> Self {
+    pub fn object<'a>(entries: impl IntoIterator<Item = (&'a str, Value)>) -> Self {
         Self::Object(entries.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 

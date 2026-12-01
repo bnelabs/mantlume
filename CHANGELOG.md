@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.5
+
+- Added the Glen Roy whole-rock path using the published Durham University XRF mean for Leven Schist. Its offline grid contains 12,231 converged MAGEMin metapelite equilibria, with coexisting mineral, fluid and melt amounts where stable.
+- Added mass-balanced interpolation within consistent assemblages and explicit boundary flags where the supporting equilibria differ. The app shows phase amounts along the burial and exhumation path and links the result to the mapped study site.
+- Added the same path workflow in the CLI and MCP, with the measured oxide data, modeled bulk, source equilibria and local thin-section comparison in the result.
+
 ## 0.2.0-alpha.4
 
 - Added a mapped metamorphic scenario that uses prescribed burial and exhumation, lithostatic pressure and thermal relaxation to calculate andalusite, kyanite and sillimanite equilibrium.

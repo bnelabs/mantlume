@@ -1016,13 +1016,19 @@ fn simulation(ui: &mut Ui, state: &State, layout: &Layout) {
         Action::Experiment,
         false,
     );
+    ui.button(
+        Rect::new(x, y + 263., w, 34.),
+        "Glen Roy whole-rock",
+        Action::WholeRockExample,
+        false,
+    );
     ui.link(
-        Rect::new(x, y + 267., w, 29.),
+        Rect::new(x, y + 309., w, 29.),
         "Model assumptions ↗",
         Action::Guide(2),
     );
-    ui.heading("METHOD", x, y + 324.);
-    ui.text("Activity-corrected equilibrium speciation and adaptive implicit integration of a saturation-driven rate law.", x, y + 350., w, 123.);
+    ui.heading("METHOD", x, y + 366.);
+    ui.text("Activity-corrected equilibrium speciation and adaptive implicit integration of a saturation-driven rate law.", x, y + 392., w, 123.);
 
     let x = middle.x() + 24.;
     let y = middle.y() + 23.;

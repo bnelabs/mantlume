@@ -85,6 +85,7 @@ enum Action {
     Scrub,
     Edit,
     Experiment,
+    WholeRockExample,
     MappedExperiment,
     Import,
     OfflineLayers,
@@ -692,6 +693,7 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
         " " => Action::Play,
         "f" | "F" => Action::Search,
         "c" | "C" if with_state(|s| s.mode == Mode::Simulation) => Action::Experiment,
+        "g" | "G" if with_state(|s| s.mode == Mode::Simulation) => Action::WholeRockExample,
         "c" | "C" if with_state(|s| s.mode == Mode::Atlas && s.selected_study().is_some()) => {
             Action::MappedExperiment
         }
@@ -710,6 +712,10 @@ fn perform(view: Obj, action: Action) {
         Action::Search => search(),
         Action::Edit => edit(),
         Action::Experiment => compare_experiment(),
+        Action::WholeRockExample => match crate::json::parse(crate::whole_rock::EXAMPLE) {
+            Ok(request) => edit_experiment(request),
+            Err(err) => experiment_notice("Open experiment", &err),
+        },
         Action::MappedExperiment => {
             if let Some(request) =
                 with_state(|state| state.selected_study().map(|study| study.request.clone()))
@@ -1145,7 +1151,7 @@ fn pack_records(lat: f64, lon: f64) {
 }
 
 fn compare_experiment() {
-    use crate::{experiment, metamorphic, petrology, sulfate};
+    use crate::{experiment, metamorphic, petrology, sulfate, whole_rock};
     let _pool = Pool::new();
     let Some(choice) = choose(
         "Compare geochemical scenarios",
@@ -1154,6 +1160,7 @@ fn compare_experiment() {
             "Buffered calcite".into(),
             "Sulfate mixing and mineral equilibrium".into(),
             "Apollo trace-element petrology".into(),
+            "Glen Roy whole-rock assemblage".into(),
             "Metamorphic pressure–temperature path".into(),
             "Use current calcite water inputs".into(),
             "Open an experiment JSON".into(),
@@ -1165,8 +1172,9 @@ fn compare_experiment() {
         0 => crate::json::parse(experiment::EXAMPLE),
         1 => crate::json::parse(sulfate::EXAMPLE),
         2 => crate::json::parse(petrology::EXAMPLE),
-        3 => crate::json::parse(metamorphic::EXAMPLE),
-        4 => crate::json::parse(experiment::EXAMPLE).map(|mut request| {
+        3 => crate::json::parse(whole_rock::EXAMPLE),
+        4 => crate::json::parse(metamorphic::EXAMPLE),
+        5 => crate::json::parse(experiment::EXAMPLE).map(|mut request| {
             let (inputs, source) = with_state(|state| {
                 let input = state.run.input;
                 let source = state
@@ -1205,7 +1213,7 @@ fn compare_experiment() {
 }
 
 fn edit_experiment(request: Value) {
-    use crate::{experiment, metamorphic};
+    use crate::{experiment, metamorphic, whole_rock};
     let _pool = Pool::new();
     let Some(text) = experiment_editor(&request.encode_pretty()) else {
         return;
@@ -1220,7 +1228,11 @@ fn edit_experiment(request: Value) {
             return;
         }
     };
-    let save = if result.get("format").and_then(Value::text) == Some(metamorphic::RESULT_FORMAT) {
+    let format = result.get("format").and_then(Value::text);
+    let save = if matches!(
+        format,
+        Some(metamorphic::RESULT_FORMAT | whole_rock::RESULT_FORMAT)
+    ) {
         let formation = result
             .get("formation")
             .and_then(|value| value.get("name"))
@@ -1239,12 +1251,17 @@ fn edit_experiment(request: Value) {
             .and_then(|value| value.get("mineral"))
             .and_then(Value::text)
             .unwrap_or("Al₂SiO₅");
-        match metamorphic_view::show(
-            &result,
-            &format!(
+        let whole_rock = format == Some(whole_rock::RESULT_FORMAT);
+        let note = if whole_rock {
+            format!(
+                "{formation} · Durham University XRF mean\nModeled equilibrium using the pinned water and oxidation assumptions."
+            )
+        } else {
+            format!(
                 "{formation} · {sample} · {mode:.2} vol% {mineral}\nEquilibrium in a closed Al₂SiO₅ pool along the prescribed path."
-            ),
-        ) {
+            )
+        };
+        match metamorphic_view::show(&result, &note, whole_rock) {
             1000 => true,
             1001 => {
                 if let Some(request) = result.get("request")

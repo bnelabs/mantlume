@@ -12,6 +12,7 @@ mod petrology;
 mod raster;
 mod science;
 mod sulfate;
+mod whole_rock;
 
 #[cfg(target_os = "macos")]
 mod native;

@@ -1,6 +1,6 @@
 # Scenario experiments
 
-Open **Simulation → Compare scenarios** in Mantlume. Choose buffered calcite, sulfate mineral equilibrium, Apollo trace-element petrology or a metamorphic pressure–temperature path. Start with a built-in example, reuse your current calcite water inputs, or open an experiment JSON file. Edit and run cases in the app, then save the full JSON report.
+Open **Simulation → Compare scenarios** in Mantlume. Choose buffered calcite, sulfate mineral equilibrium, Apollo trace-element petrology, a metamorphic pressure–temperature path or the Glen Roy whole-rock assemblage. Start with a built-in example, reuse your current calcite water inputs, or open an experiment JSON file. Edit and run cases in the app, then save the full JSON report.
 
 The same computation is available with the CLI and local MCP. An AI harness can build case lists, inspect installed layers, submit comparisons, and explain changed outcomes. The solver, data lookup and file-based workflow run offline. See the provider's terms for how an online harness handles data sent to it. [Harness setup](Agent-Integration.md)
 
@@ -79,3 +79,15 @@ The built-in Scotland case identifies Leven Schist Formation at a published Glen
 | `steps_per_segment` | Optional integer 4–64, default 24. Denser output narrows resolved switch brackets. |
 
 At the example's initial waypoint the stable phase is andalusite. Burial to 24 km increases pressure to 0.647 GPa with a temperature of about 496 °C, favoring kyanite. Continued heating at the same depth reaches about 675 °C and favors sillimanite. The exhumed and cooled end of the path returns to andalusite in equilibrium. The depths, times, geotherm and density characterize an illustrative path. The result describes a closed Al₂SiO₅ mineral pool in the schist. A natural rock can retain minerals from earlier conditions and exchange Al and Si with other phases. [Equations, domain and lab comparisons](Methods.md#formation-bound-metamorphic-path)
+
+## Glen Roy whole-rock assemblages
+
+Open **Simulation → Glen Roy whole-rock** to edit the burial, heating and exhumation path and run the assemblage calculation.
+
+```sh
+mantlume experiment examples/glen-roy-whole-rock-path.json glen-roy-assemblages.json
+```
+
+This path reuses the Leven Schist Formation and the illustrative burial and exhumation history. Its bulk chemistry is the published regional mean for Glen Roy metapelite. The report preserves the original oxide values, the normalized modeled bulk and the observed UGR0 and UGR1 mineral modes. The chart and `phases` fields show the modeled minerals together, with weight percentages and oxide contributions. The Glasgow observations are thin-section volume percentages recorded separately from the calculations. [Durham XRF study](https://doi.org/10.1144/gsjgs.139.1.0071) · [Glasgow mineral modes](https://doi.org/10.1111/jmg.12467)
+
+Edit the burial depths, timing, density and thermal parameters or supply a temperature at each waypoint. The equilibrium grid covers 0.20–1.00 GPa and 420–720 °C. `bulk_reference` pins the measured composition and the H₂O and iron assumptions used to prepare that grid. Every frame carries a reference state, a mass-balanced interpolation or a phase-boundary bracket. A boundary frame returns the neighboring assemblages and their respective phase amounts. The chart leaves these intervals blank. [Equilibrium method and scope](Methods.md#glen-roy-whole-rock-equilibria)

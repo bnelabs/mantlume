@@ -5,7 +5,7 @@ use crate::export::{PARAMETERS, parse_scenario, run_json, scenario_fields};
 use crate::json::{Value, parse};
 use crate::packs::{self, Pack};
 use crate::science::{Scenario, simulate};
-use crate::{aluminosilicate, metamorphic, petrology, sulfate};
+use crate::{aluminosilicate, metamorphic, petrology, sulfate, whole_rock};
 use std::io::{self, BufRead, Write};
 use std::sync::OnceLock;
 
@@ -60,11 +60,13 @@ fn tool_list() -> Value {
         tool("reference_sulfate_experiment", "Return editable water-mixing and sulfate equilibrium cases.", schema(Value::object([]))),
         tool("reference_trace_petrology_experiment", "Return the Apollo 15 trace chemistry and experimental mineral–melt partition example.", schema(Value::object([]))),
         tool("reference_metamorphic_path", "Return the mapped Leven Schist Formation path at Glen Roy with a measured modal sample and editable tectonic inputs.", schema(Value::object([]))),
+        tool("reference_whole_rock_path", "Return the Glen Roy whole-rock XRF scenario with an editable tectonic pressure–temperature path.", schema(Value::object([]))),
         tool("simulate_calcite", "Integrate a buffered calcite trajectory at 25 degrees Celsius. Uses a fixed pH and ionic strength and returns molal concentrations.", schema(Value::Object(params))),
         tool("run_calcite_experiment", "Compare local water–calcite runs with temperature and optional version-pinned Earth atlas evidence.", experiment_args(experiment_input_schema())),
         tool("run_sulfate_experiment", "Solve aqueous sulfate equilibrium with gypsum, anhydrite, barite and celestite.", experiment_args(example_schema(sulfate::FORMAT, "reference_sulfate_experiment", &[("waters", "array"), ("cases", "array")], &[]))),
         tool("run_trace_petrology_experiment", "Compare batch melting, fractional melting and Rayleigh crystallization using trace chemistry and mineral/melt coefficients.", experiment_args(example_schema(petrology::FORMAT, "reference_trace_petrology_experiment", &[("body", "string"), ("starting_material", "object"), ("partition_data", "array"), ("cases", "array")], &[]))),
         tool("run_metamorphic_path", "Calculate the stable Al₂SiO₅ minerals along a tectonic pressure–temperature path for a mapped formation and measured mineral pool.", experiment_args(example_schema(metamorphic::FORMAT, "reference_metamorphic_path", &[("site", "object"), ("formation", "object"), ("material", "object"), ("tectonics", "object")], &[("steps_per_segment", "integer")]))),
+        tool("run_whole_rock_path", "Evaluate stable phase assemblages and mass fractions along a tectonic path for the pinned Glen Roy bulk. Results distinguish reference points, interpolated amounts and mixed-assemblage boundaries.", experiment_args(example_schema(whole_rock::FORMAT, "reference_whole_rock_path", &[("site", "object"), ("formation", "object"), ("bulk_reference", "string"), ("tectonics", "object")], &[("steps_per_segment", "integer")]))),
         tool("inspect_calcite", "Read published unit cell vectors in angstroms and symmetry-expanded atom positions.", schema(Value::object([]))),
     ]))])
 }
@@ -245,6 +247,16 @@ pub fn sources() -> Value {
                 "UGR0 and UGR1 sillimanite thin-section modal measurements and sample locality.",
             ),
             source(
+                "Lambert, Holland and Winchester · Durham University XRF",
+                "https://doi.org/10.1144/gsjgs.139.1.0071",
+                "Published Table 1 mean whole-rock chemistry of Leven Schists from Glen Roy.",
+            ),
+            source(
+                "White et al. · metapelite activity–composition models",
+                "https://doi.org/10.1111/jmg.12095",
+                "Mn-bearing rock-forming mineral models used by the Glen Roy whole-rock equilibrium grid.",
+            ),
+            source(
                 "Holland and Powell · Cambridge and Melbourne",
                 aluminosilicate::SOURCE,
                 "Published thermodynamic data and equations for three Al₂SiO₅ polymorphs.",
@@ -308,10 +320,12 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
         "reference_sulfate_experiment" => parse(sulfate::EXAMPLE),
         "reference_trace_petrology_experiment" => parse(petrology::EXAMPLE),
         "reference_metamorphic_path" => parse(metamorphic::EXAMPLE),
+        "reference_whole_rock_path" => parse(whole_rock::EXAMPLE),
         "run_calcite_experiment" => invoke_experiment(args, experiment::run_calcite),
         "run_sulfate_experiment" => invoke_experiment(args, sulfate::run),
         "run_trace_petrology_experiment" => invoke_experiment(args, petrology::run),
         "run_metamorphic_path" => invoke_experiment(args, metamorphic::run),
+        "run_whole_rock_path" => invoke_experiment(args, whole_rock::run),
         "simulate_calcite" => {
             let run = simulate(parse_scenario(args)?, 81).map_err(|e| e.to_string())?;
             Ok(run_json(&run))

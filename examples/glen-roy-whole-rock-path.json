@@ -1,0 +1,28 @@
+{
+  "format": "mantlume-whole-rock-path/1",
+  "site": {"latitude": 56.9937284, "longitude": -4.68949223},
+  "formation": {
+    "reference": "bgs-glen-roy-50k",
+    "version": "9.25",
+    "feature_id": 365520,
+    "unit_code": "DALS"
+  },
+  "bulk_reference": "glen-roy-leven-xrf-1982-mp-v1",
+  "tectonics": {
+    "source": "Illustrative crustal burial, thermal relaxation and exhumation using the same path as the Glen Roy aluminosilicate comparison.",
+    "density_kg_m3": 2750,
+    "thermal": {
+      "initial_temperature_c": 465,
+      "surface_temperature_c": 12,
+      "geotherm_c_per_km": 28,
+      "relaxation_myr": 2.5
+    },
+    "knots": [
+      {"name": "Initial crustal level", "elapsed_myr": 0, "depth_km": 12},
+      {"name": "After tectonic burial", "elapsed_myr": 1.5, "depth_km": 24},
+      {"name": "Heating at depth", "elapsed_myr": 9, "depth_km": 24},
+      {"name": "After exhumation", "elapsed_myr": 13, "depth_km": 14}
+    ]
+  },
+  "steps_per_segment": 24
+}

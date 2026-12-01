@@ -1,0 +1,57 @@
+{
+  "id": "glen-roy-leven-xrf-1982-mp-v1",
+  "name": "Glen Roy Leven Schist whole-rock mean",
+  "formation_code": "DALS",
+  "assay": {
+    "source": "Lambert, Holland and Winchester (1982), Table 1, Leven Schists — Glen Roy column",
+    "doi": "https://doi.org/10.1144/gsjgs.139.1.0071",
+    "table_url": "https://citeseerx.ist.psu.edu/document?doi=1ae6dda352c4dbd4a593fd1c2cab698d4c2e8a48&repid=rep1&type=pdf#page=4",
+    "survey_url": "https://webapps.bgs.ac.uk/memoirs/docs/B01905.html",
+    "method": "Whole-rock XRF at Durham University, Philips PW 1212",
+    "sampling": "Regional mean for the Leven Schist Formation. The BGS Glen Roy memoir lists 20 analyses.",
+    "wt_percent": {
+      "SiO2": 60.57,
+      "Al2O3": 23.02,
+      "Fe2O3_total": 6.01,
+      "MgO": 1.87,
+      "CaO": 0.83,
+      "Na2O": 1.92,
+      "K2O": 4.78,
+      "TiO2": 0.81,
+      "MnO": 0.08,
+      "P2O5": 0.12
+    },
+    "titania_crosscheck": "The primary paper gives TiO2 0.81 wt%. The BGS online transcription reads 8.81 wt%."
+  },
+  "assumptions": {
+    "water_g_added_to_reported_dry_oxide_basis": 3.0,
+    "ferric_fraction_of_total_iron": 0.10,
+    "excluded_from_equilibrium": ["P2O5", "trace elements"],
+    "system": "Closed modelled bulk, retained melt and fluid, no fractionation",
+    "atlas_join": "Formation-scale link to Leven Schist at the Glen Roy study site. UGR0 and UGR1 provide independent petrography."
+  },
+  "observed_petrography": {
+    "source": "Dempster, Gilmour and Chung (2019), Table 1, University of Glasgow",
+    "doi": "https://doi.org/10.1111/jmg.12467",
+    "license": "CC BY",
+    "units": "vol%",
+    "UGR0": {"muscovite": 39.3, "quartz": 23, "plagioclase": 12, "biotite": 11.9, "garnet": 8.6, "staurolite": 2.1, "sillimanite": 1.6, "opaques": 0.7, "chlorite": 0.5, "rutile": 0.2},
+    "UGR1": {"muscovite": 40, "quartz": 27.8, "plagioclase": 12.2, "biotite": 14.1, "garnet": 4.4, "staurolite": "trace", "sillimanite": 0.1, "opaques": 0.7, "chlorite": 0.5, "rutile": null}
+  },
+  "engine": {
+    "reference": "MAGEMin 2.1.0",
+    "reference_release": "https://github.com/ComputationalThermodynamics/MAGEMin/releases/tag/v2.1.0",
+    "reference_method": "https://doi.org/10.1029/2022GC010427",
+    "database": "mp",
+    "endmembers": "tc_ds62",
+    "endmember_source": "https://doi.org/10.1111/j.1525-1314.2010.00923.x",
+    "solution_models": ["https://doi.org/10.1111/jmg.12071", "https://doi.org/10.1111/jmg.12095"],
+    "components": ["SiO2", "Al2O3", "CaO", "MgO", "FeO", "K2O", "Na2O", "TiO2", "O", "MnO", "H2O"]
+  },
+  "grid": {
+    "pressure_gpa": {"start": 0.2, "step": 0.01, "count": 81},
+    "temperature_c": {"start": 420.0, "step": 2.0, "count": 151},
+    "format": "MTLPT001",
+    "sha256": "9ab2d33108b2eba97fb7ba3fa3d60b8e717e4b9b570ade3f2e188bc352906f88"
+  }
+}

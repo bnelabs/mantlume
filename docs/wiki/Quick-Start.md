@@ -15,6 +15,8 @@ Use **Simulation → Compare scenarios** or press **C** in the Simulation worksp
 
 Choose **Metamorphic pressure–temperature path** and run the Glen Roy example. Read the numbered path on the diagram and compare the stable phases at each waypoint. **Show site in Atlas** centers the globe on the field locality and attaches the run inputs to that point for the session. [Glen Roy inputs and interpretation](Scenario-Experiments.md#formation-bound-metamorphic-path)
 
+Open **Simulation → Glen Roy whole-rock** or press **G** in Simulation to use the published whole-rock XRF mean. The chart stacks phase amounts along the path, with pressures, temperatures and coexisting phases listed by waypoint. The result links back to the same BGS formation and exports full component balances. [Whole-rock example](Scenario-Experiments.md#glen-roy-whole-rock-assemblages)
+
 ## Bring your own data
 
 Use **Import** with a UTF-8 CSV. A named point requires `name`, `latitude` and `longitude`. The optional `source` records the laboratory, field notebook or persistent identifier. For calcite calculations include `ph`, `calcium_molkg` and `carbon_molkg` together. Calcium and carbon mean total dissolved calcium and total dissolved inorganic carbon in mol/kg water. Leave all three empty for a location-only row.

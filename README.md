@@ -6,18 +6,18 @@ Explore Earth in geological context, compare it with the Moon and Mars, and carr
 
 ![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
-## What works in v0.2.0-alpha.4
+## What works in v0.2.0-alpha.5
 
 | Workspace | Capability |
 | --- | --- |
 | Atlas | Rotate and zoom eight bodies. On Earth, overlay global lithology, plate boundaries, land elevation and ocean bathymetry displays, 2025 earthquakes and historical significant-eruption locations. Inspect mapped units on the Moon and Mars, lunar structures and named planetary features. |
 | Offline packs | Install optional global geology and elevation for Earth, the Moon and Mars, plus finer surveys for Australia, Ireland, the United Kingdom and Hawaiʻi. Inspect original unit names, structures and grid values at coordinates. |
-| Simulation | Compare nonlinear calcite kinetics, aqueous sulfate mineral equilibrium and igneous trace-element redistribution. Follow a mapped metamorphic sample through burial, heating and exhumation on a pressure–temperature diagram. |
+| Simulation | Compare nonlinear calcite kinetics, aqueous sulfate mineral equilibrium and igneous trace-element redistribution. Follow a mapped rock through burial, heating and exhumation and inspect coexisting minerals and phase amounts for the measured Glen Roy whole-rock mean. |
 | Crystals | Orbit a published calcite unit cell and its carbonate group in a 3D viewer. Switch to a labeled sketch or export the conventional cell as OBJ. |
 | Import and export | Bring local CSV samples and georeferenced display images into a session. Export Excel, CSV, PDF, reproducible JSON, AVI or OBJ. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. The metamorphic example links a British Geological Survey formation query to University of Glasgow mineral measurements and Holland and Powell thermodynamics. The other examples use USGS aqueous data, NASA's measured Apollo 15 sample chemistry and University of Münster mineral–melt experiments. [Current app and model inputs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.4) · [Earth survey packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global and planetary packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
+The base app includes whole-body overview products. Install survey packs for finer geology and named formations. The Glen Roy whole-rock example links a British Geological Survey map record to Durham University XRF and metapelite phase equilibria computed with MAGEMin. The other examples use USGS aqueous data, NASA's measured Apollo 15 sample chemistry and University of Münster mineral–melt experiments. [Current app and model inputs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.5) · [Earth survey packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global and planetary packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
 
 ## Start on macOS
 

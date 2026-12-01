@@ -16,7 +16,7 @@ pub(crate) const MIN_P: f64 = 0.1;
 pub(crate) const MAX_P: f64 = 1.2;
 pub(crate) const MIN_T: f64 = 400.0;
 pub(crate) const MAX_T: f64 = 800.0;
-const GRAVITY_M_S2: f64 = 9.80665;
+pub(crate) const GRAVITY_M_S2: f64 = 9.80665;
 
 fn formation_and_material(request: &Value, installed: &[&Pack]) -> Result<(Value, Value), String> {
     let site = locate(field(request, "site")?)?;
@@ -34,6 +34,23 @@ fn formation_and_material(request: &Value, installed: &[&Pack]) -> Result<(Value
         return Ok((formation, material.clone()));
     }
 
+    let (formation, samples) = glen_roy_study(request)?;
+    fields(material, "material", &["reference_sample"])?;
+    let id = label(material, "reference_sample")?;
+    let sample = list(&samples, "Glen Roy samples", 1, 8)?
+        .iter()
+        .find(|sample| {
+            sample.get("id").and_then(Value::text) == Some(id)
+                && sample.get("formation_code").and_then(Value::text)
+                    == formation.get("code").and_then(Value::text)
+        })
+        .ok_or_else(|| format!("Glen Roy sample {id} is unavailable for this formation."))?;
+    Ok((formation, sample.clone()))
+}
+
+pub(crate) fn glen_roy_study(request: &Value) -> Result<(Value, Value), String> {
+    let site = locate(field(request, "site")?)?;
+    let reference = field(request, "formation")?;
     fields(
         reference,
         "formation",
@@ -49,18 +66,10 @@ fn formation_and_material(request: &Value, installed: &[&Pack]) -> Result<(Value
         || (site.lat - mapped_site.lat).abs() > 1e-7
         || (site.lon - mapped_site.lon).abs() > 1e-7
     {
-        return Err("The cached BGS formation record applies to the published Glen Roy sample site. For another site, bind a polygon in an installed atlas pack.".into());
+        return Err(
+            "The cached BGS formation record applies to the published Glen Roy sample site.".into(),
+        );
     }
-    fields(material, "material", &["reference_sample"])?;
-    let id = label(material, "reference_sample")?;
-    let sample = list(field(&record, "samples")?, "Glen Roy samples", 1, 8)?
-        .iter()
-        .find(|sample| {
-            sample.get("id").and_then(Value::text) == Some(id)
-                && sample.get("formation_code").and_then(Value::text)
-                    == formation.get("code").and_then(Value::text)
-        })
-        .ok_or_else(|| format!("Glen Roy sample {id} is unavailable for this formation."))?;
     Ok((
         Value::object([
             ("name", field(formation, "name")?.clone()),
@@ -74,7 +83,7 @@ fn formation_and_material(request: &Value, installed: &[&Pack]) -> Result<(Value
                 field(&record, "tectonic_context")?.clone(),
             ),
         ]),
-        sample.clone(),
+        field(&record, "samples")?.clone(),
     ))
 }
 
@@ -252,18 +261,40 @@ impl Segment<'_> {
     }
 }
 
-fn calculate_path(
-    path: &Path<'_>,
-    steps: usize,
-    inventory: f64,
-) -> Result<(Vec<Value>, Vec<Value>), String> {
+pub(crate) struct PathFrame<'a> {
+    waypoint: Option<&'a str>,
+    pub(crate) elapsed_myr: f64,
+    depth_km: f64,
+    pub(crate) pressure_gpa: f64,
+    pub(crate) temperature_c: f64,
+}
+
+impl PathFrame<'_> {
+    pub(crate) fn fields(&self) -> [(&'static str, Value); 5] {
+        [
+            ("waypoint", self.waypoint.map_or(Value::Null, Value::from)),
+            ("elapsed_myr", self.elapsed_myr.into()),
+            ("depth_km", self.depth_km.into()),
+            ("pressure_gpa", self.pressure_gpa.into()),
+            ("temperature_c", self.temperature_c.into()),
+        ]
+    }
+}
+
+pub(crate) fn trajectory(request: &Value) -> Result<(Vec<PathFrame<'_>>, &'static str), String> {
+    let path = Path::parse(field(request, "tectonics")?)?;
+    let steps = request.get("steps_per_segment").map_or(Ok(24.0), |_| {
+        bounded(request, "steps_per_segment", 4.0, 64.0)
+    })?;
+    if steps.fract() != 0.0 {
+        return Err("Use a whole number for steps_per_segment.".into());
+    }
+    let steps = steps as usize;
     let mut start_c = path.thermal.as_ref().map_or_else(
         || path.knots[0].temperature_c.expect("validated first knot"),
         |thermal| thermal.initial_c,
     );
     let mut frames = Vec::with_capacity((path.knots.len() - 1) * steps + 1);
-    let mut switches = Vec::new();
-    let mut previous = None::<(usize, f64)>;
     for (index, knots) in path.knots.windows(2).enumerate() {
         let segment = Segment {
             knots,
@@ -280,42 +311,29 @@ fn calculate_path(
                 knots[0].elapsed_myr + fraction * segment.duration()
             };
             let (depth_km, waypoint) = match step {
-                0 => (knots[0].depth_km, knots[0].name.into()),
-                end if end == steps => (knots[1].depth_km, knots[1].name.into()),
+                0 => (knots[0].depth_km, Some(knots[0].name)),
+                end if end == steps => (knots[1].depth_km, Some(knots[1].name)),
                 _ => (
                     knots[0].depth_km + fraction * (knots[1].depth_km - knots[0].depth_km),
-                    Value::Null,
+                    None,
                 ),
             };
-            let temperature_c = segment.temperature_at(fraction);
-            let pressure_gpa = path.pressure_at(depth_km);
-            let equilibrium = Equilibrium::at(pressure_gpa, temperature_c);
-            if let Some(current) = equilibrium.unique() {
-                if let Some((prior, time)) = previous
-                    && prior != current
-                {
-                    switches.push(Value::object([
-                        ("from", PHASES[prior].into()),
-                        ("to", PHASES[current].into()),
-                        ("elapsed_myr_lower", time.into()),
-                        ("elapsed_myr_upper", elapsed_myr.into()),
-                    ]));
-                }
-                previous = Some((current, elapsed_myr));
-            }
-            frames.push(Value::object([
-                ("waypoint", waypoint),
-                ("elapsed_myr", elapsed_myr.into()),
-                ("depth_km", depth_km.into()),
-                ("pressure_gpa", pressure_gpa.into()),
-                ("temperature_c", temperature_c.into()),
-                ("stable_phases", equilibrium.stable_phases()),
-                ("phases", equilibrium.phases(inventory)),
-            ]));
+            frames.push(PathFrame {
+                waypoint,
+                elapsed_myr,
+                depth_km,
+                pressure_gpa: path.pressure_at(depth_km),
+                temperature_c: segment.temperature_at(fraction),
+            });
         }
         start_c = segment.temperature_at(1.0);
     }
-    Ok((frames, switches))
+    let temperature_model = if path.thermal.is_some() {
+        "first-order-thermal-relaxation"
+    } else {
+        "prescribed-knot-temperatures"
+    };
+    Ok((frames, temperature_model))
 }
 
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
@@ -344,15 +362,31 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
         return Err("This experiment needs a positive measured Al₂SiO₅ volume percentage.".into());
     }
     let inventory = 10.0 * percent / volume_cm3_mol;
-    let path = Path::parse(field(request, "tectonics")?)?;
-    let steps = request.get("steps_per_segment").map_or(Ok(24.0), |_| {
-        bounded(request, "steps_per_segment", 4.0, 64.0)
-    })?;
-    if steps.fract() != 0.0 {
-        return Err("Use a whole number for steps_per_segment.".into());
-    }
+    let (path, temperature_model) = trajectory(request)?;
     let evidence = observations(request, installed, Body::Earth)?;
-    let (frames, switches) = calculate_path(&path, steps as usize, inventory)?;
+    let mut frames = Vec::with_capacity(path.len());
+    let mut switches = Vec::new();
+    let mut previous = None::<(usize, f64)>;
+    for frame in path {
+        let equilibrium = Equilibrium::at(frame.pressure_gpa, frame.temperature_c);
+        if let Some(current) = equilibrium.unique() {
+            if let Some((prior, time)) = previous
+                && prior != current
+            {
+                switches.push(Value::object([
+                    ("from", PHASES[prior].into()),
+                    ("to", PHASES[current].into()),
+                    ("elapsed_myr_lower", time.into()),
+                    ("elapsed_myr_upper", frame.elapsed_myr.into()),
+                ]));
+            }
+            previous = Some((current, frame.elapsed_myr));
+        }
+        frames.push(Value::object(frame.fields().into_iter().chain([
+            ("stable_phases", equilibrium.stable_phases()),
+            ("phases", equilibrium.phases(inventory)),
+        ])));
+    }
     Ok(Value::object([
         ("format", RESULT_FORMAT.into()),
         ("model", "metamorphic-al2sio5-hp2011/v1".into()),
@@ -363,11 +397,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             ("laboratory_comparison", aluminosilicate::CHECK.into()),
         ])),
         ("pressure_model", "lithostatic-constant-density".into()),
-        ("temperature_model", if path.thermal.is_some() {
-            "first-order-thermal-relaxation".into()
-        } else {
-            "prescribed-knot-temperatures".into()
-        }),
+        ("temperature_model", temperature_model.into()),
         ("gravity_m_s2", GRAVITY_M_S2.into()),
         ("pressure_reference_gpa", REFERENCE_PRESSURE_GPA.into()),
         ("domain", Value::object([

@@ -21,6 +21,8 @@ Mantlume provides a local MCP server over stdio. The server reads newline-delimi
 | `run_trace_petrology_experiment` | Modeled melt and solid compositions for three trace-element redistribution processes |
 | `reference_metamorphic_path` | Editable Glen Roy burial and exhumation case with a pinned formation and measured specimen |
 | `run_metamorphic_path` | Pressure, temperature, mineral stability margins and equilibrium phase amounts along the prescribed tectonic path |
+| `reference_whole_rock_path` | Glen Roy measured XRF bulk reference and editable tectonic path |
+| `run_whole_rock_path` | Coexisting phases, phase amounts, oxide balance and flagged transition regions for that bulk |
 | `simulate_calcite` | A deterministic 81-frame run with model ID, inputs, dissolved species and residual |
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
 
@@ -31,6 +33,8 @@ The pack tools use the same saved configuration as the app, or the paths explici
 For AI-assisted modelling, ask the harness to retrieve `reference_experiment`, inspect the site with `inspect_atlas_packs`, and propose explicit values before calling `run_calcite_experiment`. The tool takes an `experiment` object. Compare each case's process, inventory residual and input provenance. Save the same request for manual replay in the app or CLI. [Experiment fields and examples](Scenario-Experiments.md)
 
 For a metamorphic path, pass the object from `reference_metamorphic_path` as `experiment` to `run_metamorphic_path`. Keep the same formation and sample when testing a new burial rate or geotherm. For another site, identify an exact polygon and record its source with the measured mineral mode. [Metamorphic path fields](Scenario-Experiments.md#formation-bound-metamorphic-path)
+
+Use `reference_whole_rock_path` and `run_whole_rock_path` to compare Glen Roy assemblages across burial or temperature histories. The reference identifies one measured bulk and its calculation grid. Each result indicates its supporting equilibrium points and any ambiguous boundary frames. [Whole-rock path](Scenario-Experiments.md#glen-roy-whole-rock-assemblages)
 
 ## Codex and Claude Code
 
