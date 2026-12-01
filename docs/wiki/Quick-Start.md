@@ -1,0 +1,25 @@
+# Quick start
+
+Open Mantlume to see Earth. The other bodies appear in the body selector, and each body has its own applicable map layers.
+
+1. Drag the globe and scroll or use the zoom controls. A click reads the coordinates and bundled map class at that position. Use **Find a place** for a catalogued name, or **Go to coordinates** for an arbitrary latitude and east longitude.
+2. Enable only the layers needed for your question. On Earth, **Plate motion tracks** animates two GPlates reference locations from 0 to 120 Ma. **Geologic units** lets you inspect mapped units on the Moon and Mars.
+3. Open **Simulation** and select **Edit inputs** to enter a carbonate-water scenario. Play the trajectory or use the slider. Positive net dissolution adds dissolved calcium and inorganic carbon. Negative values represent precipitation.
+4. Open **Crystals** to orbit the calcite unit cell or see the carbonate group's geometry. A labeled sketch clarifies atomic identities and coordination.
+
+Use **1**, **2**, **3** and **4** to switch workspaces. **F** opens place search, **0** resets the view, and **Space** starts or pauses the current timeline.
+
+## Bring your own data
+
+Use **Import** with a UTF-8 CSV. A named point requires `name`, `latitude` and `longitude`. The optional `source` records the laboratory, field notebook or persistent identifier. For calcite calculations include `ph`, `calcium_molkg` and `carbon_molkg` together. Calcium and carbon mean total dissolved calcium and total dissolved inorganic carbon in mol/kg water. Leave all three empty for a location-only row.
+
+```csv
+name,latitude,longitude,source,ph,calcium_molkg,carbon_molkg
+Example spring,38.15,15.02,Synthetic tutorial water,7.65,0.00045,0.00120
+```
+
+Open the selected terrestrial sample in Simulation, then review ionic strength, starting calcite, reactive surface area and the kinetic coefficient. These currently start with the reference-case values. Log the analysis date, uncertainty and mass-to-molality conversions in your source records.
+
+Image import accepts a single PNG, JPEG or TIFF for each body in the session, up to 25 million pixels. The layout must be 2:1, north-up, with edge coordinates of −180° and +180° longitude, +90° at the top and east to the right. Supply an image already projected to that layout. Image colors provide visual context. Keep quantitative grids and original GIS files independently.
+
+Imports stay in the current session. Keep the original samples and rasters, and export the computed scenario as JSON for replay. [Output formats](Exports.md)

@@ -1,0 +1,13 @@
+# Mantlume wiki
+
+Mantlume connects map context, experimental inputs and reproducible simulations in a native Rust workbench. This wiki documents the current alpha and the evidence needed to extend it.
+
+| Page | Use it to |
+| --- | --- |
+| [Quick Start](Quick-Start.md) | Open the app, inspect a coordinate, and import a sample |
+| [Data](Data.md) | Check what is bundled, where it came from and how to expand the atlas |
+| [Methods](Methods.md) | Read the reaction equations, model domain and validation results |
+| [Research Workflows](Research-Workflows.md) | Design comparative, field and planetary studies |
+| [Agent Integration](Agent-Integration.md) | Connect the CLI and compatible MCP clients |
+| [Exports](Exports.md) | Choose file formats and replay a run |
+| [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md) | Follow versioned implementation and validation milestones |

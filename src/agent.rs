@@ -1,0 +1,403 @@
+use crate::crystal::Crystal;
+use crate::data::{self, Body, ROCK_CLASSES};
+use crate::export::{PARAMETERS, parse_scenario, run_json, scenario_fields};
+use crate::json::{Value, parse};
+use crate::science::{Scenario, simulate};
+use std::io::{self, BufRead, Write};
+
+const PROTOCOL: &str = "2025-11-25";
+
+fn tool(name: &str, description: &str, schema: Value) -> Value {
+    Value::object([
+        ("name", name.into()),
+        ("description", description.into()),
+        ("inputSchema", schema),
+    ])
+}
+
+fn schema(properties: Value) -> Value {
+    Value::object([
+        ("type", "object".into()),
+        ("properties", properties),
+        ("additionalProperties", Value::Bool(false)),
+    ])
+}
+
+fn tool_list() -> Value {
+    let numeric =
+        |doc: &str| Value::object([("type", "number".into()), ("description", doc.into())]);
+    let params = PARAMETERS
+        .iter()
+        .map(|(name, desc, _)| ((*name).into(), numeric(desc)))
+        .collect();
+    Value::object([("tools", Value::Array(vec![
+        tool("list_sources", "List offline scientific layers with publisher links and scope.", schema(Value::object([]))),
+        tool("lookup_earth_lithology", "Read the GLiM class for a terrestrial coordinate in the generalized 0.5 degree land raster.", schema(Value::object([
+            ("latitude", numeric("Geographic latitude in degrees.")),
+            ("longitude", numeric("Longitude in degrees east.")),
+        ]))),
+        tool("lookup_map_unit", "Inspect an offline geology layer for Earth, Moon or Mars using latitude and east longitude.", schema(Value::object([
+            ("body", Value::object([("type", "string".into()), ("description", "Earth, Moon or Mars.".into())])),
+            ("latitude", numeric("Geographic or planetocentric latitude in degrees.")),
+            ("longitude", numeric("Longitude in degrees east.")),
+        ]))),
+        tool("find_places", "Search offline named features and significant volcano locations by name.", schema(Value::object([
+            ("body", Value::object([("type", "string".into()), ("description", "Select an atlas body.".into())])),
+            ("query", Value::object([("type", "string".into()), ("description", "Case-insensitive place name or substring. Returns up to 50 matches.".into())])),
+        ]))),
+        tool("reference_case", "Read the complete default calcite scenario and input conventions.", schema(Value::object([]))),
+        tool("simulate_calcite", "Integrate a buffered calcite trajectory at 25 degrees Celsius. Uses a fixed pH and ionic strength and returns molal concentrations.", schema(Value::Object(params))),
+        tool("inspect_calcite", "Read published unit cell vectors in angstroms and symmetry-expanded atom positions.", schema(Value::object([]))),
+    ]))])
+}
+
+fn source(name: &str, link: &str, scope: &str) -> Value {
+    Value::object([
+        ("name", name.into()),
+        ("url", link.into()),
+        ("scope", scope.into()),
+    ])
+}
+
+pub fn sources() -> Value {
+    Value::object([(
+        "sources",
+        Value::Array(vec![
+            source(
+                "NASA Blue Marble",
+                "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/",
+                "Global Earth imagery, July 2004, 5400 × 2700.",
+            ),
+            source(
+                "NASA Earth Observatory and GEBCO",
+                "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography/",
+                "Global Earth land elevation and bathymetry display rasters. Pixel intensities are for display.",
+            ),
+            source(
+                "GLiM",
+                "https://doi.org/10.1594/PANGAEA.788537",
+                "Dominant global Earth surface lithology at 0.5 degrees.",
+            ),
+            source(
+                data::BOUNDARY_CREDIT,
+                "https://doi.org/10.1029/2001GC000252",
+                "Present-day Earth plate boundary interpretation.",
+            ),
+            source(
+                "USGS ComCat",
+                "https://earthquake.usgs.gov/fdsnws/event/1/",
+                "Worldwide query for earthquakes of reported M ≥ 5 in calendar 2025. 2,130 records.",
+            ),
+            source(
+                "NOAA NCEI Significant Volcanic Eruptions",
+                "https://www.ncei.noaa.gov/products/natural-hazards/volcanoes",
+                "Global historic event compilation represented by 279 unique locations with coordinates.",
+            ),
+            source(
+                "GPlates ZAHIROVIC2022",
+                "https://gwsdoc.gplates.org/models/",
+                "Two point reconstructions from 0 to 120 Ma sampled every 20 Ma.",
+            ),
+            source(
+                "NASA CGI Moon Kit",
+                "https://svs.gsfc.nasa.gov/4720/",
+                "Global LRO WAC color mosaic, downsampled display product.",
+            ),
+            source(
+                "USGS Unified Geologic Map of the Moon",
+                "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+                "Global 1:5M v2 geologic units and mapped linear features. Unit lookup uses a 0.25° derived display grid.",
+            ),
+            source(
+                "NASA / JPL / USGS Mars image texture",
+                "https://science.nasa.gov/3d-resources/mars/",
+                "Global Viking-based display mosaic.",
+            ),
+            source(
+                "USGS SIM 3292",
+                "https://doi.org/10.3133/sim3292",
+                "Global 1:20M geologic units by Tanaka et al. Unit lookup uses a 0.25° derived display grid.",
+            ),
+            source(
+                "NASA / JPL Venus image texture",
+                "https://science.nasa.gov/3d-resources/venus/",
+                "Global Magellan-based display mosaic.",
+            ),
+            source(
+                "NASA Trek MESSENGER Mercury mosaic",
+                "https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=mercury",
+                "Global MDIS enhanced color overview. Equirectangular tiles at level 2.",
+            ),
+            source(
+                "NASA Trek Dawn Ceres relief",
+                "https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=ceres",
+                "Global DLR color-shaded relief overview. Equirectangular tiles at level 1.",
+            ),
+            source(
+                "NASA Trek Dawn Vesta mosaic",
+                "https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=vesta",
+                "Global DLR true-color overview in Vesta IAU frame. Equirectangular tiles at level 1.",
+            ),
+            source(
+                "USGS / JPL / Caltech Io B mosaic",
+                "https://science.nasa.gov/3d-resources/jupiter-io-b/",
+                "Galileo and Voyager-based global display image.",
+            ),
+            source(
+                "IAU / USGS Gazetteer of Planetary Nomenclature",
+                "https://planetarynames.wr.usgs.gov/GIS_Downloads",
+                "14,264 named feature centroids on Moon, Mars, Venus, Mercury, Ceres, Vesta and Io.",
+            ),
+            source(
+                "COD 9009668",
+                "https://www.crystallography.net/cod/9009668.html",
+                "Sitepu, O’Connor and Li calcite unit cell deposited in the COD.",
+            ),
+            source(
+                "USGS PHREEQC",
+                "https://doi.org/10.3133/tm6A43",
+                "Published reference for solution speciation and phase saturation.",
+            ),
+        ]),
+    )])
+}
+
+fn value_xyz(value: crate::geometry::Vec3) -> Value {
+    Value::Array(vec![value.0.into(), value.1.into(), value.2.into()])
+}
+
+fn invoke(name: &str, args: &Value) -> Result<Value, String> {
+    match name {
+        "list_sources" => Ok(sources()),
+        "reference_case" => Ok(scenario_fields(Scenario::default())),
+        "simulate_calcite" => {
+            let run = simulate(parse_scenario(args)?, 81).map_err(|e| e.to_string())?;
+            Ok(run_json(&run))
+        }
+        "lookup_earth_lithology" | "lookup_map_unit" => {
+            let coordinate = |key, low, high| {
+                args.get(key)
+                    .and_then(Value::number)
+                    .filter(|value| (low..=high).contains(value))
+                    .ok_or_else(|| format!("{key} must be between {low} and {high}."))
+            };
+            let latitude = coordinate("latitude", -90.0, 90.0)?;
+            let longitude = coordinate("longitude", -180.0, 180.0)?;
+            let body = if name == "lookup_map_unit" {
+                body_arg(args)?
+            } else {
+                Body::Earth
+            };
+            if body != Body::Earth {
+                let map = body.geology().ok_or_else(|| {
+                    format!("{} has no bundled geological unit layer.", body.name())
+                })?;
+                let unit = map.at(latitude, longitude);
+                return Ok(Value::object([
+                    ("body", body.name().into()),
+                    ("latitude", latitude.into()),
+                    ("longitude", longitude.into()),
+                    ("unit", unit.map_or(Value::Null, |u| u.code.into())),
+                    ("description", unit.map_or(Value::Null, |u| u.name.into())),
+                    ("cell_size_degrees", 0.25.into()),
+                    ("source", body.geologic_credit().into()),
+                ]));
+            }
+            let rock = ROCK_CLASSES[data::lithology(latitude, longitude) as usize];
+            Ok(Value::object([
+                ("body", body.name().into()),
+                ("latitude", latitude.into()),
+                ("longitude", longitude.into()),
+                ("lithology", rock.into()),
+                ("cell_size_degrees", 0.5.into()),
+                ("source", "https://doi.org/10.1594/PANGAEA.788537".into()),
+            ]))
+        }
+        "find_places" => {
+            let body = body_arg(args)?;
+            let query = args
+                .get("query")
+                .and_then(Value::text)
+                .unwrap_or_default()
+                .trim()
+                .to_lowercase();
+            if query.is_empty() {
+                return Err("Enter a place name.".into());
+            }
+            let places = data::sites()
+                .into_iter()
+                .filter(|s| s.body == body && s.name.to_lowercase().contains(&query))
+                .take(50)
+                .map(|s| {
+                    Value::object([
+                        ("name", s.name.into()),
+                        ("latitude", s.latitude.into()),
+                        ("longitude", s.longitude.into()),
+                        ("kind", s.kind.into()),
+                        ("source", s.source.into()),
+                        ("url", s.url.into()),
+                    ])
+                })
+                .collect();
+            Ok(Value::object([
+                ("body", body.name().into()),
+                ("matches", Value::Array(places)),
+            ]))
+        }
+        "inspect_calcite" => {
+            let crystal = Crystal::calcite();
+            Ok(Value::object([
+                ("cod_id", "9009668".into()),
+                (
+                    "cell_angstroms",
+                    Value::Array(crystal.axes.into_iter().map(value_xyz).collect()),
+                ),
+                (
+                    "sites",
+                    Value::Array(
+                        crystal
+                            .atoms
+                            .iter()
+                            .map(|a| {
+                                Value::object([
+                                    ("element", a.element.symbol().into()),
+                                    ("fractional", value_xyz(a.fractional)),
+                                    ("angstroms", value_xyz(a.position)),
+                                ])
+                            })
+                            .collect(),
+                    ),
+                ),
+            ]))
+        }
+        _ => Err(format!("No tool named {name}.")),
+    }
+}
+
+fn body_arg(args: &Value) -> Result<Body, String> {
+    let name = args
+        .get("body")
+        .and_then(Value::text)
+        .ok_or("Provide a body name.")?;
+    Body::ALL
+        .into_iter()
+        .find(|b| name.eq_ignore_ascii_case(b.name()))
+        .ok_or_else(|| format!("Unknown atlas body {name}."))
+}
+
+fn error(id: Value, code: f64, message: &str) -> Value {
+    Value::object([
+        ("jsonrpc", "2.0".into()),
+        ("id", id),
+        (
+            "error",
+            Value::object([("code", code.into()), ("message", message.into())]),
+        ),
+    ])
+}
+
+fn result(id: Value, response: Value) -> Value {
+    Value::object([("jsonrpc", "2.0".into()), ("id", id), ("result", response)])
+}
+
+fn content(value: Result<Value, String>) -> Value {
+    match value {
+        Ok(value) => Value::object([
+            (
+                "content",
+                Value::Array(vec![Value::object([
+                    ("type", "text".into()),
+                    ("text", value.encode().into()),
+                ])]),
+            ),
+            ("structuredContent", value),
+        ]),
+        Err(message) => Value::object([
+            (
+                "content",
+                Value::Array(vec![Value::object([
+                    ("type", "text".into()),
+                    ("text", message.into()),
+                ])]),
+            ),
+            ("isError", Value::Bool(true)),
+        ]),
+    }
+}
+
+fn respond(request: Value) -> Option<Value> {
+    let id = request.get("id").cloned();
+    let method = request.get("method").and_then(Value::text);
+    if request.get("jsonrpc").and_then(Value::text) != Some("2.0") || method.is_none() {
+        return Some(error(
+            id.unwrap_or(Value::Null),
+            -32600.0,
+            "Invalid JSON-RPC request.",
+        ));
+    }
+    let id = id?;
+    let params = request.get("params");
+    let response = match method.unwrap() {
+        "initialize" => {
+            let client_version = params
+                .and_then(|p| p.get("protocolVersion"))
+                .and_then(Value::text);
+            let agreed = match client_version {
+                Some("2025-03-26" | "2025-06-18") => client_version.unwrap(),
+                _ => PROTOCOL,
+            };
+            Value::object([
+                ("protocolVersion", agreed.into()),
+                (
+                    "capabilities",
+                    Value::object([(
+                        "tools",
+                        Value::object([("listChanged", Value::Bool(false))]),
+                    )]),
+                ),
+                (
+                    "serverInfo",
+                    Value::object([
+                        ("name", "mantlume".into()),
+                        ("version", env!("CARGO_PKG_VERSION").into()),
+                    ]),
+                ),
+            ])
+        }
+        "ping" => Value::object([]),
+        "tools/list" => tool_list(),
+        "tools/call" => {
+            let Some(name) = params.and_then(|p| p.get("name")).and_then(Value::text) else {
+                return Some(error(id, -32602.0, "A tool name is required."));
+            };
+            let empty = Value::object([]);
+            let args = params.and_then(|p| p.get("arguments")).unwrap_or(&empty);
+            if !matches!(args, Value::Object(_)) {
+                return Some(error(id, -32602.0, "Tool arguments must be an object."));
+            }
+            content(invoke(name, args))
+        }
+        _ => return Some(error(id, -32601.0, "Unsupported method.")),
+    };
+    Some(result(id, response))
+}
+
+pub fn serve() -> io::Result<()> {
+    let input = io::stdin();
+    let mut output = io::stdout().lock();
+    for line in input.lock().lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let response = match parse(&line) {
+            Ok(message) => respond(message),
+            Err(e) => Some(error(Value::Null, -32700.0, &e)),
+        };
+        if let Some(message) = response {
+            writeln!(output, "{}", message.encode())?;
+            output.flush()?;
+        }
+    }
+    Ok(())
+}

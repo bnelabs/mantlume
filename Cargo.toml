@@ -1,0 +1,12 @@
+[package]
+name = "mantlume"
+version = "0.1.0-alpha.1"
+edition = "2024"
+description = "An offline geochemistry and geological visualization workbench"
+publish = false
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = "thin"

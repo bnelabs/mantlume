@@ -1,0 +1,46 @@
+# Scientific methods and validation
+
+## Buffered calcite at 25 °C
+
+`calcite-buffered-25c/v1` resolves seven aqueous species from fixed pH, prescribed ionic strength and the total dissolved calcium and inorganic carbon. Inputs are mol/kg water. The pH is `−log₁₀(a_H⁺)`. The Davies correction uses `A = 0.509`, neutral species use unit activity coefficients, and the model takes water activity as one.
+
+The solver uses bicarbonate as an independent unknown. Carbonate, dissolved CO₂, and the calcium complexes follow from mass action. Substitution of the calcium balance leaves one monotonic carbon-balance residual, solved by a bracketed bisection. Boundaries enforce the finite inventory. The modeled calcium complexes are aqueous CaCO₃, CaHCO₃⁺ and CaOH⁺.
+
+| Reaction orientation | Tabulated log₁₀ K |
+| --- | ---: |
+| CO₃²⁻ + H⁺ → HCO₃⁻ | 10.329 |
+| CO₃²⁻ + 2 H⁺ → CO₂ + H₂O | 16.681 |
+| Ca²⁺ + CO₃²⁻ → CaCO₃(aq) | 3.224 |
+| Ca²⁺ + CO₃²⁻ + H⁺ → CaHCO₃⁺ | 6.270 |
+| Ca²⁺ + H₂O → CaOH⁺ + H⁺ | −12.78 |
+| Calcite → Ca²⁺ + CO₃²⁻ | −8.450 |
+
+The table uses selected constants from the USGS `phreeqc.dat` database as recorded in the pinned revision. The reduced species list and fixed activity model make this a separately defined calculation. [USGS PHREEQC manual](https://doi.org/10.3133/tm6A43) · [Pinned database](https://github.com/usgs-coupled/phreeqc3/blob/5cf6b6e0af74807dc08df6d113388ba5bc40cf83/database/phreeqc.dat)
+
+Calcite saturation is `Ω = a_Ca²⁺ × a_CO₃²⁻ / K_sp` and the saturation index is `log₁₀ Ω`. The rate is `dξ/dt = k × A × (1 − Ω)`, where ξ is net dissolution in mol/kg water, `k` is in mol/m²/s, and `A` is reactive surface area in m²/kg water. Each dissolved mole adds one mole to both the calcium and inorganic carbon pools. Precipitation consumes both. Reactive area is prescribed over the whole run. The rate constant supplies a kinetic scenario and needs independent calibration for a material and experiment.
+
+Integration uses implicit Euler with step doubling, monotone bounded root solves and a local extent tolerance of `1e−10 + 5e−5 × |ξ|` mol/kg water, using the larger magnitude across the compared steps. It stops movement at the feasible equilibrium or inventory limit. Output samples are evenly spaced in elapsed time, and adaptive internal steps may be finer. Default inputs use a synthetic reference water.
+
+### Domain
+
+The accepted inputs include pH 4–10, ionic strength 0–0.1 mol/kg water, and individual total inventories subject to a 0.05 mol/kg water calcium and inorganic-carbon limit. This is a buffered scenario for controlled sensitivity studies. Closed-CO₂ or gas-exchange calculations, charge and redox balance, transport, salinity treatment with Pitzer or SIT, precipitation nucleation and geological pressure–temperature paths require additional models.
+
+### Numerical checks
+
+The tests verify aqueous calcium and carbon closure to `2 × 10⁻¹³` mol/kg for the reference run, solid supply limits, the zero-rate limit, precipitation from a supersaturated initial state, and sampling sensitivity. A separate benchmark solves a quadratic for **free carbonate**, then integrates the reference case with explicit fourth-order Runge–Kutta at five-second intervals. Repeating with ten-second intervals gives consistent results.
+
+| Independent benchmark, 24 h reference | Value |
+| --- | ---: |
+| Initial calcite SI | −0.742240919865 |
+| Final dissolved calcite extent, mol/kg water | 0.000890526677752 |
+| Final SI | −0.028638034149 |
+
+With 121 output samples, the calculated final extent differs by about `6.34 × 10⁻⁷` mol/kg water and the SI differs by about 0.00034. The release tests compare the implemented SI and extent with that benchmark. This checks numerical implementation for the specified equations. A calibrated experimental benchmark remains a roadmap gate. [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md)
+
+## Plate trajectories and spatial interpretation
+
+The reconstruction uses two control points queried from GPlates' `ZAHIROVIC2022` model, every 20 Ma from 0 through 120 Ma. Great-circle interpolation fills the intervals. The result shows modeled point motion against a present-day background. A plate polygon, past coastline or time-varying lithology requires time-aware source geometry and its rotation hierarchy. [GPlates model inventory](https://gwsdoc.gplates.org/models/)
+
+## Structural model
+
+The calcite cell is expanded from the symmetry operators and fractional sites in CIF 9009668. Cartesian distances use the experimental cell lengths and angles. The conventional cell contains six CaCO₃ formula units and has volume about 368.37 Å³. The attached carbonate view searches neighboring periodic images for the three oxygen sites nearest one carbon. The viewer uses illustrative atom radii and bonds selected by geometric distance. [COD 9009668](https://www.crystallography.net/cod/9009668.html)
