@@ -1,0 +1,117 @@
+{
+  "id": "earth-ireland-gsi-100k",
+  "title": "Ireland · GSI bedrock geology 100k",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "bedrock-units",
+      "title": "Ireland bedrock units",
+      "kind": "polygons",
+      "path": "gis/ireland-100k/IE_GSI_Bedrock_Geology_100K_IE26_ITM_MS.shp",
+      "source": "Geological Survey Ireland · Bedrock Geology 1:100,000, Ireland (ROI), ITM",
+      "source_url": "https://data.gov.ie/dataset/bedrock-geology-1100000-ireland-roi-itm",
+      "license": "CC BY 4.0 · Irish Public Sector Data (Geological Survey Ireland)",
+      "coverage": "Republic of Ireland, to the footprint of the published layer",
+      "scale": "1:100,000",
+      "description": "Survey bedrock boundaries and named lithostratigraphic units from 21 map sheets. The matching bedrock lexicon entries provide age, lithology, formation definitions, contacts and type sections where recorded.",
+      "default_enabled": true,
+      "label_fields": [
+        "UNIT_NAME",
+        "FORMATION",
+        "DESCRIPT"
+      ],
+      "code_fields": [
+        "STRATCODE",
+        "LABEL",
+        "NEWCODE"
+      ],
+      "color_fields": [
+        "STRATCODE",
+        "NEWCODE"
+      ],
+      "joins": [
+        {
+          "name": "gsi_bedrock_lexicon",
+          "path": "gis/ireland-100k/IE_GSI_Bedrock_Geology_Lexicon.dbf",
+          "key": "NEW_CODE",
+          "feature_key": "NEWCODE"
+        }
+      ]
+    },
+    {
+      "id": "geological-lines",
+      "title": "Ireland geological contacts and structures",
+      "kind": "lines",
+      "path": "gis/ireland-100k/IE_GSI_Geological_Lines_100K_IE26_ITM_MS.shp",
+      "source": "Geological Survey Ireland · Bedrock Geology 1:100,000, Ireland (ROI), ITM",
+      "source_url": "https://data.gov.ie/dataset/bedrock-geology-1100000-ireland-roi-itm",
+      "license": "CC BY 4.0 · Irish Public Sector Data (Geological Survey Ireland)",
+      "coverage": "Republic of Ireland, to the footprint of the published layer",
+      "scale": "1:100,000",
+      "description": "The source linework includes contacts, faults, folds, unconformities and sections, with original category, names and lexicon associations.",
+      "label_fields": [
+        "FAULTNAME",
+        "FOLDNAME",
+        "XSECTNAME",
+        "DESCRIPT",
+        "STYLE"
+      ],
+      "code_fields": [
+        "STRATCODE",
+        "CODE"
+      ],
+      "color_fields": [
+        "STYLE",
+        "CATEGORY",
+        "DESCRIPT"
+      ],
+      "joins": [
+        {
+          "name": "gsi_line_lexicon",
+          "path": "gis/ireland-100k/IE_GSI_Geological_Lines_Lexicon.dbf",
+          "key": "NEW_CODE",
+          "feature_key": "NEWCODE"
+        }
+      ]
+    },
+    {
+      "id": "bedrock-outcrops",
+      "title": "Ireland mapped outcrops",
+      "kind": "polygons",
+      "path": "gis/ireland-100k/IE_GSI_Bedrock_Outcrops_100K_IE26_ITM_MS.shp",
+      "source": "Geological Survey Ireland · Bedrock Geology 1:100,000, Ireland (ROI), ITM",
+      "source_url": "https://data.gov.ie/dataset/bedrock-geology-1100000-ireland-roi-itm",
+      "license": "CC BY 4.0 · Irish Public Sector Data (Geological Survey Ireland)",
+      "coverage": "Republic of Ireland, to the footprint of the published layer",
+      "scale": "1:100,000",
+      "description": "Mapped locations of observed or recorded bedrock outcrop. Source observations include historic map coverage and exploration reports.",
+      "label_fields": [],
+      "color": [
+        227,
+        186,
+        98
+      ]
+    },
+    {
+      "id": "structural-measurements",
+      "title": "Ireland structural observations",
+      "kind": "points",
+      "path": "gis/ireland-100k/IE_GSI_Structural_Symbols_100K_IE26_ITM_MS.shp",
+      "source": "Geological Survey Ireland · Bedrock Geology 1:100,000, Ireland (ROI), ITM",
+      "source_url": "https://data.gov.ie/dataset/bedrock-geology-1100000-ireland-roi-itm",
+      "license": "CC BY 4.0 · Irish Public Sector Data (Geological Survey Ireland)",
+      "coverage": "Republic of Ireland, to the footprint of the published layer",
+      "scale": "1:100,000",
+      "description": "Source locations of structural symbols with recorded strike and dip fields. Source Z ordinates are omitted from this surface-coordinate layer.",
+      "label_fields": [
+        "DESCRIPT"
+      ],
+      "color": [
+        122,
+        206,
+        189
+      ]
+    }
+  ]
+}

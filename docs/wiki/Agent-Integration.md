@@ -13,12 +13,16 @@ Mantlume provides a local MCP server over stdio. The server reads newline-delimi
 | `lookup_earth_lithology` | A dominant GLiM rock class from the Earth grid |
 | `lookup_map_unit` | Earth lithology or a lunar/Martian unit code and description at a supplied coordinate |
 | `reference_case` | The default synthetic water inputs and rate settings |
+| `reference_experiment` | An editable pair of temperature cases using synthetic water |
+| `run_calcite_experiment` | A versioned scenario comparison with optional atlas inputs, full trajectories and balance diagnostics |
 | `simulate_calcite` | A deterministic 81-frame run with model ID, inputs, dissolved species and residual |
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
 
 The server responds to MCP initialization, notifications and tool calls. Current releases negotiate protocol versions 2025-03-26, 2025-06-18 and 2025-11-25 for the implemented subset. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 The pack tools use the same saved configuration as the app, or the paths explicitly provided in `MANTLUME_ATLAS_PACKS`. Restart the server after changing those paths. [Offline Atlas Packs](Atlas-Packs.md)
+
+For AI-assisted modelling, ask the harness to retrieve `reference_experiment`, inspect the site with `inspect_atlas_packs`, and propose explicit values before calling `run_calcite_experiment`. The tool takes an `experiment` object. Compare each case's process, inventory residual and input provenance. Save the same request for manual replay in the app or CLI. [Experiment fields and examples](Scenario-Experiments.md)
 
 ## Codex and Claude Code
 
@@ -29,25 +33,27 @@ codex mcp add mantlume -- /absolute/path/to/mantlume mcp
 claude mcp add --transport stdio mantlume -- /absolute/path/to/mantlume mcp
 ```
 
-Check the client help and the official reference for configuration scopes and restart behavior. [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Claude Code MCP](https://code.claude.com/docs/en/mcp)
+Sign in through your own harness. Codex CLI can use the associated ChatGPT plan. Claude Code can use an eligible Claude subscription. An existing `ANTHROPIC_API_KEY` takes precedence in Claude Code, so check its login status if you intend to use subscription allowances. Mantlume runs as a local MCP server and requires no inference credentials. [Codex with ChatGPT](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) · [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Claude subscription](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-max-or-ultra-plan) · [Claude Code MCP](https://code.claude.com/docs/en/mcp)
 
 ## OpenCode
 
-Add a local entry under the `mcp` key in OpenCode's configuration.
+For OpenCode v2, add a local entry under `mcp.servers` in its configuration.
 
 ```json
 {
   "mcp": {
-    "mantlume": {
-      "type": "local",
-      "command": ["/absolute/path/to/mantlume", "mcp"],
-      "enabled": true
+    "servers": {
+      "mantlume": {
+        "type": "local",
+        "command": ["/absolute/path/to/mantlume", "mcp"],
+        "protocol": "legacy"
+      }
     }
   }
 }
 ```
 
-[OpenCode MCP settings](https://opencode.ai/docs/mcp-servers/)
+Inference credentials, quotas and billing follow the provider selected in OpenCode. Use the matching configuration reference for an older OpenCode client. [OpenCode MCP settings](https://opencode.ai/docs/mcp-servers/) · [OpenCode provider documentation](https://opencode.ai/docs/providers/)
 
 ## Antigravity and other harnesses
 

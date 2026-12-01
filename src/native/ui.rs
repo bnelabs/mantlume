@@ -981,13 +981,19 @@ fn simulation(ui: &mut Ui, state: &State, layout: &Layout) {
         Action::Edit,
         true,
     );
+    ui.button(
+        Rect::new(x, y + 222., w, 34.),
+        "Compare scenarios",
+        Action::Experiment,
+        false,
+    );
     ui.link(
-        Rect::new(x, y + 229., w, 29.),
+        Rect::new(x, y + 267., w, 29.),
         "Model assumptions ↗",
         Action::Guide(2),
     );
-    ui.heading("METHOD", x, y + 296.);
-    ui.text("Activity-corrected equilibrium speciation and adaptive implicit integration of a saturation-driven rate law.", x, y + 321., w, 123.);
+    ui.heading("METHOD", x, y + 324.);
+    ui.text("Activity-corrected equilibrium speciation and adaptive implicit integration of a saturation-driven rate law.", x, y + 350., w, 123.);
 
     let x = middle.x() + 24.;
     let y = middle.y() + 23.;
@@ -1306,7 +1312,7 @@ const GUIDE: [GuideChapter; 4] = [
             ),
             (
                 "Run a reaction",
-                "Use the reference water in Simulation, or import a sample CSV with measured pH, calcium and inorganic carbon. Edit the remaining model inputs and inspect changes over time.",
+                "Use the reference water or import a sample CSV. In Simulation, edit the inputs or use Compare scenarios to test several temperatures or shallow displacements.",
             ),
         ],
         "Quick-Start.md",
@@ -1359,7 +1365,7 @@ const GUIDE: [GuideChapter; 4] = [
             ),
             (
                 "Use an agent",
-                "A local MCP stdio server publishes the data manifest, GLiM lookup, the buffered calcite model and crystallographic coordinates. The caller controls files and prompts.",
+                "Connect your own MCP harness to the local solver. It can inspect source packs, prepare an experiment and compare results using the same science as the manual workflow.",
             ),
             (
                 "Use offline",

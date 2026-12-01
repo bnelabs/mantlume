@@ -2,7 +2,7 @@
 
 The atlas starts with whole-body products and Earth as the default. A global footprint describes geographic extent. Scale, sampling density and assay coverage are separate properties. Preserve the original dataset when a research decision depends on a precise contact, pixel value, phase abundance or location.
 
-Version 0.2.0-alpha.1 adds separately downloadable source geology and numerical terrain packs for Earth, the Moon and Mars. The sections below document the original application bundle and the broader data inventory. [Offline Atlas Packs](Atlas-Packs.md) · [Tracked coverage goals](Coverage-Goals.md)
+Versions 0.2.0-alpha.1 and alpha.2 add separately downloadable source geology and numerical terrain for Earth, the Moon and Mars, with finer survey GIS for Australia, the Republic of Ireland, the United Kingdom and Hawaiʻi. The sections below document the original application bundle and the broader data inventory. [Offline Atlas Packs](Atlas-Packs.md) · [Tracked coverage goals](Coverage-Goals.md)
 
 ## In the offline app
 

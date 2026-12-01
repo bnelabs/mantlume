@@ -49,10 +49,13 @@ pub fn scenario_fields(scenario: Scenario) -> Value {
 }
 
 pub fn parse_scenario(value: &Value) -> Result<Scenario, String> {
+    apply_scenario_inputs(value, Scenario::default())
+}
+
+pub fn apply_scenario_inputs(value: &Value, defaults: Scenario) -> Result<Scenario, String> {
     let Value::Object(fields) = value else {
         return Err("Provide an input JSON object.".into());
     };
-    let defaults = Scenario::default();
     let mut supplied = [0.0; PARAMETERS.len()];
     for (index, (key, _, getter)) in PARAMETERS.iter().enumerate() {
         supplied[index] = match fields.get(*key) {
@@ -95,7 +98,7 @@ pub fn parse_scenario(value: &Value) -> Result<Scenario, String> {
 
 pub fn run_json(run: &Run) -> Value {
     Value::object([
-        ("model", MODEL.into()),
+        ("model", run.model().into()),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
         ("inputs", scenario_fields(run.input)),
         (
@@ -233,7 +236,7 @@ pub fn save(path: &Path, format: Format, run: &Run, crystal: &Crystal) -> io::Re
     })
 }
 
-fn atomic_write(
+pub(crate) fn atomic_write(
     path: &Path,
     work: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>,
 ) -> io::Result<()> {

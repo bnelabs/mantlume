@@ -63,10 +63,15 @@ def read_joins(base, specs):
         with fiona.open(base / spec["path"], **settings) as table:
             for record in table:
                 item = raw_fields(record.properties)
-                key = str(item[spec["key"]]).strip()
-                data[key].append(item)
+                key = join_key(item[spec["key"]])
+                if key:
+                    data[key].append(item)
         tables.append((spec["name"], spec["feature_key"], data))
     return tables
+
+
+def join_key(value):
+    return "" if value is None else str(value).strip()
 
 
 def source_rings(coordinates, convert):
@@ -212,7 +217,7 @@ def write_vector(base, target, spec, body):
             fields = {"original": raw}
             context = raw.copy()
             for name, key, values in joins:
-                matches = values.get(str(raw.get(key)).strip())
+                matches = values.get(join_key(raw.get(key)))
                 if matches:
                     fields.setdefault("associated", {})[name] = matches
                     for column, value in matches[0].items():
@@ -288,7 +293,7 @@ def build(base, destination, config):
         metadata = write_grid(base, destination / file, layer) if kind == "grid" else write_vector(base, destination / file, layer, config["body"])
         published = {key: layer[key] for key in (
             "id", "title", "kind", "source", "source_url", "source_crs", "license", "coverage", "scale",
-            "description", "default_enabled", "units", "datum", "sample_scale", "sample_offset", "display_low", "display_high",
+            "description", "default_enabled", "units", "datum", "quantity", "sample_scale", "sample_offset", "display_low", "display_high",
         ) if key in layer}
         published.setdefault("source_crs", metadata.get("source_crs"))
         published["file"] = file

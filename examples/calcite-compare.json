@@ -1,0 +1,21 @@
+{
+  "format": "mantlume-calcite-experiment/1",
+  "water": {
+    "source": "Synthetic tutorial water. pH and ionic strength are held fixed.",
+    "inputs": {
+      "ph": 8.15,
+      "calcium_molkg": 0.00045,
+      "carbon_molkg": 0.0012,
+      "ionic_strength_molkg": 0.01,
+      "calcite_molkg": 0.004,
+      "area_m2kg": 1.1,
+      "rate_molm2s": 2.8e-8,
+      "duration_h": 24
+    }
+  },
+  "cases": [
+    { "name": "Cool water", "temperature_c": 15 },
+    { "name": "Warm water", "temperature_c": 50 }
+  ],
+  "frames": 41
+}

@@ -37,6 +37,14 @@ The tests verify aqueous calcium and carbon closure to `2 × 10⁻¹³` mol/kg f
 
 With 121 output samples, the calculated final extent differs by about `6.34 × 10⁻⁷` mol/kg water and the SI differs by about 0.00034. The release tests compare the implemented SI and extent with that benchmark. This checks numerical implementation for the specified equations. A calibrated experimental benchmark remains a roadmap gate. [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md)
 
+## Temperature and shallow displacement experiments
+
+`calcite-buffered-thermal/v1` uses the same bracketed aqueous mass balances and adaptive kinetic integrator. The thermal model evaluates the PHREEQC 3.8.6 analytical log-K expressions for bicarbonate, dissolved CO₂, aqueous calcium carbonate, calcium bicarbonate and calcite. Calcium hydroxide retains its tabulated expression. The temperature-dependent Davies coefficient is normalized to 0.509 at 25 °C, using the Malmberg–Maryott water permittivity equation and interpolated freshwater densities. The kinetic coefficient and reactive area are explicit case inputs. [Pinned PHREEQC database](https://github.com/phreeqc-dev/phreeqc3/blob/v3.8.6/database/phreeqc.dat) · [USGS analytical equation](https://water.usgs.gov/water-resources/software/PHREEQC/documentation/phreeqc3-html/phreeqc3-36.htm) · [NBS permittivity](https://doi.org/10.6028/jres.056.001)
+
+A prescribed vertical displacement changes the parcel's depth relative to the supplied surface. A prescribed geothermal gradient converts final depth to an isothermal reaction temperature. The report includes the corresponding hydrostatic pressure estimate for fresh water and records the thermodynamic reference pressure separately. The scenario retains original atlas attributes and allows a version-pinned, metre-and-datum-checked elevation pixel to set the initial depth. [Run a terrain-linked experiment](Scenario-Experiments.md)
+
+An independent quadratic for bicarbonate, followed by explicit fourth-order Runge–Kutta at two-second steps, matched the initial saturation index within `2 × 10⁻¹¹` and the final net extent within `1.3 × 10⁻⁷` mol/kg across the four cases in the two tutorials. The model also rejects mismatched terrain datums before running.
+
 ## Plate trajectories and spatial interpretation
 
 The reconstruction uses two control points queried from GPlates' `ZAHIROVIC2022` model, every 20 Ma from 0 through 120 Ma. Great-circle interpolation fills the intervals. The result shows modeled point motion against a present-day background. A plate polygon, past coastline or time-varying lithology requires time-aware source geometry and its rotation hierarchy. [GPlates model inventory](https://gwsdoc.gplates.org/models/)

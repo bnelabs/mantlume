@@ -1,6 +1,7 @@
 mod agent;
 mod crystal;
 mod data;
+mod experiment;
 mod export;
 mod geometry;
 mod json;
@@ -22,6 +23,7 @@ Mantlume — offline geochemistry workbench
 
   mantlume                              Open the macOS workspace
   mantlume simulate [--input JSON] [--frames N] [--output FILE]
+  mantlume experiment INPUT.json [RESULT.json]   Compare offline water–calcite scenarios
   mantlume samples FILE.csv             Validate and list georeferenced sample records
   mantlume sources                      Show the bundled scientific source manifest
   mantlume atlas verify PACK             Validate an extracted pack and show its layers
@@ -112,6 +114,21 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 })
                 .collect();
             println!("{}", json::Value::Array(values).encode());
+        }
+        Some("experiment") if (2..=3).contains(&arguments.len()) => {
+            let request = experiment::read_request(Path::new(&arguments[1]))?;
+            let packs = if experiment::needs_packs(&request) {
+                agent::atlas_packs()?
+            } else {
+                &[]
+            };
+            let result = experiment::run(&request, packs)?;
+            if let Some(output) = arguments.get(2) {
+                experiment::save(Path::new(output), &result)?;
+                println!("{}", Path::new(output).display());
+            } else {
+                println!("{}", result.encode());
+            }
         }
         Some("simulate") => {
             let mut frames = 81;

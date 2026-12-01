@@ -82,6 +82,7 @@ enum Action {
     Play,
     Scrub,
     Edit,
+    Experiment,
     Import,
     OfflineLayers,
     PackRecords(f64, f64),
@@ -683,6 +684,7 @@ fn perform(view: Obj, action: Action) {
         Action::Locate => locate(),
         Action::Search => search(),
         Action::Edit => edit(),
+        Action::Experiment => compare_experiment(),
         Action::Source(url) => open_source(url),
         Action::SiteSource => {
             let url = with_state(|state| state.selection_site().map(|site| site.url.clone()));
@@ -1107,6 +1109,156 @@ fn pack_records(lat: f64, lon: f64) {
         release(text);
         release(scroll);
         release(dialog);
+    }
+}
+
+fn compare_experiment() {
+    use crate::{experiment, json::Value};
+    let _pool = Pool::new();
+    let Some(choice) = choose(
+        "Compare calcite scenarios",
+        "Compare several water–rock conditions side by side. You can edit the experiment before running it.",
+        &[
+            "Edit the example".into(),
+            "Use current water inputs".into(),
+            "Open an experiment JSON".into(),
+        ],
+    ) else {
+        return;
+    };
+    let request = match choice {
+        0 => crate::json::parse(experiment::EXAMPLE),
+        1 => crate::json::parse(experiment::EXAMPLE).map(|mut request| {
+            let (inputs, source) = with_state(|state| {
+                let input = state.run.input;
+                let source = state
+                    .selection_site()
+                    .filter(|site| site.scenario == Some(input) && !site.source.is_empty())
+                    .map_or_else(
+                        || state.scenario_name.clone(),
+                        |site| format!("{} · {}", site.name, site.source),
+                    );
+                (export::scenario_fields(input), source)
+            });
+            if let Value::Object(fields) = &mut request {
+                fields.insert(
+                    "water".into(),
+                    Value::object([("inputs", inputs), ("source", source.into())]),
+                );
+            }
+            request
+        }),
+        _ => {
+            let panel = unsafe { send!(class(c"NSOpenPanel"), "openPanel" => Obj) };
+            let Some(path) = panel_path(panel) else {
+                return;
+            };
+            experiment::read_request(&path)
+        }
+    };
+    let request = match request {
+        Ok(request) => request,
+        Err(err) => {
+            experiment_notice("Open experiment", &err);
+            return;
+        }
+    };
+    let Some(text) = experiment_editor(&request.encode_pretty()) else {
+        return;
+    };
+    let result = crate::json::parse(&text).and_then(|request| {
+        with_state(|state| experiment::run(&request, state.datasets.iter().map(|item| &item.pack)))
+    });
+    let result = match result {
+        Ok(result) => result,
+        Err(err) => {
+            experiment_notice("Review experiment inputs", &err);
+            return;
+        }
+    };
+    let mut summary = String::new();
+    if let Some(Value::Array(cases)) = result.get("cases") {
+        use std::fmt::Write as _;
+        for case in cases {
+            let name = case.get("name").and_then(Value::text).unwrap_or("Case");
+            let temperature = case
+                .get("temperature_c")
+                .and_then(Value::number)
+                .unwrap_or(0.0);
+            if let Some(values) = case.get("summary") {
+                let process = values
+                    .get("net_process")
+                    .and_then(Value::text)
+                    .unwrap_or("");
+                let change = values
+                    .get("net_dissolution_molkg")
+                    .and_then(Value::number)
+                    .unwrap_or(0.0);
+                let _ = writeln!(
+                    summary,
+                    "{name}  |  {temperature:.2} °C  |  {process}  |  {:+.4} mmol/kg",
+                    change * 1000.
+                );
+            }
+        }
+    }
+    if let Some(0) = choose(
+        "Scenario comparison",
+        &format!(
+            "{summary}\nPositive change means net calcite dissolution. The JSON result contains species, trajectories and source observations."
+        ),
+        &["Save results as JSON".into(), "Done".into()],
+    ) {
+        let panel = unsafe {
+            let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
+            send!(panel, "setNameFieldStringValue:" => (), string("mantlume-experiment.json") => Obj);
+            panel
+        };
+        if let Some(path) = panel_path(panel) {
+            let saved = experiment::save(&path, &result);
+            with_state(|state| {
+                state.status = match saved {
+                    Ok(()) => "Saved comparison and trajectories.".into(),
+                    Err(err) => err,
+                }
+            });
+        }
+    }
+}
+
+fn experiment_notice(title: &str, message: &str) {
+    unsafe {
+        let dialog = alert(title, message);
+        send!(dialog, "runModal" => isize);
+        release(dialog);
+    }
+}
+
+fn experiment_editor(source: &str) -> Option<String> {
+    unsafe {
+        let dialog = alert(
+            "Edit experiment",
+            "Set each case's temperature or shallow geothermal conditions. See the pack guide for atlas evidence and terrain bindings.",
+        );
+        send!(dialog, "addButtonWithTitle:" => Obj, string("Run comparison") => Obj);
+        send!(dialog, "addButtonWithTitle:" => Obj, string("Cancel") => Obj);
+        let frame = Rect::new(0., 0., 665., 372.);
+        let scroll =
+            send!(allocation(class(c"NSScrollView")), "initWithFrame:" => Obj, frame => Rect);
+        let text = send!(allocation(class(c"NSTextView")), "initWithFrame:" => Obj, frame => Rect);
+        send!(text, "setRichText:" => (), false => bool);
+        send!(text, "setAutomaticQuoteSubstitutionEnabled:" => (), false => bool);
+        send!(text, "setAutomaticDashSubstitutionEnabled:" => (), false => bool);
+        send!(text, "setString:" => (), string(source) => Obj);
+        send!(scroll, "setHasVerticalScroller:" => (), true => bool);
+        send!(scroll, "setDocumentView:" => (), text => Obj);
+        send!(dialog, "setAccessoryView:" => (), scroll => Obj);
+        let response = send!(dialog, "runModal" => isize);
+        let content = (response == 1000).then(|| rust_string(send!(text, "string" => Obj)));
+        release(text);
+        release(scroll);
+        release(dialog);
+        content
     }
 }
 

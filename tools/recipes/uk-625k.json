@@ -1,0 +1,111 @@
+{
+  "id": "earth-uk-bgs-625k",
+  "title": "United Kingdom · BGS geology 625k",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "bedrock-units",
+      "title": "UK bedrock units",
+      "kind": "polygons",
+      "path": "gis/uk/BGS_Geology_625k_Shapefile/Bedrock/625k_V5_BEDROCK_Geology_Polygons.shp",
+      "source": "British Geological Survey · BGS Geology 625K, original Shapefile distribution",
+      "source_url": "https://www.bgs.ac.uk/datasets/bgs-geology-625k/",
+      "license": "Open Government Licence v3.0 · Contains British Geological Survey materials © UKRI",
+      "coverage": "Great Britain and associated Northern Ireland coverage, to the published layer footprint",
+      "scale": "1:625,000",
+      "encoding": "CP1252",
+      "description": "BGS digital bedrock version 5.17. Original Lexicon hierarchy, formation and group names, RCS lithologies, ages and map record identifiers are retained.",
+      "default_enabled": true,
+      "label_fields": [
+        "LEX_D"
+      ],
+      "code_fields": [
+        "LEX",
+        "MAP_CODE"
+      ],
+      "color_fields": [
+        "LEX"
+      ]
+    },
+    {
+      "id": "dykes",
+      "title": "UK igneous dykes",
+      "kind": "polygons",
+      "path": "gis/uk/BGS_Geology_625k_Shapefile/Bedrock/625k_V5_DYKES_Geology_Polygons.shp",
+      "source": "British Geological Survey · BGS Geology 625K, original Shapefile distribution",
+      "source_url": "https://www.bgs.ac.uk/datasets/bgs-geology-625k/",
+      "license": "Open Government Licence v3.0 · Contains British Geological Survey materials © UKRI",
+      "coverage": "Great Britain and associated Northern Ireland coverage, to the published layer footprint",
+      "scale": "1:625,000",
+      "encoding": "CP1252",
+      "description": "Publisher polygon geometry for mapped igneous dykes, with lithology and original age fields.",
+      "label_fields": [
+        "LEX_D",
+        "RCS_D"
+      ],
+      "code_fields": [
+        "LEX",
+        "MAP_CODE"
+      ],
+      "color_fields": [
+        "LEX"
+      ],
+      "color": [
+        183,
+        120,
+        133
+      ]
+    },
+    {
+      "id": "faults",
+      "title": "UK faults and structures",
+      "kind": "lines",
+      "path": "gis/uk/BGS_Geology_625k_Shapefile/Bedrock/625k_V5_FAULT_Geology_Lines.shp",
+      "source": "British Geological Survey · BGS Geology 625K, original Shapefile distribution",
+      "source_url": "https://www.bgs.ac.uk/datasets/bgs-geology-625k/",
+      "license": "Open Government Licence v3.0 · Contains British Geological Survey materials © UKRI",
+      "coverage": "Great Britain and associated Northern Ireland coverage, to the published layer footprint",
+      "scale": "1:625,000",
+      "encoding": "CP1252",
+      "description": "BGS fault, thrust and other structural lines with the original classification and any recorded fault names.",
+      "label_fields": [
+        "FLTNAME_D",
+        "FEATURE_D"
+      ],
+      "code_fields": [
+        "FLTNAME_C",
+        "FEATURE"
+      ],
+      "color": [
+        224,
+        162,
+        113
+      ]
+    },
+    {
+      "id": "superficial-units",
+      "title": "UK superficial deposits",
+      "kind": "polygons",
+      "path": "gis/uk/BGS_Geology_625k_Shapefile/Superficial/UK_625k_SUPERFICIAL_Geology_Polygons.shp",
+      "source": "British Geological Survey · BGS Geology 625K, original Shapefile distribution",
+      "source_url": "https://www.bgs.ac.uk/datasets/bgs-geology-625k/",
+      "license": "Open Government Licence v3.0 · Contains British Geological Survey materials © UKRI",
+      "coverage": "Great Britain and associated Northern Ireland coverage, to the published layer footprint",
+      "scale": "1:625,000",
+      "encoding": "CP1252",
+      "description": "Original BGS superficial deposit polygons (version 1.10) with unit labels, rock classes, age fields and source identifiers.",
+      "label_fields": [
+        "LEX_D",
+        "ROCK_D"
+      ],
+      "code_fields": [
+        "LEX",
+        "ROCK"
+      ],
+      "color_fields": [
+        "LEX"
+      ]
+    }
+  ]
+}

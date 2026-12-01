@@ -9,6 +9,7 @@ Mantlume connects map context, experimental inputs and reproducible simulations 
 | [Offline Atlas Packs](Atlas-Packs.md) | Install and inspect Earth, Moon and Mars geological source layers |
 | [Coverage Goals](Coverage-Goals.md) | Track the remaining data products and their acceptance checks |
 | [Methods](Methods.md) | Read the reaction equations, model domain and validation results |
+| [Scenario Experiments](Scenario-Experiments.md) | Compare temperatures and shallow displacement with manual or MCP inputs |
 | [Research Workflows](Research-Workflows.md) | Design comparative, field and planetary studies |
 | [Agent Integration](Agent-Integration.md) | Connect the CLI and compatible MCP clients |
 | [Exports](Exports.md) | Choose file formats and replay a run |

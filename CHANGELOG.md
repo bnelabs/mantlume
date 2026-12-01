@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.2
+
+- Added offline survey geology for the Republic of Ireland, the United Kingdom and the eight principal Hawaiian islands. The packs preserve 47,064 original mapped unit records across their three survey footprints.
+- Added editable scenario comparison on macOS, a CLI entry point and two local MCP tools. Cases use temperature-dependent aqueous–calcite equilibrium and nonlinear reaction kinetics.
+- Added version-pinned formation and structure observations to experiment results. Typed terrain elevation and a prescribed vertical displacement can supply a shallow geothermal case.
+
 ## 0.2.0-alpha.1
 
 - Added locally installed atlas packs with independently versioned manifests and publisher-resolution vector data.

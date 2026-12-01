@@ -11,6 +11,8 @@ Use **1**, **2**, **3** and **4** to switch workspaces. **F** opens place search
 
 To add publisher geology, import an extracted atlas-pack folder or its manifest. Use **Offline layers** to select source layers and click the map for exact source records. [Pack downloads and loading](Atlas-Packs.md)
 
+Use **Simulation → Compare scenarios** to edit and run several cases in one experiment. Carry your current water measurements into the comparison, or start with the built-in example. The same requests work in the CLI and through a connected MCP harness. [Scenario experiments](Scenario-Experiments.md)
+
 ## Bring your own data
 
 Use **Import** with a UTF-8 CSV. A named point requires `name`, `latitude` and `longitude`. The optional `source` records the laboratory, field notebook or persistent identifier. For calcite calculations include `ph`, `calcium_molkg` and `carbon_molkg` together. Calcium and carbon mean total dissolved calcium and total dissolved inorganic carbon in mol/kg water. Leave all three empty for a location-only row.

@@ -1,0 +1,112 @@
+{
+  "id": "earth-hawaii-usgs-of2007-1089",
+  "title": "Hawaiʻi · USGS statewide geology",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "geologic-units",
+      "title": "Hawaiʻi geologic units",
+      "kind": "polygons",
+      "path": "gis/hawaii/Haw_St_geo_20070426_region.shp",
+      "source": "USGS · Sherrod et al., Geologic Map of the State of Hawaiʻi, Open-File Report 2007–1089",
+      "source_url": "https://pubs.usgs.gov/of/2007/1089/",
+      "license": "Public U.S. Geological Survey data, cite the originating authors",
+      "coverage": "Eight principal Hawaiian islands, extent of the 2007 statewide archive",
+      "scale": "1:100,000 for most islands; source sheets vary",
+      "encoding": "CP1252",
+      "description": "Original volcanic, sedimentary and intrusive unit polygons, with named units, volcano, age range, eruptive stage, rock type and cited mapping source where provided.",
+      "default_enabled": true,
+      "label_fields": [
+        "NAME",
+        "NAME0",
+        "LITHOLOGY",
+        "ROCK_TYPE"
+      ],
+      "code_fields": [
+        "SYMBOL",
+        "UNIT"
+      ],
+      "color_fields": [
+        "UNIT",
+        "VOLC_STAGE"
+      ]
+    },
+    {
+      "id": "faults",
+      "title": "Hawaiʻi mapped faults",
+      "kind": "lines",
+      "path": "gis/hawaii/Haw_St_faults_20070426_polyline.shp",
+      "source": "USGS · Sherrod et al., Geologic Map of the State of Hawaiʻi, Open-File Report 2007–1089",
+      "source_url": "https://pubs.usgs.gov/of/2007/1089/",
+      "license": "Public U.S. Geological Survey data, cite the originating authors",
+      "coverage": "Eight principal Hawaiian islands, extent of the 2007 statewide archive",
+      "scale": "1:100,000 for most islands; source sheets vary",
+      "encoding": "CP1252",
+      "description": "Publisher fault traces with mapped fault type, certainty, volcano and source reference.",
+      "label_fields": [
+        "NAME",
+        "DESCRIPTIO"
+      ],
+      "code_fields": [
+        "LINE_CODE"
+      ],
+      "color": [
+        224,
+        155,
+        109
+      ]
+    },
+    {
+      "id": "dykes",
+      "title": "Hawaiʻi volcanic dykes",
+      "kind": "lines",
+      "path": "gis/hawaii/Haw_St_dikes_20070426_polyline.shp",
+      "source": "USGS · Sherrod et al., Geologic Map of the State of Hawaiʻi, Open-File Report 2007–1089",
+      "source_url": "https://pubs.usgs.gov/of/2007/1089/",
+      "license": "Public U.S. Geological Survey data, cite the originating authors",
+      "coverage": "Eight principal Hawaiian islands, extent of the 2007 statewide archive",
+      "scale": "1:100,000 for most islands; source sheets vary",
+      "encoding": "CP1252",
+      "description": "Publisher dyke linework with unit names, volcanic stage and reported composition.",
+      "label_fields": [
+        "NAME",
+        "COMPOSITIO"
+      ],
+      "code_fields": [
+        "SYMBOL",
+        "STRAT_CODE"
+      ],
+      "color": [
+        193,
+        132,
+        171
+      ]
+    },
+    {
+      "id": "ash-localities",
+      "title": "Hawaiʻi mapped ash traces",
+      "kind": "lines",
+      "path": "gis/hawaii/Haw_St_ash_20070426_polyline.shp",
+      "source": "USGS · Sherrod et al., Geologic Map of the State of Hawaiʻi, Open-File Report 2007–1089",
+      "source_url": "https://pubs.usgs.gov/of/2007/1089/",
+      "license": "Public U.S. Geological Survey data, cite the originating authors",
+      "coverage": "Eight principal Hawaiian islands, extent of the 2007 statewide archive",
+      "scale": "1:100,000 for most islands; source sheets vary",
+      "encoding": "CP1252",
+      "description": "Original mapped ash line features with source unit symbols, volcano and eruption stage.",
+      "label_fields": [
+        "UNIT",
+        "SYMBOL"
+      ],
+      "code_fields": [
+        "STRAT_CODE"
+      ],
+      "color": [
+        190,
+        175,
+        131
+      ]
+    }
+  ]
+}

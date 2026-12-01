@@ -2,6 +2,8 @@
 
 Earth is the priority for regional formations, subsurface data and geochemistry. Moon and Mars use the same pack contract so global geological geometry, regional survey products and every quantitative layer can retain its own scale, coverage and provenance. Every linked goal has an acceptance test and lives in its release milestone.
 
+Survey packs now cover Australia at 1:1 million, the Republic of Ireland at 1:100,000, Great Britain and included Northern Ireland areas at 1:625,000, and the eight principal Hawaiian islands at mostly 1:100,000. The formation goal remains open for detailed mapping across additional jurisdictions, finer surveys and offshore coverage. [Publisher footprints and downloads](Atlas-Packs.md)
+
 | Goal | What must be verified |
 | --- | --- |
 | [Earth formation-scale coverage](https://github.com/bnelabs/mantlume/issues/1) | Named survey units and contacts, source and scale, with a country and offshore coverage ledger that records gaps |
@@ -15,5 +17,7 @@ Earth is the priority for regional formations, subsurface data and geochemistry.
 | [Mars regional geology and quantitative relief](https://github.com/bnelabs/mantlume/issues/9) | Original detailed map products, geometric controls and terrain coverage from Jezero, Nili Fossae and a pole |
 | [Mars orbital and rover observations](https://github.com/bnelabs/mantlume/issues/10) | Measured radar, spectra, gravity and rover data with uncertainty, coverage and original product IDs |
 | [Cross-body data acquisition and coverage ledger](https://github.com/bnelabs/mantlume/issues/11) | Pinned and restorable source identifiers, checksums, terms, package status and declared gaps for each researched source |
+| [Coupled Earth process models](https://github.com/bnelabs/mantlume/issues/12) | Pressure, temperature, fluids, tectonic histories and phase changes with independently tested model domains and balances |
+| [Optional scientific emulators](https://github.com/bnelabs/mantlume/issues/13) | Reproducible training sweeps, held-out model errors, calibrated uncertainty and checks outside the training domain |
 
 The ledger should distinguish an available public product, a layer packaged for offline use, an interpretation compiled from observations, and a location where source observations are unavailable. Formation names, selections of active faults, mineral abundances and reaction inputs retain their independent evidence. [Milestones](https://github.com/bnelabs/mantlume/milestones)

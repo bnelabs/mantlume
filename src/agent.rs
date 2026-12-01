@@ -1,5 +1,6 @@
 use crate::crystal::Crystal;
 use crate::data::{self, Body, ROCK_CLASSES};
+use crate::experiment;
 use crate::export::{PARAMETERS, parse_scenario, run_json, scenario_fields};
 use crate::json::{Value, parse};
 use crate::packs::{self, Pack};
@@ -54,9 +55,36 @@ fn tool_list() -> Value {
             ("query", Value::object([("type", "string".into()), ("description", "Case-insensitive place name or substring. Returns up to 50 matches.".into())])),
         ]))),
         tool("reference_case", "Read the complete default calcite scenario and input conventions.", schema(Value::object([]))),
+        tool("reference_experiment", "Return a complete temperature-comparison experiment that can be edited and passed to run_calcite_experiment.", schema(Value::object([]))),
         tool("simulate_calcite", "Integrate a buffered calcite trajectory at 25 degrees Celsius. Uses a fixed pH and ionic strength and returns molal concentrations.", schema(Value::Object(params))),
+        tool("run_calcite_experiment", "Compare local water–calcite runs with temperature and optional version-pinned Earth atlas evidence. Use a Mantlume calcite experiment request.", Value::object([
+            ("type", "object".into()),
+            ("properties", Value::object([("experiment", experiment_input_schema())])),
+            ("required", Value::Array(vec!["experiment".into()])),
+            ("additionalProperties", Value::Bool(false)),
+        ])),
         tool("inspect_calcite", "Read published unit cell vectors in angstroms and symmetry-expanded atom positions.", schema(Value::object([]))),
     ]))])
+}
+
+fn experiment_input_schema() -> Value {
+    let doc = |kind: &str, description: &str| {
+        Value::object([("type", kind.into()), ("description", description.into())])
+    };
+    Value::object([
+        ("type", "object".into()),
+        ("description", "A mantlume-calcite-experiment/1 request. See the Scenario Experiments guide and editable examples in the Mantlume repository.".into()),
+        ("required", Value::Array(["format", "water", "cases"].into_iter().map(Value::from).collect())),
+        ("properties", Value::object([
+            ("format", Value::object([("const", experiment::FORMAT.into())])),
+            ("site", doc("object", "Optional Earth latitude and east longitude in degrees. Required when binding atlas evidence.")),
+            ("water", doc("object", "A source string and all eight buffered calcite inputs, as listed by reference_case. Supply measured values or explicit assumptions.")),
+            ("evidence", doc("array", "Optional observations identified by pack, version, layer and purpose.")),
+            ("cases", doc("array", "One to sixteen named cases. Each specifies temperature_c or a geothermal profile and optional calcite input overrides.")),
+            ("frames", doc("integer", "Optional 2–181 output frames per case.")),
+        ])),
+        ("additionalProperties", Value::Bool(false)),
+    ])
 }
 
 fn source(name: &str, link: &str, scope: &str) -> Value {
@@ -206,6 +234,18 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
             )]))
         }
         "reference_case" => Ok(scenario_fields(Scenario::default())),
+        "reference_experiment" => parse(experiment::EXAMPLE),
+        "run_calcite_experiment" => {
+            let request = args
+                .get("experiment")
+                .ok_or("Provide an experiment object.")?;
+            let packs = if experiment::needs_packs(request) {
+                atlas_packs()?
+            } else {
+                &[]
+            };
+            experiment::run(request, packs)
+        }
         "simulate_calcite" => {
             let run = simulate(parse_scenario(args)?, 81).map_err(|e| e.to_string())?;
             Ok(run_json(&run))
@@ -310,7 +350,7 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
     }
 }
 
-fn atlas_packs() -> Result<&'static [Pack], String> {
+pub(crate) fn atlas_packs() -> Result<&'static [Pack], String> {
     static ATLAS: OnceLock<Result<Vec<Pack>, String>> = OnceLock::new();
     ATLAS
         .get_or_init(|| {

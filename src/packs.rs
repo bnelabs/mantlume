@@ -165,6 +165,7 @@ pub struct Grid {
     pub height: usize,
     pub units: String,
     pub datum: String,
+    pub quantity: Option<String>,
     pub scale: f64,
     pub offset: f64,
     pub display_low: f64,
@@ -360,7 +361,7 @@ impl Layer {
         })
     }
 
-    fn metadata(&self) -> Value {
+    pub fn metadata(&self) -> Value {
         let (kind, stats) = match &self.dataset {
             Dataset::Vector(data) => (
                 data.kind,
@@ -385,6 +386,10 @@ impl Layer {
                     ("height", (data.height as f64).into()),
                     ("units", data.units.as_str().into()),
                     ("datum", data.datum.as_str().into()),
+                    (
+                        "quantity",
+                        data.quantity.as_deref().map_or(Value::Null, Value::from),
+                    ),
                 ]),
             ),
         };
@@ -785,6 +790,10 @@ impl Grid {
             display_high,
             units: required(entry, "units")?.into(),
             datum: required(entry, "datum")?.into(),
+            quantity: entry
+                .get("quantity")
+                .and_then(Value::text)
+                .map(str::to_owned),
         })
     }
 

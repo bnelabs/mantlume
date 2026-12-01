@@ -1,0 +1,64 @@
+{
+  "format": "mantlume-calcite-experiment/1",
+  "site": { "latitude": 53.0879, "longitude": -9.1422 },
+  "water": {
+    "source": "Synthetic comparison water and geothermal assumptions paired with published Burren mapping and a NOAA terrain pixel. No field assay.",
+    "inputs": {
+      "ph": 8.47,
+      "calcium_molkg": 0.00045,
+      "carbon_molkg": 0.0012,
+      "ionic_strength_molkg": 0.01,
+      "calcite_molkg": 0.004,
+      "area_m2kg": 1.1,
+      "rate_molm2s": 2.8e-8,
+      "duration_h": 24
+    }
+  },
+  "evidence": [
+    {
+      "pack": "earth-ireland-gsi-100k",
+      "version": "1.0.0",
+      "layer": "bedrock-units",
+      "purpose": "The mapped limestone supports testing a calcite reaction as a field hypothesis. Its abundance and kinetics are prescribed separately."
+    },
+    {
+      "pack": "earth-ireland-gsi-100k",
+      "version": "1.0.0",
+      "layer": "geological-lines",
+      "purpose": "Retain nearby mapped structure for context when evaluating the hypothetical vertical displacement."
+    }
+  ],
+  "cases": [
+    {
+      "name": "Initial shallow position",
+      "geothermal": {
+        "surface_temperature_c": 14,
+        "gradient_c_per_km": 55,
+        "vertical_displacement_m": 0,
+        "terrain": {
+          "pack": "earth-relief-etopo2",
+          "version": "1.0.0",
+          "layer": "etopo2-elevation",
+          "datum": "ETOPO2v2c sea-level reference",
+          "parcel_elevation_m": 18
+        }
+      }
+    },
+    {
+      "name": "65 m upward displacement",
+      "geothermal": {
+        "surface_temperature_c": 14,
+        "gradient_c_per_km": 55,
+        "vertical_displacement_m": 65,
+        "terrain": {
+          "pack": "earth-relief-etopo2",
+          "version": "1.0.0",
+          "layer": "etopo2-elevation",
+          "datum": "ETOPO2v2c sea-level reference",
+          "parcel_elevation_m": 18
+        }
+      }
+    }
+  ],
+  "frames": 41
+}

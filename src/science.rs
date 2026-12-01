@@ -1,4 +1,4 @@
-//! A fixed-temperature, buffered calcite model. Concentrations are mol/kg water.
+//! Buffered calcite speciation and reaction kinetics. Concentrations are mol/kg water.
 
 use std::error::Error;
 use std::fmt;
@@ -13,6 +13,7 @@ const LOG_K_CALCITE: f64 = -8.450;
 const DAVIES_A: f64 = 0.509;
 
 pub const MODEL: &str = "calcite-buffered-25c/v1";
+pub const THERMAL_MODEL: &str = "calcite-buffered-thermal/v1";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scenario {
@@ -125,15 +126,84 @@ pub struct Point {
 pub struct Run {
     pub input: Scenario,
     pub points: Vec<Point>,
+    pub temperature_c: Option<f64>,
+}
+
+impl Run {
+    pub fn model(&self) -> &'static str {
+        if self.temperature_c.is_some() {
+            THERMAL_MODEL
+        } else {
+            MODEL
+        }
+    }
 }
 
 fn pow10(x: f64) -> f64 {
     10.0_f64.powf(x)
 }
 
-fn gamma(ionic_strength: f64, charge: f64) -> f64 {
+fn gamma(ionic_strength: f64, charge: f64, davies_a: f64) -> f64 {
     let root = ionic_strength.sqrt();
-    pow10(-DAVIES_A * charge * charge * (root / (1.0 + root) - 0.3 * ionic_strength))
+    pow10(-davies_a * charge * charge * (root / (1.0 + root) - 0.3 * ionic_strength))
+}
+
+#[derive(Clone, Copy)]
+struct Thermodynamics {
+    bicarbonate: f64,
+    dissolved_co2: f64,
+    calcium_carbonate: f64,
+    calcium_bicarbonate: f64,
+    calcite: f64,
+    davies_a: f64,
+}
+
+impl Thermodynamics {
+    const REFERENCE: Self = Self {
+        bicarbonate: LOG_K_BICARBONATE,
+        dissolved_co2: LOG_K_DISSOLVED_CO2,
+        calcium_carbonate: LOG_BETA_CA_CO3,
+        calcium_bicarbonate: LOG_K_CA_HCO3,
+        calcite: LOG_K_CALCITE,
+        davies_a: DAVIES_A,
+    };
+
+    fn thermal(celsius: f64) -> Result<Self, ModelError> {
+        if !(5.0..=60.0).contains(&celsius) {
+            return Err(ModelError(
+                "Use a liquid-water temperature from 5 to 60 °C.".into(),
+            ));
+        }
+        // PHREEQC 3.8.6 phreeqc.dat analytical expressions, T in kelvin.
+        let kelvin = celsius + 273.15;
+        let log_k = |[a, b, c, d, e]: [f64; 5]| {
+            a + b * kelvin + c / kelvin + d * kelvin.log10() + e / kelvin.powi(2)
+        };
+        let dielectric =
+            |t: f64| 87.740 - 0.40008 * t + 9.398e-4 * t.powi(2) - 1.410e-6 * t.powi(3);
+        let davies_a = DAVIES_A
+            * (water_density(celsius) / water_density(25.0)).sqrt()
+            * (dielectric(25.0) * 298.15 / (dielectric(celsius) * kelvin)).powf(1.5);
+        Ok(Self {
+            bicarbonate: log_k([107.8871, 0.03252849, -5151.79, -38.92561, 563713.9]),
+            dissolved_co2: log_k([464.1965, 0.09344813, -26986.16, -165.75951, 2248628.9]),
+            calcium_carbonate: log_k([-1228.732, -0.29944, 35512.75, 485.818, 0.0]),
+            calcium_bicarbonate: log_k([-6.009, 0.03377, 2044.0, 0.0, 0.0]),
+            calcite: log_k([17.118, -0.046528, -3496.0, 0.0, 0.0]),
+            davies_a,
+        })
+    }
+}
+
+fn water_density(celsius: f64) -> f64 {
+    // Pure liquid water at 1 atm, 5 °C through 60 °C in 5 °C steps.
+    const KG_PER_M3: [f64; 12] = [
+        999.97, 999.70, 999.10, 998.21, 997.05, 995.65, 994.03, 992.22, 990.21, 988.04, 985.69,
+        983.20,
+    ];
+    let index = celsius / 5.0 - 1.0;
+    let low = (index as usize).min(KG_PER_M3.len() - 2);
+    KG_PER_M3[low] + (index - low as f64) * (KG_PER_M3[low + 1] - KG_PER_M3[low])
 }
 
 #[derive(Clone, Copy)]
@@ -144,21 +214,23 @@ struct Equilibria {
     bind_bicarbonate: f64,
     bind_hydroxide: f64,
     gamma2: f64,
+    k_calcite: f64,
 }
 
 impl Equilibria {
-    fn new(condition: Scenario) -> Self {
+    fn new(condition: Scenario, thermo: Thermodynamics) -> Self {
         let a_h = pow10(-condition.ph);
-        let gamma1 = gamma(condition.ionic_strength, 1.0);
-        let gamma2 = gamma(condition.ionic_strength, 2.0);
-        let carbonate = gamma1 / (gamma2 * a_h * pow10(LOG_K_BICARBONATE));
+        let gamma1 = gamma(condition.ionic_strength, 1.0, thermo.davies_a);
+        let gamma2 = gamma(condition.ionic_strength, 2.0, thermo.davies_a);
+        let carbonate = gamma1 / (gamma2 * a_h * pow10(thermo.bicarbonate));
         Self {
-            co2: gamma1 * a_h * pow10(LOG_K_DISSOLVED_CO2 - LOG_K_BICARBONATE),
+            co2: gamma1 * a_h * pow10(thermo.dissolved_co2 - thermo.bicarbonate),
             carbonate,
-            bind_carbonate: gamma2 * gamma2 * carbonate * pow10(LOG_BETA_CA_CO3),
-            bind_bicarbonate: gamma2 * pow10(LOG_K_CA_HCO3 - LOG_K_BICARBONATE),
+            bind_carbonate: gamma2 * gamma2 * carbonate * pow10(thermo.calcium_carbonate),
+            bind_bicarbonate: gamma2 * pow10(thermo.calcium_bicarbonate - thermo.bicarbonate),
             bind_hydroxide: gamma2 * pow10(LOG_K_CA_OH) / (gamma1 * a_h),
             gamma2,
+            k_calcite: pow10(thermo.calcite),
         }
     }
 
@@ -177,8 +249,7 @@ impl Equilibria {
                 calcium_carbonate: calcium_carbonate * free_calcium,
                 calcium_bicarbonate: calcium_bicarbonate * free_calcium,
                 calcium_hydroxide: self.bind_hydroxide * free_calcium,
-                saturation: (self.gamma2 * self.gamma2 * free_calcium * carbonate)
-                    / pow10(LOG_K_CALCITE),
+                saturation: (self.gamma2 * self.gamma2 * free_calcium * carbonate) / self.k_calcite,
             }
         };
         let maximum = carbon / (1.0 + self.co2 + self.carbonate);
@@ -208,11 +279,33 @@ fn bisect(mut lower: f64, mut upper: f64, residual: impl Fn(f64) -> f64) -> f64 
 
 /// Reactive affinity integrated with bounded implicit Euler and step doubling.
 pub fn simulate(input: Scenario, frames: usize) -> Result<Run, ModelError> {
+    integrate(input, frames, Thermodynamics::REFERENCE, None)
+}
+
+pub fn simulate_thermal(
+    input: Scenario,
+    temperature_c: f64,
+    frames: usize,
+) -> Result<Run, ModelError> {
+    integrate(
+        input,
+        frames,
+        Thermodynamics::thermal(temperature_c)?,
+        Some(temperature_c),
+    )
+}
+
+fn integrate(
+    input: Scenario,
+    frames: usize,
+    thermo: Thermodynamics,
+    temperature_c: Option<f64>,
+) -> Result<Run, ModelError> {
     let input = input.validate()?;
     if !(2..=721).contains(&frames) {
         return Err(ModelError("Choose between 2 and 721 output frames.".into()));
     }
-    let equilibrium = Equilibria::new(input);
+    let equilibrium = Equilibria::new(input, thermo);
     let at = |extent: f64| {
         equilibrium.species(
             (input.calcium + extent).max(0.0),
@@ -271,12 +364,46 @@ pub fn simulate(input: Scenario, frames: usize) -> Result<Run, ModelError> {
             species: at(state),
         });
     }
-    Ok(Run { input, points })
+    Ok(Run {
+        input,
+        points,
+        temperature_c,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thermal_cases_match_independent_reaction_directions_and_extent() {
+        let input = Scenario {
+            ph: 8.15,
+            ..Scenario::default()
+        };
+        for (temperature, independent_extent) in [
+            (15.0, 0.000_347_181_258_894_059),
+            (50.0, -0.000_122_301_537_654_964),
+        ] {
+            let run = simulate_thermal(input, temperature, 41).unwrap();
+            let final_point = run.points.last().unwrap();
+            assert!(final_point.dissolved * independent_extent > 0.0);
+            assert!((final_point.dissolved - independent_extent).abs() < 2e-7);
+            for row in run.points {
+                assert!((row.species.total_calcium() - row.calcium).abs() < 2e-13);
+                assert!((row.species.total_carbon() - row.carbon).abs() < 2e-13);
+                assert!(
+                    (row.remaining_calcite + row.calcium - input.calcite - input.calcium).abs()
+                        < 2e-13
+                );
+                assert!(
+                    (row.remaining_calcite + row.carbon - input.calcite - input.carbon).abs()
+                        < 2e-13
+                );
+            }
+        }
+        assert!(simulate_thermal(input, 61.0, 41).is_err());
+    }
 
     #[test]
     fn reference_agrees_with_independent_free_carbonate_rk4() {
