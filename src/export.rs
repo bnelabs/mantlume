@@ -433,15 +433,21 @@ fn pdf(run: &Run) -> Vec<u8> {
         48.,
         640.,
         11.,
-        "25 C, fixed pH and ionic strength. Use only within this model's assumptions.",
+        "25 degrees C with fixed pH and ionic strength.",
     );
-    for (i, (_, label, getter)) in PARAMETERS.iter().enumerate() {
+    for (i, (key, label, getter)) in PARAMETERS.iter().enumerate() {
+        let value = getter(&run.input);
+        let value = if *key == "rate_molm2s" {
+            format!("{value:e}")
+        } else {
+            value.to_string()
+        };
         pdf_text(
             &mut content,
             48.,
             606. - i as f64 * 20.0,
             11.,
-            &format!("{label}    {:.8}", getter(&run.input)),
+            &format!("{label}    {value}"),
         );
     }
     pdf_text(
@@ -484,17 +490,28 @@ fn pdf(run: &Run) -> Vec<u8> {
             maximum * 1000.
         ),
     );
+    pdf_text(&mut content, 48., 111., 10., &{
+        let point = run.points.last().expect("a trajectory has a final time");
+        let index = point
+            .species
+            .si()
+            .map_or_else(|| "undefined".into(), |value| format!("{value:+.4}"));
+        format!(
+            "Final net extent {:+.4} mmol/kg water   |   Calcite SI {index}",
+            point.dissolved * 1000.
+        )
+    });
     pdf_text(
         &mut content,
         48.,
-        111.,
+        91.,
         10.,
         "Source constants and numerical method are documented in the project's Methods wiki.",
     );
     pdf_text(
         &mut content,
         48.,
-        74.,
+        63.,
         10.,
         &format!("Mantlume {}", env!("CARGO_PKG_VERSION")),
     );

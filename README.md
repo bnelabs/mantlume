@@ -20,7 +20,7 @@ The atlas ships whole-body overview products and retains their individual scales
 
 ## Start on macOS
 
-The first native build was verified on Apple Silicon. Download the archive from [Releases](https://github.com/bnelabs/mantlume/releases), or build the same source locally with stable Rust and the macOS SDK.
+The downloadable build targets Apple Silicon on macOS 13 and later. The alpha archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/mantlume/releases)
 
 ```sh
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume.XXXXXX")
