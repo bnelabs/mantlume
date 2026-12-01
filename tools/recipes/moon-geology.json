@@ -1,0 +1,148 @@
+{
+  "id": "moon-geology-usgs-v2",
+  "title": "Moon unified geologic map v2",
+  "version": "1.0.0",
+  "body": "Moon",
+  "layers": [
+    {
+      "id": "geologic-units",
+      "title": "Unified lunar geologic units",
+      "kind": "polygons",
+      "path": "gis/moon/Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/GeoUnits.shp",
+      "source": "USGS Astrogeology · Fortezzo, Spudis and Harrel (2020), v2",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:5,000,000",
+      "description": "Source unit boundaries and age/subdivision descriptions retained.",
+      "default_enabled": true,
+      "label_fields": [
+        "FIRST_Un_2"
+      ],
+      "code_fields": [
+        "FIRST_Unit"
+      ],
+      "color_fields": [
+        "FIRST_Un_1",
+        "FIRST_Unit"
+      ]
+    },
+    {
+      "id": "geologic-contacts",
+      "title": "Lunar geologic contacts",
+      "kind": "lines",
+      "path": "gis/moon/Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/GeoContacts.shp",
+      "source": "USGS Astrogeology · Fortezzo, Spudis and Harrel (2020), v2",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:5,000,000",
+      "description": "Full source contacts with mapped contact classifications.",
+      "label_fields": [
+        "ContactTyp"
+      ],
+      "code_fields": [
+        "FID_GeoCon"
+      ],
+      "color": [
+        237,
+        204,
+        162
+      ]
+    },
+    {
+      "id": "mapped-structures",
+      "title": "Lunar mapped structures",
+      "kind": "lines",
+      "path": "gis/moon/Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/Linear_Features.shp",
+      "source": "USGS Astrogeology · Fortezzo, Spudis and Harrel (2020), v2",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:5,000,000",
+      "description": "Original faults, scarps, ridges and mapped linear elements, carrying their type and preservation classification.",
+      "label_fields": [
+        "TYPE"
+      ],
+      "color": [
+        129,
+        203,
+        197
+      ]
+    },
+    {
+      "id": "unit-labels",
+      "title": "Lunar unit-label locations",
+      "kind": "points",
+      "path": "gis/moon/Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/Labels_Global.shp",
+      "source": "USGS Astrogeology · Fortezzo, Spudis and Harrel (2020), v2",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:5,000,000",
+      "description": "Original mapping unit-label reference points. Use the unit polygons for the containing geometry.",
+      "label_fields": [
+        "FIRST_Un_2"
+      ],
+      "code_fields": [
+        "FIRST_Unit"
+      ],
+      "color": [
+        225,
+        216,
+        180
+      ]
+    },
+    {
+      "id": "world-boundary",
+      "title": "Lunar compilation boundary",
+      "kind": "polygons",
+      "path": "gis/moon/Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/Boundary_poly.shp",
+      "source": "USGS Astrogeology · Fortezzo, Spudis and Harrel (2020), v2",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:5,000,000",
+      "description": "Source compilation boundary and metadata footprint.",
+      "color": [
+        127,
+        154,
+        183
+      ]
+    },
+    {
+      "id": "equatorial-map-mask",
+      "title": "Lunar equatorial mask",
+      "kind": "polygons",
+      "path": "gis/moon/Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/Mercator_Clip.shp",
+      "source": "USGS Astrogeology · Fortezzo, Spudis and Harrel (2020), v2",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:5,000,000",
+      "description": "Original equatorial map layout footprint. Scientific geologic unit coverage is the independent unit layer.",
+      "color": [
+        145,
+        163,
+        190
+      ]
+    },
+    {
+      "id": "polar-map-masks",
+      "title": "Lunar polar map masks",
+      "kind": "polygons",
+      "path": "gis/moon/Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/Polar_Stereographic_Clip.shp",
+      "source": "USGS Astrogeology · Fortezzo, Spudis and Harrel (2020), v2",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:5,000,000",
+      "description": "Original polar layout masks in geographic coordinates.",
+      "color": [
+        127,
+        147,
+        179
+      ]
+    }
+  ]
+}

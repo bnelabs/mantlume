@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-alpha.1
+
+- Added locally installed atlas packs with independently versioned manifests and publisher-resolution vector data.
+- Added Earth bedrock domains, fault and thematic layers, and the separate Antarctic polar representation from GSC Open File 5529.
+- Added Geoscience Australia’s 1:1 million mapped units, contacts and structures, with joined stratigraphy, lithology and geological event records.
+- Added source polygon, contact and structure layers for both the Moon and Mars from the USGS original GIS archives.
+- Added numerical global terrain from NOAA ETOPO2, NASA LOLA and NASA MOLA, with each source's native vertical reference.
+- Added exact offline coordinate queries to the app, CLI and MCP, plus a release preparation tool and explicit coverage goals.
+
 ## 0.1.0-alpha.1
 
 - Added the native offline Rust workbench and CLI with zero third-party Rust crates.

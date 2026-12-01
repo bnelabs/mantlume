@@ -1,0 +1,177 @@
+{
+  "id": "mars-geology-usgs-sim3292",
+  "title": "Mars geologic map SIM 3292",
+  "version": "1.0.0",
+  "body": "Mars",
+  "layers": [
+    {
+      "id": "geologic-units",
+      "title": "Martian geologic units",
+      "kind": "polygons",
+      "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/SIM3292_geodatabase.gdb",
+      "table": "SIM3292_Global_Geology",
+      "source": "USGS · Tanaka et al. (2014), SIM 3292",
+      "source_url": "https://doi.org/10.3133/sim3292",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:20,000,000",
+      "description": "Publisher polygon geometries with unit codes and original descriptions. The source Unit_Description table is joined by Unit.",
+      "default_enabled": true,
+      "label_fields": [
+        "UnitDesc",
+        "First_Unit_Desc"
+      ],
+      "code_fields": [
+        "Unit"
+      ],
+      "color_fields": [
+        "Unit"
+      ],
+      "joins": [
+        {
+          "name": "source_unit_description",
+          "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/SIM3292_geodatabase.gdb",
+          "table": "Unit_Description",
+          "key": "Unit",
+          "feature_key": "Unit"
+        }
+      ]
+    },
+    {
+      "id": "geologic-contacts",
+      "title": "Martian geologic contacts",
+      "kind": "lines",
+      "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/SIM3292_geodatabase.gdb",
+      "table": "SIM3292_Global_Contacts",
+      "source": "USGS · Tanaka et al. (2014), SIM 3292",
+      "source_url": "https://doi.org/10.3133/sim3292",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:20,000,000",
+      "description": "Original contact linework and contact type.",
+      "label_fields": [
+        "ConType"
+      ],
+      "color": [
+        237,
+        204,
+        162
+      ]
+    },
+    {
+      "id": "mapped-structures",
+      "title": "Martian mapped structures",
+      "kind": "lines",
+      "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/SIM3292_geodatabase.gdb",
+      "table": "SIM3292_Global_Structure",
+      "source": "USGS · Tanaka et al. (2014), SIM 3292",
+      "source_url": "https://doi.org/10.3133/sim3292",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:20,000,000",
+      "description": "Original mapped morphology, origin, interpretation, preservation and dimension fields.",
+      "label_fields": [
+        "Morphology",
+        "Interpretation"
+      ],
+      "color": [
+        129,
+        203,
+        197
+      ]
+    },
+    {
+      "id": "unit-labels",
+      "title": "Martian unit-label locations",
+      "kind": "points",
+      "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/SIM3292_geodatabase.gdb",
+      "table": "SIM3292_Global_Geology_Labels",
+      "source": "USGS · Tanaka et al. (2014), SIM 3292",
+      "source_url": "https://doi.org/10.3133/sim3292",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:20,000,000",
+      "description": "Original mapping label locations associated with geologic unit polygons.",
+      "label_fields": [
+        "Unit_Desc"
+      ],
+      "code_fields": [
+        "New_Unit_Abbr"
+      ],
+      "color": [
+        225,
+        216,
+        180
+      ]
+    },
+    {
+      "id": "historical-landing-sites",
+      "title": "SIM 3292 landing sites",
+      "kind": "points",
+      "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/SIM3292_geodatabase.gdb",
+      "table": "SIM3292_Global_Landing_sites",
+      "source": "USGS · Tanaka et al. (2014), SIM 3292",
+      "source_url": "https://doi.org/10.3133/sim3292",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:20,000,000",
+      "description": "Historical landing sites included in the 2014 map compilation.",
+      "label_fields": [
+        "FULL_NAME",
+        "NAME"
+      ],
+      "code_fields": [
+        "NSSDC_ID"
+      ],
+      "color": [
+        245,
+        166,
+        112
+      ]
+    },
+    {
+      "id": "contact-border",
+      "title": "Martian contact border linework",
+      "kind": "lines",
+      "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/SIM3292_geodatabase.gdb",
+      "table": "SIM3292_Contact_border",
+      "source": "USGS · Tanaka et al. (2014), SIM 3292",
+      "source_url": "https://doi.org/10.3133/sim3292",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Global at the extent of the original published map",
+      "scale": "1:20,000,000",
+      "description": "Source contact border layer. This distinguishes source layout boundary geometry from physical structures.",
+      "label_fields": [
+        "ConType"
+      ],
+      "color": [
+        142,
+        156,
+        172
+      ]
+    },
+    {
+      "id": "regional-map-footprints",
+      "title": "Martian published map footprints",
+      "kind": "polygons",
+      "path": "gis/mars/SIM3292_MarsGlobalGeologicGIS_20M/Mars_PublishedGeologicMaps_1Mscale_greater/Mars_PublishedGeologicMaps_1Mscale_greater.shp",
+      "source": "USGS · Tanaka et al. (2014), SIM 3292",
+      "source_url": "https://doi.org/10.3133/sim3292",
+      "license": "USGS public data, cite originating authors",
+      "coverage": "Regional source map footprints as published; gaps are meaningful",
+      "scale": "1:1,000,000 and larger",
+      "description": "Publisher index of geologic maps at scale 1:1,000,000 and larger, with publication metadata. Footprints supply provenance rather than regional unit data.",
+      "label_fields": [
+        "TITLES",
+        "TITLE",
+        "MapName",
+        "Title"
+      ],
+      "color": [
+        127,
+        149,
+        180
+      ]
+    }
+  ]
+}

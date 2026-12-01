@@ -1,4 +1,5 @@
 mod ffi;
+mod pack_view;
 mod scene;
 mod ui;
 
@@ -6,6 +7,7 @@ use crate::crystal::Crystal;
 use crate::data::{self, Body, FIELD_NOTES, Site};
 use crate::export::{self, Format};
 use crate::geometry::{Camera, Vec3};
+use crate::packs::{self, Dataset, Pack};
 use crate::raster::Raster;
 use crate::science::{self, Run, Scenario};
 use ffi::{
@@ -81,6 +83,8 @@ enum Action {
     Scrub,
     Edit,
     Import,
+    OfflineLayers,
+    PackRecords(f64, f64),
     Export,
     Step(f64),
     Source(&'static str),
@@ -114,6 +118,8 @@ struct State {
     sea_relief: Option<Raster>,
     custom: Vec<(Body, Raster, String)>,
     atlas_cache: Option<(AtlasKey, Raster)>,
+    datasets: Vec<Installed>,
+    pack_revision: usize,
     boundaries: Vec<Vec<Vec3>>,
     lunar_structures: Vec<Vec<Vec3>>,
     tracks: Vec<data::Track>,
@@ -143,6 +149,22 @@ struct State {
     qa_count: usize,
 }
 
+struct Installed {
+    pack: Pack,
+    active: Vec<bool>,
+}
+
+impl Installed {
+    fn new(pack: Pack) -> Self {
+        let active = pack
+            .layers
+            .iter()
+            .map(|layer| layer.default_enabled)
+            .collect();
+        Self { pack, active }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 struct AtlasKey {
     camera: Camera,
@@ -151,6 +173,7 @@ struct AtlasKey {
     size: [f64; 2],
     geology: bool,
     dragging: bool,
+    pack_revision: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -177,6 +200,19 @@ impl State {
         if first < sites.len() {
             sites.swap(0, first);
         }
+        let mut datasets = Vec::new();
+        let mut status = String::new();
+        match packs::configured_manifests() {
+            Ok(manifests) => {
+                for path in manifests {
+                    match Pack::open(&path) {
+                        Ok(pack) => datasets.push(Installed::new(pack)),
+                        Err(e) => status = format!("Could not open an offline pack. {e}"),
+                    }
+                }
+            }
+            Err(e) => status = e,
+        }
         Ok(Self {
             mode: Mode::Atlas,
             body: Body::Earth,
@@ -188,6 +224,8 @@ impl State {
             sea_relief: None,
             custom: Vec::new(),
             atlas_cache: None,
+            datasets,
+            pack_revision: 0,
             boundaries: data::boundary_lines(),
             lunar_structures: data::lunar_structures(),
             tracks: data::tracks(),
@@ -212,7 +250,7 @@ impl State {
             hits: Vec::new(),
             bounds: Rect::default(),
             drag: None,
-            status: String::new(),
+            status,
             qa_capture: std::env::var_os("MANTLUME_QA_CAPTURE").map(PathBuf::from),
             qa_count: 0,
         })
@@ -230,7 +268,7 @@ impl State {
     }
 
     fn center(&mut self, latitude: f64, longitude: f64) {
-        self.camera.latitude = latitude.clamp(-85., 85.);
+        self.camera.latitude = latitude.clamp(-90., 90.);
         self.camera.longitude = longitude;
     }
 
@@ -314,6 +352,7 @@ impl State {
             size: [bounds.w(), bounds.h()],
             geology: self.layer(Layer::Lithology),
             dragging,
+            pack_revision: self.pack_revision,
         };
         if self
             .atlas_cache
@@ -366,11 +405,37 @@ impl State {
                 geology,
                 lithology: key.geology,
                 ocean_color: self.theme == Theme::Imagery,
+                height: self
+                    .active_layers()
+                    .filter_map(|layer| match &layer.dataset {
+                        Dataset::Grid(grid) => Some(grid),
+                        _ => None,
+                    })
+                    .last(),
             },
             dragging,
         );
         self.atlas_cache = Some((key, image));
         self.atlas_cache.as_ref().map(|(_, image)| image)
+    }
+
+    fn active_layers(&self) -> impl Iterator<Item = &packs::Layer> {
+        self.datasets
+            .iter()
+            .filter(|d| d.pack.body == self.body)
+            .flat_map(|d| d.pack.layers.iter().zip(&d.active))
+            .filter_map(|(layer, &active)| active.then_some(layer))
+    }
+
+    fn rebuild_pack_view(&mut self) {
+        self.pack_revision = self.pack_revision.wrapping_add(1);
+        self.atlas_cache = None;
+    }
+
+    fn remember_packs(&mut self) {
+        if let Err(e) = packs::save_manifests(self.datasets.iter().map(|d| d.pack.path.clone())) {
+            self.status = format!("Loaded for this session. {e}");
+        }
     }
 
     fn selection_site(&self) -> Option<&Site> {
@@ -612,6 +677,8 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
 fn perform(view: Obj, action: Action) {
     match action {
         Action::Import => import(),
+        Action::OfflineLayers => offline_layers(),
+        Action::PackRecords(lat, lon) => pack_records(lat, lon),
         Action::Export => export(),
         Action::Locate => locate(),
         Action::Search => search(),
@@ -863,7 +930,8 @@ fn import() {
     let panel = unsafe {
         let panel = send!(class(c"NSOpenPanel"), "openPanel" => Obj);
         send!(panel, "setTitle:" => (), string("Import data") => Obj);
-        send!(panel, "setMessage:" => (), string("Sample CSV or north-up, 2:1 longitude–latitude image for the active body.") => Obj);
+        send!(panel, "setMessage:" => (), string("Choose an extracted atlas pack, sample CSV, or a north-up 2:1 image.") => Obj);
+        send!(panel, "setCanChooseDirectories:" => (), true => bool);
         panel
     };
     let Some(path) = panel_path(panel) else {
@@ -875,7 +943,25 @@ fn import() {
         .unwrap_or("")
         .to_ascii_lowercase();
     let body = with_state(|s| s.body);
-    if extension == "csv" {
+    if path.is_dir() || path.file_name().is_some_and(|name| name == "manifest.json") {
+        let loaded = Pack::open(&path);
+        with_state(|state| match loaded {
+            Ok(pack) => {
+                let title = pack.title.clone();
+                let body = pack.body;
+                state
+                    .datasets
+                    .retain(|old| old.pack.id != pack.id || old.pack.body != body);
+                state.datasets.push(Installed::new(pack));
+                state.choose_body(body);
+                state.mode = Mode::Atlas;
+                state.rebuild_pack_view();
+                state.status = format!("Loaded {title}");
+                state.remember_packs();
+            }
+            Err(e) => state.status = e,
+        });
+    } else if extension == "csv" {
         let result = data::import_sites(&path);
         with_state(|state| match result {
             Ok(mut sites) => {
@@ -933,7 +1019,94 @@ fn import() {
             Err(e) => state.status = e,
         });
     } else {
-        with_state(|s| s.status = "Choose a CSV, PNG, JPEG or TIFF file.".into());
+        with_state(|s| s.status = "Choose an extracted pack, CSV, PNG, JPEG or TIFF.".into());
+    }
+}
+
+fn offline_layers() {
+    let (body, mut labels, mut actions) = with_state(|state| {
+        let mut labels = Vec::new();
+        let mut actions = Vec::new();
+        for (p, installed) in state
+            .datasets
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.pack.body == state.body)
+        {
+            for (i, layer) in installed.pack.layers.iter().enumerate() {
+                let mark = if installed.active[i] { "✓" } else { "○" };
+                labels.push(format!("{mark}  {}  ·  {}", layer.title, layer.scale));
+                actions.push((p, Some(i)));
+            }
+            labels.push(format!("Detach {}", installed.pack.title));
+            actions.push((p, None));
+        }
+        (state.body, labels, actions)
+    });
+    labels.push("Import an offline pack…".into());
+    let message = format!(
+        "Layers for {}. Select a layer to toggle it. Imported files remain in their original folders.",
+        body.name()
+    );
+    let Some(index) = choose("Offline layers", &message, &labels) else {
+        return;
+    };
+    if index >= actions.len() {
+        import();
+        return;
+    }
+    let (pack, layer) = actions.swap_remove(index);
+    with_state(|state| {
+        if let Some(layer) = layer {
+            let d = &mut state.datasets[pack];
+            d.active[layer] = !d.active[layer];
+            state.status = format!(
+                "{} · {}",
+                if d.active[layer] { "Showing" } else { "Hidden" },
+                d.pack.layers[layer].title
+            );
+        } else {
+            let removed = state.datasets.remove(pack);
+            state.status = format!("Detached {}", removed.pack.title);
+            state.remember_packs();
+        }
+        state.rebuild_pack_view();
+    });
+}
+
+fn pack_records(lat: f64, lon: f64) {
+    let (report, summary) = with_state(|state| {
+        let data = state
+            .datasets
+            .iter()
+            .filter(|p| p.pack.body == state.body)
+            .map(|p| p.pack.inspect(lat, lon))
+            .collect();
+        (
+            crate::json::Value::Array(data).encode_pretty(),
+            format!("{:.5}° latitude, {:.5}° east longitude", lat, lon),
+        )
+    });
+    let _pool = Pool::new();
+    unsafe {
+        let dialog = alert("Offline source records", &summary);
+        send!(dialog, "addButtonWithTitle:" => Obj, string("Done") => Obj);
+        send!(dialog, "addButtonWithTitle:" => Obj, string("Copy JSON") => Obj);
+        let scroll = send!(allocation(class(c"NSScrollView")), "initWithFrame:" => Obj, Rect::new(0., 0., 550., 270.) => Rect);
+        let text = send!(allocation(class(c"NSTextView")), "initWithFrame:" => Obj, Rect::new(0., 0., 550., 270.) => Rect);
+        send!(text, "setEditable:" => (), false => bool);
+        send!(text, "setString:" => (), string(&report) => Obj);
+        send!(scroll, "setHasVerticalScroller:" => (), true => bool);
+        send!(scroll, "setDocumentView:" => (), text => Obj);
+        send!(dialog, "setAccessoryView:" => (), scroll => Obj);
+        if send!(dialog, "runModal" => isize) == 1001 {
+            let pasteboard = send!(class(c"NSPasteboard"), "generalPasteboard" => Obj);
+            send!(pasteboard, "clearContents" => isize);
+            send!(pasteboard, "setString:forType:" => bool, string(&report) => Obj, string("public.utf8-plain-text") => Obj);
+        }
+        release(text);
+        release(scroll);
+        release(dialog);
     }
 }
 
@@ -1102,6 +1275,7 @@ extern "C" fn tick(view: Obj, _: Sel, _: Obj) {
             9 => "vesta",
             10 => "io",
             11 => "guide",
+            12 => "earth-unit-detail",
             _ => "",
         };
         if !name.is_empty() {
@@ -1120,13 +1294,17 @@ extern "C" fn tick(view: Obj, _: Sel, _: Obj) {
             }
             3 => {
                 perform(view, Action::Body(Body::Moon));
-                if Body::Moon.geology().is_some() {
+                if Body::Moon.geology().is_some()
+                    && with_state(|s| s.active_layers().next().is_none())
+                {
                     perform(view, Action::Theme(Theme::Geology));
                 }
             }
             4 => {
                 perform(view, Action::Body(Body::Mars));
-                if Body::Mars.geology().is_some() {
+                if Body::Mars.geology().is_some()
+                    && with_state(|s| s.active_layers().next().is_none())
+                {
                     perform(view, Action::Theme(Theme::Geology));
                 }
             }
@@ -1147,6 +1325,14 @@ extern "C" fn tick(view: Obj, _: Sel, _: Obj) {
             }
             10 => {
                 perform(view, Action::Mode(Mode::Guide));
+            }
+            11 => {
+                perform(view, Action::Body(Body::Earth));
+                with_state(|state| {
+                    state.center(37.748, 14.999);
+                    state.camera.zoom = 28.;
+                });
+                redraw(view);
             }
             _ => unsafe {
                 let app = send!(class(c"NSApplication"), "sharedApplication" => Obj);

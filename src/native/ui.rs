@@ -1,9 +1,12 @@
 use super::ffi::{Color, Painter, Point, Rect};
+use super::pack_view;
 use super::scene::{self, Projection, SPACE};
 use super::{Action, Hit, Layer, Mode, PAPER, Selection, State, Theme};
 use crate::crystal::{self, Element};
 use crate::data::{self, Body, FIELD_NOTES, ROCK_CLASSES};
 use crate::geometry::Vec3;
+use crate::json::Value;
+use crate::packs::Dataset;
 use crate::science::MODEL;
 
 const CHROME: Color = Color::rgb(23, 31, 42);
@@ -199,6 +202,20 @@ fn header(ui: &mut Ui, state: &State, layout: &Layout) {
         1.1,
     );
     p.title("Mantlume", 54., 13., 24., 0.4, LABEL);
+    if state.mode == Mode::Atlas {
+        let count = state.active_layers().count();
+        let title = if count == 0 {
+            "Offline layers".into()
+        } else {
+            format!("Offline layers · {count}")
+        };
+        ui.button(
+            Rect::new(174., 15., 134., 32.),
+            &title,
+            Action::OfflineLayers,
+            false,
+        );
+    }
     let group_width = 365.;
     let start = (top.w() - group_width) * 0.5;
     p.rounded(
@@ -290,6 +307,14 @@ fn atlas(ui: &mut Ui, state: &mut State, layout: &Layout) {
     let map = Projection::new(state.camera, layout.middle);
     let mut note_hits = Vec::new();
     p.clip(layout.middle, || {
+        if !state.plate_view {
+            let dragging = state.drag.is_some_and(|drag| drag.moved);
+            for layer in state.active_layers() {
+                if let Dataset::Vector(vector) = &layer.dataset {
+                    pack_view::draw(p, map, state.camera, layout.middle, vector, dragging);
+                }
+            }
+        }
         if state.layer(Layer::Grid) {
             let grid = Color(165, 194, 225, 94);
             for latitude in (-60..=60).step_by(30) {
@@ -792,7 +817,45 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
     y += 16.;
     ui.heading("LAYER AT THIS COORDINATE", x, y);
     y += 23.;
-    if state.body == Body::Earth {
+    let offline = state
+        .active_layers()
+        .filter_map(|layer| {
+            let value = layer.at(lat, lon)?;
+            let (priority, record) = match value.get("data")? {
+                Value::Array(records) => {
+                    let fields = records.first()?.get("attributes")?;
+                    let label = fields.get("label")?.text()?;
+                    let code = fields
+                        .get("code")
+                        .and_then(Value::text)
+                        .filter(|code| *code != label);
+                    (
+                        1,
+                        code.map_or_else(|| label.to_owned(), |code| format!("{code} · {label}")),
+                    )
+                }
+                grid => (
+                    0,
+                    format!(
+                        "{:.1} {}",
+                        grid.get("value")?.number()?,
+                        grid.get("units")?.text()?
+                    ),
+                ),
+            };
+            Some((priority, record, layer))
+        })
+        .max_by_key(|(priority, _, _)| *priority);
+    if let Some((_, record, layer)) = offline {
+        p.wrap(&record, Rect::new(x, y, w, 42.), 15., 0.23, LABEL);
+        ui.text(
+            &format!("{} · {}", layer.title, layer.scale),
+            x,
+            y + 43.,
+            w,
+            38.,
+        );
+    } else if state.body == Body::Earth {
         p.wrap(
             ROCK_CLASSES[data::lithology(lat, lon) as usize],
             Rect::new(x, y, w, 34.),
@@ -814,7 +877,15 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
         p.title("Surface mosaic", x, y, 16., 0.23, LABEL);
         ui.text(state.body.credit(), x, y + 32., w, 32.);
     }
-    y += 79.;
+    y += 91.;
+    if state.datasets.iter().any(|p| p.pack.body == state.body) {
+        ui.link(
+            Rect::new(x - 2., y, w, 26.),
+            "Offline source records ↗",
+            Action::PackRecords(lat, lon),
+        );
+        y += 31.;
+    }
     if state.theme == Theme::User
         && let Some((_, _, name)) = state.custom.iter().find(|(body, _, _)| *body == state.body)
     {
@@ -1253,11 +1324,11 @@ const GUIDE: [GuideChapter; 4] = [
                 "Eight body views, with global USGS geology on Moon and Mars, and searchable IAU feature centroids on seven bodies. Use the data inventory to check source resolution and coordinate frames.",
             ),
             (
-                "Add your own layer",
-                "Import sample CSVs or a 2:1 north-up equirectangular image for the active body. The source field on an imported point lets you preserve sample and laboratory provenance.",
+                "Install source geology",
+                "Use Import to add an extracted atlas pack. Select the geological layers in Offline layers, then click the map to read the source record.",
             ),
         ],
-        "Data.md",
+        "Atlas-Packs.md",
     ),
     (
         "Methods",
@@ -1332,9 +1403,9 @@ fn guide(ui: &mut Ui, state: &State, layout: &Layout) {
     ui.heading("REFERENCE", r.x() + 18., r.y() + 23.);
     ui.text("The project wiki includes exact data versions, export formats, parameter units and example agent configurations.", r.x() + 18., r.y() + 59., r.w() - 36., 90.);
     let url = match page {
-        "Data.md" => concat!(
+        "Atlas-Packs.md" => concat!(
             "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/",
-            "Data.md"
+            "Atlas-Packs.md"
         ),
         "Methods.md" => concat!(
             "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/",

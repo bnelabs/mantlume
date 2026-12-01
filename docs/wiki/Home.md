@@ -6,6 +6,8 @@ Mantlume connects map context, experimental inputs and reproducible simulations 
 | --- | --- |
 | [Quick Start](Quick-Start.md) | Open the app, inspect a coordinate, and import a sample |
 | [Data](Data.md) | Check what is bundled, where it came from and how to expand the atlas |
+| [Offline Atlas Packs](Atlas-Packs.md) | Install and inspect Earth, Moon and Mars geological source layers |
+| [Coverage Goals](Coverage-Goals.md) | Track the remaining data products and their acceptance checks |
 | [Methods](Methods.md) | Read the reaction equations, model domain and validation results |
 | [Research Workflows](Research-Workflows.md) | Design comparative, field and planetary studies |
 | [Agent Integration](Agent-Integration.md) | Connect the CLI and compatible MCP clients |

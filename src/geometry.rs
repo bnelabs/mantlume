@@ -78,11 +78,11 @@ impl Default for Camera {
 impl Camera {
     pub fn rotate(&mut self, dx: f64, dy: f64, radius: f64) {
         self.longitude = (self.longitude - dx * 46.0 / radius + 180.0).rem_euclid(360.0) - 180.0;
-        self.latitude = (self.latitude + dy * 46.0 / radius).clamp(-85.0, 85.0);
+        self.latitude = (self.latitude + dy * 46.0 / radius).clamp(-90.0, 90.0);
     }
 
     pub fn zoom(&mut self, factor: f64) {
-        self.zoom = (self.zoom * factor).clamp(0.72, 9.0);
+        self.zoom = (self.zoom * factor).clamp(0.72, 2500.0);
     }
 
     pub fn basis(self) -> [Vec3; 3] {

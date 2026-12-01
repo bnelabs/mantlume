@@ -1,0 +1,31 @@
+{
+  "id": "mars-relief-mola16",
+  "title": "Mars global MOLA relief",
+  "version": "1.0.0",
+  "body": "Mars",
+  "layers": [
+    {
+      "id": "mola-elevation",
+      "title": "MOLA topography",
+      "kind": "grid",
+      "path": "upstream/mola16.img",
+      "input": "raw-i16",
+      "dtype": ">i2",
+      "width": 5760,
+      "height": 2880,
+      "source": "NASA Mars Global Surveyor · MOLA Science Team · MEGT90N000EB",
+      "source_url": "https://doi.org/10.17189/1519460",
+      "source_crs": "Mars IAU 2000, equirectangular planetocentric, east-positive",
+      "license": "NASA public mission data, cite originating team",
+      "coverage": "Global numerical terrain",
+      "scale": "16 pixels per degree · 3.705 km nominal",
+      "description": "Original signed MOLA topography values in metres, referenced to the Martian areoid. Rolled from 0–360° to −180°–180°.",
+      "units": "m",
+      "datum": "MOLA Martian areoid",
+      "sample_scale": 1,
+      "sample_offset": 0,
+      "display_low": -8200,
+      "display_high": 16000
+    }
+  ]
+}

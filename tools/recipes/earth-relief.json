@@ -1,0 +1,32 @@
+{
+  "id": "earth-relief-etopo2",
+  "title": "Earth global ETOPO2 relief",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "etopo2-elevation",
+      "title": "ETOPO2 land and seafloor elevation",
+      "kind": "grid",
+      "path": "upstream/etopo2-global.img",
+      "input": "raw-i16",
+      "dtype": "<i2",
+      "width": 10800,
+      "height": 5400,
+      "starts_at_greenwich": false,
+      "source": "NOAA National Geophysical Data Center · ETOPO2v2c (2006)",
+      "source_url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2/ETOPO2v2-2006/ETOPO2v2c/",
+      "source_crs": "Earth geographic latitude and east-positive longitude, cell-centered",
+      "license": "NOAA public data, cite NOAA NCEI (formerly NGDC)",
+      "coverage": "Global numerical terrain and bathymetry",
+      "scale": "2 arcminutes · approximately 3.7 km at the equator",
+      "description": "Original signed, cell-registered NOAA ETOPO2v2c samples in metres above or below its sea-level reference. The Arctic source grid has coarser underlying support.",
+      "units": "m",
+      "datum": "ETOPO2v2c sea-level reference",
+      "sample_scale": 1,
+      "sample_offset": 0,
+      "display_low": -9000,
+      "display_high": 5500
+    }
+  ]
+}

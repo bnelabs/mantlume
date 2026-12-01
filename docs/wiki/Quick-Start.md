@@ -9,6 +9,8 @@ Open Mantlume to see Earth. The other bodies appear in the body selector, and ea
 
 Use **1**, **2**, **3** and **4** to switch workspaces. **F** opens place search, **0** resets the view, and **Space** starts or pauses the current timeline.
 
+To add publisher geology, import an extracted atlas-pack folder or its manifest. Use **Offline layers** to select source layers and click the map for exact source records. [Pack downloads and loading](Atlas-Packs.md)
+
 ## Bring your own data
 
 Use **Import** with a UTF-8 CSV. A named point requires `name`, `latitude` and `longitude`. The optional `source` records the laboratory, field notebook or persistent identifier. For calcite calculations include `ph`, `calcium_molkg` and `carbon_molkg` together. Calcium and carbon mean total dissolved calcium and total dissolved inorganic carbon in mol/kg water. Leave all three empty for a location-only row.
@@ -22,4 +24,4 @@ Open the selected terrestrial sample in Simulation, then review ionic strength, 
 
 Image import accepts a single PNG, JPEG or TIFF for each body in the session, up to 25 million pixels. The layout must be 2:1, north-up, with edge coordinates of −180° and +180° longitude, +90° at the top and east to the right. Supply an image already projected to that layout. Image colors provide visual context. Keep quantitative grids and original GIS files independently.
 
-Imports stay in the current session. Keep the original samples and rasters, and export the computed scenario as JSON for replay. [Output formats](Exports.md)
+Sample and image imports stay in the current session. The app remembers the paths of installed atlas packs. Keep the original samples and images, and export the computed scenario as JSON for replay. [Output formats](Exports.md)

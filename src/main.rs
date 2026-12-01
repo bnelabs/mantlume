@@ -4,6 +4,7 @@ mod data;
 mod export;
 mod geometry;
 mod json;
+mod packs;
 mod raster;
 mod science;
 
@@ -23,6 +24,10 @@ Mantlume — offline geochemistry workbench
   mantlume simulate [--input JSON] [--frames N] [--output FILE]
   mantlume samples FILE.csv             Validate and list georeferenced sample records
   mantlume sources                      Show the bundled scientific source manifest
+  mantlume atlas verify PACK             Validate an extracted pack and show its layers
+  mantlume atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
+  mantlume atlas feature PACK LAYER ID   Read the publisher attributes of one feature
+  mantlume atlas list                    List packs configured in the local atlas
   mantlume mcp                          Start the local MCP stdio service
   mantlume --version
 
@@ -49,6 +54,45 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
         Some("--help" | "-h") => print!("{HELP}"),
         Some("sources") => println!("{}", agent::sources().encode()),
         Some("mcp") => agent::serve()?,
+        Some("atlas") => {
+            let subcommand = arguments.get(1).and_then(|argument| argument.to_str());
+            let result = match (subcommand, arguments.len()) {
+                (Some("verify"), 3) => packs::Pack::open(Path::new(&arguments[2]))?.metadata(),
+                (Some("inspect"), 5) => {
+                    let number = |index: usize| -> Result<f64, Box<dyn std::error::Error>> {
+                        Ok(arguments[index]
+                            .to_str()
+                            .ok_or("Expected a numeric coordinate.")?
+                            .parse()?)
+                    };
+                    let (latitude, longitude) = (number(3)?, number(4)?);
+                    if !packs::valid_coordinate(latitude, longitude) {
+                        return Err("Use latitude ±90° and east longitude ±180°.".into());
+                    }
+                    packs::Pack::open(Path::new(&arguments[2]))?.inspect(latitude, longitude)
+                }
+                (Some("list"), 2) => json::Value::Array(
+                    packs::configured_manifests()?
+                        .iter()
+                        .map(|path| packs::Pack::open(path).map(|pack| pack.metadata()))
+                        .collect::<Result<_, _>>()?,
+                ),
+                (Some("feature"), 5) => {
+                    let id = arguments[4]
+                        .to_str()
+                        .ok_or("Expected the numeric feature ID.")?
+                        .parse()?;
+                    let layer = arguments[3].to_str().ok_or("Expected the layer ID.")?;
+                    packs::Pack::open(Path::new(&arguments[2]))?.feature(layer, id)?
+                }
+                _ => {
+                    return Err(
+                        "Use atlas verify, atlas inspect, atlas feature, or atlas list. See --help.".into(),
+                    );
+                }
+            };
+            println!("{}", result.encode());
+        }
         Some("samples") if arguments.len() == 2 => {
             let samples = data::import_sites(Path::new(&arguments[1]))?;
             let values = samples

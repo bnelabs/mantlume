@@ -7,6 +7,8 @@ Mantlume provides a local MCP server over stdio. The server reads newline-delimi
 | Tool | Result |
 | --- | --- |
 | `list_sources` | Machine-readable source links and bundle scope |
+| `list_atlas_packs` | Records and provenance for registered offline source packs |
+| `inspect_atlas_packs` | Exact source polygon records and available grid or nearby-feature results at a coordinate |
 | `find_places` | Up to 50 matching names, coordinates, feature types and source records for a body |
 | `lookup_earth_lithology` | A dominant GLiM rock class from the Earth grid |
 | `lookup_map_unit` | Earth lithology or a lunar/Martian unit code and description at a supplied coordinate |
@@ -15,6 +17,8 @@ Mantlume provides a local MCP server over stdio. The server reads newline-delimi
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
 
 The server responds to MCP initialization, notifications and tool calls. Current releases negotiate protocol versions 2025-03-26, 2025-06-18 and 2025-11-25 for the implemented subset. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+
+The pack tools use the same saved configuration as the app, or the paths explicitly provided in `MANTLUME_ATLAS_PACKS`. Restart the server after changing those paths. [Offline Atlas Packs](Atlas-Packs.md)
 
 ## Codex and Claude Code
 

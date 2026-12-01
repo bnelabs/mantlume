@@ -2,6 +2,7 @@ use super::ffi::{Color, Painter, Point, Rect};
 use crate::crystal::Crystal;
 use crate::data::{self, Body};
 use crate::geometry::{Camera, Vec3};
+use crate::packs::Grid;
 use crate::raster::Raster;
 
 pub const SPACE: Color = Color::rgb(13, 20, 30);
@@ -46,11 +47,16 @@ impl Projection {
     }
 
     pub fn project(self, v: Vec3) -> Option<Point> {
-        let [east, north, front] = self.basis;
-        (v.dot(front) > 0.0).then(|| Point {
-            x: self.center.x + self.radius * v.dot(east),
-            y: self.center.y - self.radius * v.dot(north),
+        let (x, y, depth) = self.project_plane(v);
+        (depth > 0.0).then_some(Point {
+            x: self.center.x + self.radius * x,
+            y: self.center.y + self.radius * y,
         })
+    }
+
+    pub fn project_plane(self, v: Vec3) -> (f64, f64, f64) {
+        let [east, north, front] = self.basis;
+        (v.dot(east), -v.dot(north), v.dot(front))
     }
 
     pub fn locate(self, point: Point) -> (f64, f64) {
@@ -84,6 +90,7 @@ pub struct GlobeLayers<'a> {
     pub geology: Option<&'a data::GeologicMap>,
     pub lithology: bool,
     pub ocean_color: bool,
+    pub height: Option<&'a Grid>,
 }
 
 pub fn globe(
@@ -149,6 +156,22 @@ pub fn globe(
             if let Some(unit) = layers.geology.and_then(|grid| grid.at(latitude, longitude)) {
                 for (channel, tint) in rgb.iter_mut().zip(unit.color).take(3) {
                     *channel = *channel * 0.38 + f64::from(tint) * 0.62;
+                }
+            }
+            if let Some(grid) = layers.height
+                && let Some(height) = grid.sample(latitude, longitude)
+            {
+                let level = ((height - grid.display_low) / (grid.display_high - grid.display_low))
+                    .clamp(0., 1.);
+                let color = if level < 0.51 {
+                    let x = level / 0.51;
+                    [34. + x * 79., 63. + x * 89., 103. + x * 54.]
+                } else {
+                    let x = (level - 0.51) / 0.49;
+                    [113. + x * 119., 152. + x * 60., 157. + x * 34.]
+                };
+                for (channel, tint) in rgb.iter_mut().zip(color) {
+                    *channel = *channel * 0.25 + tint * 0.75;
                 }
             }
             let incidence = (-0.32 * px - 0.43 * py + 0.844 * depth).max(0.0);

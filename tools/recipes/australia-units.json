@@ -1,0 +1,172 @@
+{
+  "id": "earth-australia-survey-units",
+  "title": "Australia 1M survey geology",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "unit-polygons-1",
+      "title": "Australia mapped units · part 1",
+      "path": "gis/australia/shapefiles/GeologicUnitPolygons1M.shp",
+      "kind": "polygons",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Original national geological unit polygons with unit name, Geoscience Australia stratigraphic ID, lithology, geological history and published association tables. Feature IDs in this part run from zero through 121,350.",
+      "label_fields": [
+        "NAME",
+        "FORMATION"
+      ],
+      "code_fields": [
+        "MAPSYMBOL",
+        "STRATNO"
+      ],
+      "color_fields": [
+        "GEOLHIST",
+        "LITHOLOGY"
+      ],
+      "default_enabled": true,
+      "joins": [
+        {
+          "name": "stratigraphy",
+          "path": "gis/australia/shapefiles/GeologicUnit1M.dbf",
+          "key": "GEOLUNITID",
+          "feature_key": "GEOLUNITID"
+        },
+        {
+          "name": "geologic_events",
+          "path": "gis/australia/shapefiles/Event1M.dbf",
+          "key": "FEATUREID",
+          "feature_key": "GEOLUNITID"
+        },
+        {
+          "name": "composition",
+          "path": "gis/australia/shapefiles/Lithologies1M.dbf",
+          "key": "GEOLUNITID",
+          "feature_key": "GEOLUNITID"
+        }
+      ],
+      "source_range": [
+        0,
+        121351
+      ]
+    },
+    {
+      "id": "unit-polygons-2",
+      "title": "Australia mapped units · part 2",
+      "path": "gis/australia/shapefiles/GeologicUnitPolygons1M.shp",
+      "kind": "polygons",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Second file of the same publisher layer. Feature IDs in this part start at 121,351.",
+      "label_fields": [
+        "NAME",
+        "FORMATION"
+      ],
+      "code_fields": [
+        "MAPSYMBOL",
+        "STRATNO"
+      ],
+      "color_fields": [
+        "GEOLHIST",
+        "LITHOLOGY"
+      ],
+      "default_enabled": true,
+      "joins": [
+        {
+          "name": "stratigraphy",
+          "path": "gis/australia/shapefiles/GeologicUnit1M.dbf",
+          "key": "GEOLUNITID",
+          "feature_key": "GEOLUNITID"
+        },
+        {
+          "name": "geologic_events",
+          "path": "gis/australia/shapefiles/Event1M.dbf",
+          "key": "FEATUREID",
+          "feature_key": "GEOLUNITID"
+        },
+        {
+          "name": "composition",
+          "path": "gis/australia/shapefiles/Lithologies1M.dbf",
+          "key": "GEOLUNITID",
+          "feature_key": "GEOLUNITID"
+        }
+      ],
+      "source_range": [
+        121351,
+        242703
+      ]
+    },
+    {
+      "id": "linear-units",
+      "title": "Australia linear geological units",
+      "path": "gis/australia/shapefiles/GeologicUnitLines1M.shp",
+      "kind": "lines",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Publisher mapped geological units represented as linear features, with source stratigraphy and rock description.",
+      "label_fields": [
+        "NAME",
+        "FORMATION"
+      ],
+      "code_fields": [
+        "MAPSYMBOL",
+        "STRATNO"
+      ],
+      "color_fields": [
+        "GEOLHIST",
+        "LITHOLOGY"
+      ],
+      "default_enabled": false,
+      "joins": [
+        {
+          "name": "stratigraphy",
+          "path": "gis/australia/shapefiles/GeologicUnit1M.dbf",
+          "key": "GEOLUNITID",
+          "feature_key": "GEOLUNITID"
+        },
+        {
+          "name": "geologic_events",
+          "path": "gis/australia/shapefiles/Event1M.dbf",
+          "key": "FEATUREID",
+          "feature_key": "GEOLUNITID"
+        },
+        {
+          "name": "composition",
+          "path": "gis/australia/shapefiles/Lithologies1M.dbf",
+          "key": "GEOLUNITID",
+          "feature_key": "GEOLUNITID"
+        }
+      ]
+    },
+    {
+      "id": "framework",
+      "title": "Australia map framework",
+      "path": "gis/australia/shapefiles/Framework1M.shp",
+      "kind": "polygons",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Source rock-void framework and water polygons in the original compilation.",
+      "label_fields": [
+        "FEATTYPE",
+        "MAPTYPE"
+      ],
+      "color": [
+        114,
+        155,
+        190
+      ]
+    }
+  ]
+}

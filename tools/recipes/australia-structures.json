@@ -1,0 +1,112 @@
+{
+  "id": "earth-australia-survey-structures",
+  "title": "Australia 1M survey contacts and structures",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "contacts-1",
+      "title": "Australia geologic contacts · part 1",
+      "path": "gis/australia/shapefiles/Contacts1M.shp",
+      "kind": "lines",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Original national contact features including type, exposure, positional accuracy and source capture scale.",
+      "label_fields": [
+        "CNTCTNAME",
+        "TYPENAME"
+      ],
+      "code_fields": [
+        "FEATUREID"
+      ],
+      "source_range": [
+        0,
+        280000
+      ],
+      "color": [
+        232,
+        197,
+        157
+      ]
+    },
+    {
+      "id": "contacts-2",
+      "title": "Australia geologic contacts · part 2",
+      "path": "gis/australia/shapefiles/Contacts1M.shp",
+      "kind": "lines",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Second part of the original national contact layer, with distinct original feature IDs.",
+      "label_fields": [
+        "CNTCTNAME",
+        "TYPENAME"
+      ],
+      "code_fields": [
+        "FEATUREID"
+      ],
+      "source_range": [
+        280000,
+        559983
+      ],
+      "color": [
+        232,
+        197,
+        157
+      ]
+    },
+    {
+      "id": "shear-displacement",
+      "title": "Australia faults and shears",
+      "path": "gis/australia/shapefiles/ShearDisplacementLines1M.shp",
+      "kind": "lines",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Source shear and displacement linework with mapped fault names, exposure, fabric and kinematic attributes.",
+      "label_fields": [
+        "FLTNAME",
+        "TYPENAME"
+      ],
+      "code_fields": [
+        "FEATUREID"
+      ],
+      "color": [
+        227,
+        140,
+        111
+      ]
+    },
+    {
+      "id": "supporting-lines",
+      "title": "Australia miscellaneous linework",
+      "path": "gis/australia/shapefiles/MiscLines1M.shp",
+      "kind": "lines",
+      "source": "Geoscience Australia · Surface Geology of Australia 1:1M, 2012",
+      "source_url": "https://doi.org/10.26186/74619",
+      "license": "Creative Commons Attribution 4.0 International (Geoscience Australia)",
+      "coverage": "Australia and external territories to the footprint of the publisher layer",
+      "scale": "1:1,000,000",
+      "description": "Supporting lines in the national source GIS, including hydrographic features.",
+      "label_fields": [
+        "FEATNAME",
+        "TYPENAME"
+      ],
+      "code_fields": [
+        "FEATUREID"
+      ],
+      "color": [
+        117,
+        192,
+        181
+      ]
+    }
+  ]
+}

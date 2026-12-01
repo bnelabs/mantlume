@@ -1,0 +1,31 @@
+{
+  "id": "moon-relief-lola16",
+  "title": "Moon global LOLA relief",
+  "version": "1.0.0",
+  "body": "Moon",
+  "layers": [
+    {
+      "id": "lola-elevation",
+      "title": "LOLA elevation",
+      "kind": "grid",
+      "path": "upstream/lola16.img",
+      "input": "raw-i16",
+      "dtype": "<i2",
+      "width": 5760,
+      "height": 2880,
+      "source": "NASA LRO LOLA Science Team · LDEM_16",
+      "source_url": "https://pds-geosciences.wustl.edu/missions/lro/lola.htm",
+      "source_crs": "Moon mean Earth/polar axis frame of DE421; equirectangular planetocentric, east-positive",
+      "license": "NASA public mission data, cite originating team",
+      "coverage": "Global numerical terrain",
+      "scale": "16 pixels per degree · 1.895 km nominal",
+      "description": "Original signed LOLA DEM samples. Grid longitude was rolled from 0–360° to −180°–180°. Sample height is 0.5 m per DN.",
+      "units": "m",
+      "datum": "Elevation relative to the 1,737,400 m lunar reference sphere",
+      "sample_scale": 0.5,
+      "sample_offset": 0,
+      "display_low": -8000,
+      "display_high": 10000
+    }
+  ]
+}

@@ -112,6 +112,8 @@ unsafe extern "C" {
     fn CGContextMoveToPoint(context: Obj, x: f64, y: f64);
     fn CGContextAddLineToPoint(context: Obj, x: f64, y: f64);
     fn CGContextBeginPath(context: Obj);
+    fn CGContextClosePath(context: Obj);
+    fn CGContextEOFillPath(context: Obj);
     fn CGContextStrokePath(context: Obj);
     fn CGContextFillPath(context: Obj);
     fn CGContextAddPath(context: Obj, path: Obj);
@@ -330,6 +332,23 @@ impl Painter {
                 }
             }
             CGContextStrokePath(self.0);
+        }
+    }
+
+    pub fn fill_rings(&self, rings: &[Vec<Point>], color: Color) {
+        self.fill_color(color);
+        unsafe {
+            CGContextBeginPath(self.0);
+            for ring in rings {
+                if let Some((first, rest)) = ring.split_first() {
+                    CGContextMoveToPoint(self.0, first.x, first.y);
+                    for point in rest {
+                        CGContextAddLineToPoint(self.0, point.x, point.y);
+                    }
+                    CGContextClosePath(self.0);
+                }
+            }
+            CGContextEOFillPath(self.0);
         }
     }
 

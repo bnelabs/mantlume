@@ -1,0 +1,546 @@
+{
+  "id": "earth-global-geology-gsc",
+  "title": "Earth global geologic domains",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "bedrock-domains",
+      "title": "Global bedrock domains",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/roxworld.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Original geographic bedrock-domain polygons. RUNO links each footprint to source names, age ranges, rock types, settings and reference numbers when present.",
+      "encoding": "cp1252",
+      "default_enabled": true,
+      "label_fields": [
+        "UNITNAME"
+      ],
+      "compose": [
+        "STARTCAT",
+        "ENDCAT",
+        "RXTP"
+      ],
+      "code_fields": [
+        "RUCODE",
+        "RUNO"
+      ],
+      "color_fields": [
+        "STARTCAT",
+        "RXTP"
+      ],
+      "joins": [
+        {
+          "name": "rock_unit",
+          "path": "gis/earth/data/DBase_Files/rudbf/rudt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "names",
+          "path": "gis/earth/data/DBase_Files/rudbf/runamedt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "age_ranges",
+          "path": "gis/earth/data/DBase_Files/rudbf/ruagedt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "lithologies",
+          "path": "gis/earth/data/DBase_Files/rudbf/rutypedt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "settings",
+          "path": "gis/earth/data/DBase_Files/rudbf/rusetdt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "source_references",
+          "path": "gis/earth/data/DBase_Files/rudbf/ruxrefdt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        }
+      ]
+    },
+    {
+      "id": "major-faults",
+      "title": "Global major faults",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/fltworld.shp",
+      "kind": "lines",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Original fault arcs and FTNO attributes. This geological compilation includes ancient faults and does not establish active faults.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "FAULTNAME"
+      ],
+      "compose": [
+        "FTCLASS",
+        "FTDISP"
+      ],
+      "code_fields": [
+        "FTNO"
+      ],
+      "joins": [
+        {
+          "name": "fault_feature",
+          "path": "gis/earth/data/DBase_Files/ftdbf/ftdt.dbf",
+          "key": "FTNO",
+          "feature_key": "FTNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "names",
+          "path": "gis/earth/data/DBase_Files/ftdbf/ftnamedt.dbf",
+          "key": "FTNO",
+          "feature_key": "FTNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "age_ranges",
+          "path": "gis/earth/data/DBase_Files/ftdbf/ftagedt.dbf",
+          "key": "FTNO",
+          "feature_key": "FTNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "types",
+          "path": "gis/earth/data/DBase_Files/ftdbf/fttypedt.dbf",
+          "key": "FTNO",
+          "feature_key": "FTNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "settings",
+          "path": "gis/earth/data/DBase_Files/ftdbf/ftsetdt.dbf",
+          "key": "FTNO",
+          "feature_key": "FTNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "source_references",
+          "path": "gis/earth/data/DBase_Files/ftdbf/ftxrefdt.dbf",
+          "key": "FTNO",
+          "feature_key": "FTNO",
+          "encoding": "cp1252"
+        }
+      ],
+      "color": [
+        243,
+        144,
+        112
+      ]
+    },
+    {
+      "id": "classified-faults",
+      "title": "Classified fault interpretation",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/flt.shp",
+      "kind": "lines",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Original thematic version of classified faults, retaining displacement, age and tectonic setting.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "NAME",
+        "FTYPE"
+      ],
+      "code_fields": [
+        "FTNO_ID2"
+      ],
+      "color": [
+        243,
+        144,
+        112
+      ]
+    },
+    {
+      "id": "age-rock-domains",
+      "title": "Generalized age and rock types",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/gen.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "All thematic polygons coded by generalized rock type and age.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "AGERXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "EON",
+        "ERA",
+        "RXTYP"
+      ]
+    },
+    {
+      "id": "felsic-domains",
+      "title": "Felsic and intermediate magmatic domains",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/fls.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Thematic polygons for felsic/intermediate magmatic domains.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "NAME",
+        "AGESRXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "EON",
+        "SUBRXTP"
+      ]
+    },
+    {
+      "id": "mafic-domains",
+      "title": "Mafic and ultramafic domains",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/maf.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Thematic polygons for mafic/ultramafic domains.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "NAME",
+        "AGESRXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "EON",
+        "SUBRXTP"
+      ]
+    },
+    {
+      "id": "precambrian-domains",
+      "title": "Precambrian age and rock types",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/pre.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Thematic Precambrian age and rock-type domain polygons.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "AGERXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "EON",
+        "ERA"
+      ]
+    },
+    {
+      "id": "source-coastlines",
+      "title": "Source coastline linework",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/coasts.shp",
+      "kind": "lines",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Coastline included with the geological source compilation.",
+      "encoding": "cp1252",
+      "color": [
+        116,
+        198,
+        192
+      ]
+    },
+    {
+      "id": "antarctic-mask",
+      "title": "Antarctic source mask edge",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AllThemesMerged/antmasque.shp",
+      "kind": "lines",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Worldwide source coverage, including mapped continental, island and selected shelf areas; original footprint governs",
+      "scale": "1:35,000,000 compilation",
+      "description": "Source mask control line; provided for interpretation of the compiled angular boundary.",
+      "encoding": "cp1252",
+      "color": [
+        140,
+        163,
+        180
+      ]
+    },
+    {
+      "id": "antarctic-bedrock",
+      "title": "Antarctic polar bedrock",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/roxanp.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Original South Pole azimuthal layer transformed to geographic degrees. It is a distinct polar representation.",
+      "encoding": "cp1252",
+      "default_enabled": false,
+      "label_fields": [
+        "UNITNAME"
+      ],
+      "compose": [
+        "STARTCAT",
+        "ENDCAT",
+        "RXTP"
+      ],
+      "code_fields": [
+        "RUCODE",
+        "RUNO"
+      ],
+      "color_fields": [
+        "STARTCAT",
+        "RXTP"
+      ],
+      "joins": [
+        {
+          "name": "rock_unit",
+          "path": "gis/earth/data/DBase_Files/rudbf/rudt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "names",
+          "path": "gis/earth/data/DBase_Files/rudbf/runamedt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "age_ranges",
+          "path": "gis/earth/data/DBase_Files/rudbf/ruagedt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "lithologies",
+          "path": "gis/earth/data/DBase_Files/rudbf/rutypedt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "settings",
+          "path": "gis/earth/data/DBase_Files/rudbf/rusetdt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        },
+        {
+          "name": "source_references",
+          "path": "gis/earth/data/DBase_Files/rudbf/ruxrefdt.dbf",
+          "key": "RUNO",
+          "feature_key": "RUNO",
+          "encoding": "cp1252"
+        }
+      ]
+    },
+    {
+      "id": "antarctic-faults",
+      "title": "Antarctic polar faults",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/fltanp.shp",
+      "kind": "lines",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Formal Antarctic polar source fault dataset.",
+      "encoding": "cp1252",
+      "color": [
+        243,
+        144,
+        112
+      ],
+      "label_fields": [
+        "FAULTNAME",
+        "FTYPE",
+        "FTCODE"
+      ],
+      "code_fields": [
+        "FTNO"
+      ]
+    },
+    {
+      "id": "antarctic-classified-faults",
+      "title": "Antarctic classified faults",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/ftanpagf.shp",
+      "kind": "lines",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Original polar thematic classified fault linework.",
+      "encoding": "cp1252",
+      "color": [
+        243,
+        144,
+        112
+      ],
+      "label_fields": [
+        "NAME",
+        "FTYPE"
+      ],
+      "code_fields": [
+        "FTNO_ID2"
+      ]
+    },
+    {
+      "id": "antarctic-age-rock",
+      "title": "Antarctic generalized age and rock types",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/rxanpgen.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Polar thematic age and rock type interpretation from the original archive.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "AGERXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "EON",
+        "ERA",
+        "RXTYP"
+      ]
+    },
+    {
+      "id": "antarctic-felsic",
+      "title": "Antarctic felsic domains",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/rxanpfls.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Polar thematic felsic and intermediate magmatic domain interpretation.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "NAME",
+        "AGESRXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "SUBRXTP"
+      ]
+    },
+    {
+      "id": "antarctic-mafic",
+      "title": "Antarctic mafic domains",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/rxanpmaf.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Polar thematic mafic and ultramafic domain interpretation.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "NAME",
+        "AGESRXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "SUBRXTP"
+      ]
+    },
+    {
+      "id": "antarctic-precambrian",
+      "title": "Antarctic Precambrian domains",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/rxanppre.shp",
+      "kind": "polygons",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Polar thematic Precambrian ages and rock types.",
+      "encoding": "cp1252",
+      "label_fields": [
+        "AGERXTP"
+      ],
+      "code_fields": [
+        "RUNO_ID2"
+      ],
+      "color_fields": [
+        "EON",
+        "ERA"
+      ]
+    },
+    {
+      "id": "antarctic-coastline",
+      "title": "Antarctic polar coastline",
+      "path": "gis/earth/data/ArcMap9_ArcReader9/AntarcticPolar/anpcoast.shp",
+      "kind": "lines",
+      "source": "Geological Survey of Canada · Chorlton (2007) · Open File 5529",
+      "source_url": "https://doi.org/10.4095/223767",
+      "license": "Open Government Licence – Canada 2.0",
+      "coverage": "Antarctica, along the original polar layer footprint",
+      "scale": "1:35,000,000 compilation",
+      "description": "Coastline in the source polar projection.",
+      "encoding": "cp1252",
+      "color": [
+        116,
+        198,
+        192
+      ]
+    }
+  ]
+}

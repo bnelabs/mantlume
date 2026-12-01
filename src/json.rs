@@ -46,6 +46,48 @@ impl Value {
         out
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn encode_pretty(&self) -> String {
+        fn line(out: &mut String, depth: usize) {
+            out.push('\n');
+            out.extend(std::iter::repeat_n(' ', depth * 2));
+        }
+        fn write(value: &Value, out: &mut String, depth: usize) {
+            match value {
+                Value::Object(fields) if !fields.is_empty() => {
+                    out.push('{');
+                    for (index, (key, entry)) in fields.iter().enumerate() {
+                        if index > 0 {
+                            out.push(',');
+                        }
+                        line(out, depth + 1);
+                        quote(key, out);
+                        out.push_str(": ");
+                        write(entry, out, depth + 1);
+                    }
+                    line(out, depth);
+                    out.push('}');
+                }
+                Value::Array(entries) if !entries.is_empty() => {
+                    out.push('[');
+                    for (index, entry) in entries.iter().enumerate() {
+                        if index > 0 {
+                            out.push(',');
+                        }
+                        line(out, depth + 1);
+                        write(entry, out, depth + 1);
+                    }
+                    line(out, depth);
+                    out.push(']');
+                }
+                _ => value.append(out),
+            }
+        }
+        let mut out = String::new();
+        write(self, &mut out, 0);
+        out
+    }
+
     fn append(&self, out: &mut String) {
         match self {
             Self::Null => out.push_str("null"),

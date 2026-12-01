@@ -2,8 +2,10 @@ use crate::crystal::Crystal;
 use crate::data::{self, Body, ROCK_CLASSES};
 use crate::export::{PARAMETERS, parse_scenario, run_json, scenario_fields};
 use crate::json::{Value, parse};
+use crate::packs::{self, Pack};
 use crate::science::{Scenario, simulate};
 use std::io::{self, BufRead, Write};
+use std::sync::OnceLock;
 
 const PROTOCOL: &str = "2025-11-25";
 
@@ -32,6 +34,12 @@ fn tool_list() -> Value {
         .collect();
     Value::object([("tools", Value::Array(vec![
         tool("list_sources", "List offline scientific layers with publisher links and scope.", schema(Value::object([]))),
+        tool("list_atlas_packs", "List the locally registered offline packs and their layer provenance.", schema(Value::object([]))),
+        tool("inspect_atlas_packs", "Read exact polygon attributes, nearby line or point records, and numerical grid samples from installed packs.", schema(Value::object([
+            ("body", Value::object([("type", "string".into()), ("description", "Name of the atlas body.".into())])),
+            ("latitude", numeric("Geographic or planetocentric latitude in degrees.")),
+            ("longitude", numeric("Longitude in degrees east.")),
+        ]))),
         tool("lookup_earth_lithology", "Read the GLiM class for a terrestrial coordinate in the generalized 0.5 degree land raster.", schema(Value::object([
             ("latitude", numeric("Geographic latitude in degrees.")),
             ("longitude", numeric("Longitude in degrees east.")),
@@ -169,6 +177,34 @@ fn value_xyz(value: crate::geometry::Vec3) -> Value {
 fn invoke(name: &str, args: &Value) -> Result<Value, String> {
     match name {
         "list_sources" => Ok(sources()),
+        "list_atlas_packs" => Ok(Value::object([(
+            "packs",
+            Value::Array(atlas_packs()?.iter().map(Pack::metadata).collect()),
+        )])),
+        "inspect_atlas_packs" => {
+            let body = body_arg(args)?;
+            let latitude = args
+                .get("latitude")
+                .and_then(Value::number)
+                .ok_or("Provide numeric latitude.")?;
+            let longitude = args
+                .get("longitude")
+                .and_then(Value::number)
+                .ok_or("Provide numeric longitude.")?;
+            if !packs::valid_coordinate(latitude, longitude) {
+                return Err("Use latitude ±90° and east longitude ±180°.".into());
+            }
+            Ok(Value::object([(
+                "packs",
+                Value::Array(
+                    atlas_packs()?
+                        .iter()
+                        .filter(|p| p.body == body)
+                        .map(|p| p.inspect(latitude, longitude))
+                        .collect(),
+                ),
+            )]))
+        }
         "reference_case" => Ok(scenario_fields(Scenario::default())),
         "simulate_calcite" => {
             let run = simulate(parse_scenario(args)?, 81).map_err(|e| e.to_string())?;
@@ -272,6 +308,19 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
         }
         _ => Err(format!("No tool named {name}.")),
     }
+}
+
+fn atlas_packs() -> Result<&'static [Pack], String> {
+    static ATLAS: OnceLock<Result<Vec<Pack>, String>> = OnceLock::new();
+    ATLAS
+        .get_or_init(|| {
+            packs::configured_manifests()?
+                .iter()
+                .map(|path| Pack::open(path))
+                .collect()
+        })
+        .as_deref()
+        .map_err(Clone::clone)
 }
 
 fn body_arg(args: &Value) -> Result<Body, String> {
