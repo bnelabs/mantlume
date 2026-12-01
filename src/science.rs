@@ -143,9 +143,25 @@ fn pow10(x: f64) -> f64 {
     10.0_f64.powf(x)
 }
 
-fn gamma(ionic_strength: f64, charge: f64, davies_a: f64) -> f64 {
+pub(crate) fn gamma(ionic_strength: f64, charge: f64, davies_a: f64) -> f64 {
     let root = ionic_strength.sqrt();
     pow10(-davies_a * charge * charge * (root / (1.0 + root) - 0.3 * ionic_strength))
+}
+
+pub(crate) fn analytical_log_k(kelvin: f64, [a, b, c, d, e, f]: [f64; 6]) -> f64 {
+    a + b * kelvin + c / kelvin + d * kelvin.log10() + e / kelvin.powi(2) + f * kelvin.powi(2)
+}
+
+pub(crate) fn davies_at(celsius: f64) -> Result<f64, ModelError> {
+    if !(5.0..=60.0).contains(&celsius) {
+        return Err(ModelError(
+            "Use a liquid-water temperature from 5 to 60 °C.".into(),
+        ));
+    }
+    let dielectric = |t: f64| 87.740 - 0.40008 * t + 9.398e-4 * t.powi(2) - 1.410e-6 * t.powi(3);
+    Ok(DAVIES_A
+        * (water_density(celsius) / water_density(25.0)).sqrt()
+        * (dielectric(25.0) * 298.15 / (dielectric(celsius) * (celsius + 273.15))).powf(1.5))
 }
 
 #[derive(Clone, Copy)]
@@ -169,21 +185,10 @@ impl Thermodynamics {
     };
 
     fn thermal(celsius: f64) -> Result<Self, ModelError> {
-        if !(5.0..=60.0).contains(&celsius) {
-            return Err(ModelError(
-                "Use a liquid-water temperature from 5 to 60 °C.".into(),
-            ));
-        }
         // PHREEQC 3.8.6 phreeqc.dat analytical expressions, T in kelvin.
         let kelvin = celsius + 273.15;
-        let log_k = |[a, b, c, d, e]: [f64; 5]| {
-            a + b * kelvin + c / kelvin + d * kelvin.log10() + e / kelvin.powi(2)
-        };
-        let dielectric =
-            |t: f64| 87.740 - 0.40008 * t + 9.398e-4 * t.powi(2) - 1.410e-6 * t.powi(3);
-        let davies_a = DAVIES_A
-            * (water_density(celsius) / water_density(25.0)).sqrt()
-            * (dielectric(25.0) * 298.15 / (dielectric(celsius) * kelvin)).powf(1.5);
+        let davies_a = davies_at(celsius)?;
+        let log_k = |[a, b, c, d, e]: [f64; 5]| analytical_log_k(kelvin, [a, b, c, d, e, 0.0]);
         Ok(Self {
             bicarbonate: log_k([107.8871, 0.03252849, -5151.79, -38.92561, 563713.9]),
             dissolved_co2: log_k([464.1965, 0.09344813, -26986.16, -165.75951, 2248628.9]),
@@ -259,7 +264,7 @@ impl Equilibria {
 }
 
 /// Locate an increasing residual's zero or the nearest feasible bound.
-fn bisect(mut lower: f64, mut upper: f64, residual: impl Fn(f64) -> f64) -> f64 {
+pub(crate) fn bisect(mut lower: f64, mut upper: f64, residual: impl Fn(f64) -> f64) -> f64 {
     if lower == upper || residual(lower) >= 0.0 {
         return lower;
     }

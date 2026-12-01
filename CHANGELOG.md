@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.3
+
+- Added coupled equilibrium of gypsum, anhydrite, barite and celestite using pinned USGS PHREEQC constants, aqueous ion pairing and one- or two-water inputs.
+- Added batch melting, fractional melting and Rayleigh fractional crystallization with editable mineral modes, element-specific partition coefficients and sensitivity bounds.
+- Added a worked igneous input using ten NASA-compendium trace-element concentrations from Apollo 15 sample 15555 and five measured mineral–melt coefficient records from Universität Münster and its collaborators.
+- Added editable native examples and matching CLI and MCP tools for the new models.
+
 ## 0.2.0-alpha.2
 
 - Added offline survey geology for the Republic of Ireland, the United Kingdom and the eight principal Hawaiian islands. The packs preserve 47,064 original mapped unit records across their three survey footprints.

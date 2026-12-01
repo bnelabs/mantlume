@@ -15,6 +15,10 @@ Mantlume provides a local MCP server over stdio. The server reads newline-delimi
 | `reference_case` | The default synthetic water inputs and rate settings |
 | `reference_experiment` | An editable pair of temperature cases using synthetic water |
 | `run_calcite_experiment` | A versioned scenario comparison with optional atlas inputs, full trajectories and balance diagnostics |
+| `reference_sulfate_experiment` | An editable experiment for comparing sulfate mineral equilibria |
+| `run_sulfate_experiment` | Mixed and equilibrated aqueous composition, sulfate mineral changes and balances |
+| `reference_trace_petrology_experiment` | Apollo sample chemistry and experimental partition data in an editable igneous case |
+| `run_trace_petrology_experiment` | Modeled melt and solid compositions for three trace-element redistribution processes |
 | `simulate_calcite` | A deterministic 81-frame run with model ID, inputs, dissolved species and residual |
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
 

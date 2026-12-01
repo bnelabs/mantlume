@@ -1,0 +1,26 @@
+{
+  "format": "mantlume-sulfate-experiment/1",
+  "waters": [
+    {
+      "name": "Calcium-rich endmember",
+      "source": "Synthetic example input in mol/kg water",
+      "calcium_molkg": 0.040,
+      "barium_molkg": 0.0002,
+      "strontium_molkg": 0.0015,
+      "sulfate_molkg": 0.0001
+    },
+    {
+      "name": "Sulfate-rich endmember",
+      "source": "Synthetic example input in mol/kg water",
+      "calcium_molkg": 0.001,
+      "barium_molkg": 0.000001,
+      "strontium_molkg": 0.00002,
+      "sulfate_molkg": 0.044
+    }
+  ],
+  "cases": [
+    { "name": "Cool 50:50 mix", "temperature_c": 15, "ph": 7, "ionic_strength_molkg": 0.1, "fraction_b": 0.5 },
+    { "name": "Warm 50:50 mix", "temperature_c": 58, "ph": 7, "ionic_strength_molkg": 0.1, "fraction_b": 0.5 },
+    { "name": "Less sulfate-rich water", "temperature_c": 15, "ph": 7, "ionic_strength_molkg": 0.1, "fraction_b": 0.35 }
+  ]
+}

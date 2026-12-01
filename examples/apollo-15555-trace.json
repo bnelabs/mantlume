@@ -1,0 +1,248 @@
+{
+  "format": "mantlume-trace-petrology/1",
+  "body": "Moon",
+  "starting_material": {
+    "name": "Apollo 15 mare basalt 15555 composition",
+    "sample_id": "15555",
+    "source": "NASA Lunar Sample Compendium, Table 1c, first Ryder and Schuraytz (2001) INAA column. https://curator.jsc.nasa.gov/lunar/lsc/15555.pdf and https://doi.org/10.1029/2000JE001368",
+    "trace_elements_ppm": {
+      "La": 5.14,
+      "Ce": 13.8,
+      "Nd": 9,
+      "Sm": 3.64,
+      "Eu": 0.86,
+      "Yb": 2.28,
+      "Lu": 0.31,
+      "Hf": 2.8,
+      "Ta": 0.4,
+      "Th": 0.41
+    }
+  },
+  "partition_data": [
+    {
+      "id": "chv-e282-cpx",
+      "mineral": "clinopyroxene",
+      "source": "Haupt et al. (2024), Table 4 LA-ICP-MS CHV-E282 clinopyroxene; CC BY 4.0; https://doi.org/10.1007/s00410-024-02118-z",
+      "temperature_c": 1200,
+      "pressure_gpa": 0.0001,
+      "oxygen_fugacity_iw": -1,
+      "coefficients": {
+        "La": 0.016,
+        "Ce": 0.027,
+        "Nd": 0.067,
+        "Sm": 0.1,
+        "Eu": 0.054,
+        "Yb": 0.168,
+        "Lu": 0.171,
+        "Hf": 0.04,
+        "Ta": 0.0013,
+        "Th": 0.0019
+      },
+      "coefficient_errors": {
+        "La": 0.002,
+        "Ce": 0.002,
+        "Nd": 0.009,
+        "Sm": 0.02,
+        "Eu": 0.006,
+        "Yb": 0.009,
+        "Lu": 0.009,
+        "Hf": 0.004,
+        "Ta": 0.0004,
+        "Th": 0.0004
+      }
+    },
+    {
+      "id": "chv-e282-pig",
+      "mineral": "pigeonite",
+      "source": "Haupt et al. (2024), Table 4 LA-ICP-MS CHV-E282 pigeonite; CC BY 4.0; https://doi.org/10.1007/s00410-024-02118-z",
+      "temperature_c": 1200,
+      "pressure_gpa": 0.0001,
+      "oxygen_fugacity_iw": -1,
+      "coefficients": {
+        "La": 0.0021,
+        "Ce": 0.004,
+        "Nd": 0.008,
+        "Sm": 0.011,
+        "Eu": 0.009,
+        "Yb": 0.07,
+        "Lu": 0.073,
+        "Hf": 0.008,
+        "Ta": 0.0012,
+        "Th": 0.001
+      },
+      "coefficient_errors": {
+        "La": 0.0006,
+        "Ce": 0.001,
+        "Nd": 0.002,
+        "Sm": 0.003,
+        "Eu": 0.003,
+        "Yb": 0.01,
+        "Lu": 0.006,
+        "Hf": 0.003,
+        "Ta": 0.0002,
+        "Th": 0.001
+      }
+    },
+    {
+      "id": "chv-e154-cpx",
+      "mineral": "clinopyroxene",
+      "source": "Haupt et al. (2024), Table 4 LA-ICP-MS CHV-E154 clinopyroxene; CC BY 4.0; https://doi.org/10.1007/s00410-024-02118-z",
+      "temperature_c": 1200,
+      "pressure_gpa": 0.0001,
+      "oxygen_fugacity_iw": -1,
+      "coefficients": {
+        "La": 0.07,
+        "Ce": 0.12,
+        "Nd": 0.22,
+        "Sm": 0.31,
+        "Eu": 0.19,
+        "Yb": 0.31,
+        "Lu": 0.33,
+        "Hf": 0.7,
+        "Ta": 0.03,
+        "Th": 0.011
+      },
+      "coefficient_errors": {
+        "La": 0.01,
+        "Ce": 0.02,
+        "Nd": 0.03,
+        "Sm": 0.06,
+        "Eu": 0.03,
+        "Yb": 0.05,
+        "Lu": 0.05,
+        "Hf": 0.2,
+        "Ta": 0.01,
+        "Th": 0.003
+      }
+    },
+    {
+      "id": "ypc-586-cpx",
+      "mineral": "clinopyroxene",
+      "source": "Haupt et al. (2024), Table 4 LA-ICP-MS YPC_586 clinopyroxene; CC BY 4.0; https://doi.org/10.1007/s00410-024-02118-z",
+      "temperature_c": 1310,
+      "pressure_gpa": 1.5,
+      "oxygen_fugacity_iw": 1.5,
+      "coefficients": {
+        "La": 0.06,
+        "Ce": 0.09,
+        "Nd": 0.17,
+        "Sm": 0.22,
+        "Eu": 0.21,
+        "Yb": 0.25,
+        "Lu": 0.25,
+        "Hf": 0.28,
+        "Ta": 0.04,
+        "Th": 0.03
+      },
+      "coefficient_errors": {
+        "La": 0.01,
+        "Ce": 0.01,
+        "Nd": 0.03,
+        "Sm": 0.01,
+        "Eu": 0.02,
+        "Yb": 0.03,
+        "Lu": 0.03,
+        "Hf": 0.05,
+        "Ta": 0.02,
+        "Th": 0.01
+      }
+    },
+    {
+      "id": "chv-e227-pl",
+      "mineral": "plagioclase",
+      "source": "Haupt et al. (2024), Table 4 LA-ICP-MS CHV-E227 plagioclase; CC BY 4.0; https://doi.org/10.1007/s00410-024-02118-z",
+      "temperature_c": 1200,
+      "pressure_gpa": 0.0001,
+      "oxygen_fugacity_iw": -2,
+      "coefficients": {
+        "La": 0.026,
+        "Ce": 0.021,
+        "Nd": 0.018,
+        "Sm": 0.017,
+        "Eu": 0.64,
+        "Yb": 0.01,
+        "Lu": 0.006,
+        "Hf": 0.006,
+        "Ta": 0.006,
+        "Th": 0.006
+      },
+      "coefficient_errors": {
+        "La": 0.004,
+        "Ce": 0.003,
+        "Nd": 0.003,
+        "Sm": 0.007,
+        "Eu": 0.03,
+        "Yb": 0.005,
+        "Lu": 0.003,
+        "Hf": 0.004,
+        "Ta": 0.002,
+        "Th": 0.004
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "10% batch melting, CHV-E282 pyroxenes",
+      "process": "batch-melting",
+      "melt_fraction": 0.1,
+      "modes": [
+        {
+          "partition": "chv-e282-cpx",
+          "mass_fraction": 0.6576923076923078
+        },
+        {
+          "partition": "chv-e282-pig",
+          "mass_fraction": 0.3423076923076923
+        }
+      ]
+    },
+    {
+      "name": "10% fractional melting, CHV-E282 pyroxenes",
+      "process": "fractional-melting",
+      "melt_fraction": 0.1,
+      "modes": [
+        {
+          "partition": "chv-e282-cpx",
+          "mass_fraction": 0.6576923076923078
+        },
+        {
+          "partition": "chv-e282-pig",
+          "mass_fraction": 0.3423076923076923
+        }
+      ]
+    },
+    {
+      "name": "40% crystallized, CHV-E154 clinopyroxene",
+      "process": "rayleigh-crystallization",
+      "melt_fraction": 0.6,
+      "modes": [
+        {
+          "partition": "chv-e154-cpx",
+          "mass_fraction": 1
+        }
+      ]
+    },
+    {
+      "name": "40% crystallized, YPC_586 clinopyroxene",
+      "process": "rayleigh-crystallization",
+      "melt_fraction": 0.6,
+      "modes": [
+        {
+          "partition": "ypc-586-cpx",
+          "mass_fraction": 1
+        }
+      ]
+    },
+    {
+      "name": "40% crystallized, CHV-E227 plagioclase",
+      "process": "rayleigh-crystallization",
+      "melt_fraction": 0.6,
+      "modes": [
+        {
+          "partition": "chv-e227-pl",
+          "mass_fraction": 1
+        }
+      ]
+    }
+  ]
+}

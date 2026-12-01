@@ -6,8 +6,10 @@ mod export;
 mod geometry;
 mod json;
 mod packs;
+mod petrology;
 mod raster;
 mod science;
+mod sulfate;
 
 #[cfg(target_os = "macos")]
 mod native;
@@ -23,7 +25,7 @@ Mantlume — offline geochemistry workbench
 
   mantlume                              Open the macOS workspace
   mantlume simulate [--input JSON] [--frames N] [--output FILE]
-  mantlume experiment INPUT.json [RESULT.json]   Compare offline water–calcite scenarios
+  mantlume experiment INPUT.json [RESULT.json]   Compare offline aqueous or igneous scenarios
   mantlume samples FILE.csv             Validate and list georeferenced sample records
   mantlume sources                      Show the bundled scientific source manifest
   mantlume atlas verify PACK             Validate an extracted pack and show its layers

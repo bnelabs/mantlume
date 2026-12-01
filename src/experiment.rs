@@ -36,7 +36,7 @@ pub(crate) fn save(path: &Path, result: &Value) -> Result<(), String> {
         .map_err(|err| format!("Save {}: {err}", path.display()))
 }
 
-fn fields(value: &Value, name: &str, allowed: &[&str]) -> Result<(), String> {
+pub(crate) fn fields(value: &Value, name: &str, allowed: &[&str]) -> Result<(), String> {
     let Value::Object(object) = value else {
         return Err(format!("{name} must be a JSON object."));
     };
@@ -46,11 +46,11 @@ fn fields(value: &Value, name: &str, allowed: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-fn field<'a>(object: &'a Value, key: &str) -> Result<&'a Value, String> {
+pub(crate) fn field<'a>(object: &'a Value, key: &str) -> Result<&'a Value, String> {
     object.get(key).ok_or_else(|| format!("Provide {key}."))
 }
 
-fn label<'a>(input: &'a Value, key: &str) -> Result<&'a str, String> {
+pub(crate) fn label<'a>(input: &'a Value, key: &str) -> Result<&'a str, String> {
     field(input, key)?
         .text()
         .map(str::trim)
@@ -58,14 +58,14 @@ fn label<'a>(input: &'a Value, key: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("{key} needs 1–512 bytes of text."))
 }
 
-fn number(object: &Value, key: &str) -> Result<f64, String> {
+pub(crate) fn number(object: &Value, key: &str) -> Result<f64, String> {
     field(object, key)?
         .number()
         .filter(|v| v.is_finite())
         .ok_or_else(|| format!("{key} needs a finite number."))
 }
 
-fn list<'a>(
+pub(crate) fn list<'a>(
     value: &'a Value,
     name: &str,
     minimum: usize,
@@ -92,7 +92,7 @@ fn locate(site: &Value) -> Result<Coordinate, String> {
         lon: number(site, "longitude")?,
     };
     if !packs::valid_coordinate(coordinate.lat, coordinate.lon) {
-        return Err("Use latitude ±90° and east longitude ±180° for the Earth site.".into());
+        return Err("Use latitude ±90° and east longitude ±180° for the selected body.".into());
     }
     Ok(coordinate)
 }
@@ -103,15 +103,20 @@ struct Reference<'a> {
 }
 
 impl<'a> Reference<'a> {
-    fn resolve(entry: &Value, installed: &[&'a Pack]) -> Result<Self, String> {
+    fn resolve(entry: &Value, installed: &[&'a Pack], body: Body) -> Result<Self, String> {
         let id = label(entry, "pack")?;
         let edition = label(entry, "version")?;
         let name = label(entry, "layer")?;
         let pack = installed
             .iter()
             .copied()
-            .find(|pack| pack.body == Body::Earth && pack.id == id && pack.version == edition)
-            .ok_or_else(|| format!("Install the Earth atlas pack {id} version {edition}."))?;
+            .find(|pack| pack.body == body && pack.id == id && pack.version == edition)
+            .ok_or_else(|| {
+                format!(
+                    "Install the {} atlas pack {id} version {edition}.",
+                    body.name()
+                )
+            })?;
         let layer = pack
             .layers
             .iter()
@@ -159,10 +164,11 @@ fn observation(
     entry: &Value,
     site: Option<Coordinate>,
     installed: &[&Pack],
+    body: Body,
 ) -> Result<Value, String> {
     fields(entry, "evidence", &["pack", "version", "layer", "purpose"])?;
     let site = required_site(site)?;
-    let dataset = Reference::resolve(entry, installed)?;
+    let dataset = Reference::resolve(entry, installed, body)?;
     Ok(Value::object([
         ("purpose", label(entry, "purpose")?.into()),
         ("source", dataset.provenance()),
@@ -171,6 +177,23 @@ fn observation(
             dataset.layer.at(site.lat, site.lon).unwrap_or(Value::Null),
         ),
     ]))
+}
+
+pub(crate) fn observations(
+    request: &Value,
+    installed: &[&Pack],
+    body: Body,
+) -> Result<Value, String> {
+    let site = request.get("site").map(locate).transpose()?;
+    let evidence = request
+        .get("evidence")
+        .map_or(Ok(&[] as &[Value]), |value| list(value, "evidence", 0, 32))?;
+    Ok(Value::Array(
+        evidence
+            .iter()
+            .map(|entry| observation(entry, site, installed, body))
+            .collect::<Result<_, _>>()?,
+    ))
 }
 
 fn geothermal(
@@ -205,7 +228,7 @@ fn geothermal(
                 "terrain",
                 &["pack", "version", "layer", "datum", "parcel_elevation_m"],
             )?;
-            let surface = Reference::resolve(terrain, installed)?;
+            let surface = Reference::resolve(terrain, installed, Body::Earth)?;
             let datum = label(terrain, "datum")?;
             let elevation = surface.elevation(required_site(site)?, datum)?;
             let parcel = number(terrain, "parcel_elevation_m")?;
@@ -250,6 +273,16 @@ pub(crate) fn run<'a>(
     request: &Value,
     packs: impl IntoIterator<Item = &'a Pack>,
 ) -> Result<Value, String> {
+    let installed: Vec<_> = packs.into_iter().collect();
+    match label(request, "format")? {
+        FORMAT => run_calcite(request, &installed),
+        crate::sulfate::FORMAT => crate::sulfate::run(request, &installed),
+        crate::petrology::FORMAT => crate::petrology::run(request, &installed),
+        format => Err(format!("Unsupported experiment format {format}.")),
+    }
+}
+
+pub(crate) fn run_calcite(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
     fields(
         request,
         "experiment",
@@ -275,14 +308,7 @@ pub(crate) fn run<'a>(
     if !(2.0..=181.0).contains(&frames) || frames.fract() != 0.0 {
         return Err("Use a whole frame count from 2 to 181 per experiment case.".into());
     }
-    let installed: Vec<_> = packs.into_iter().collect();
-    let evidence = request
-        .get("evidence")
-        .map_or(Ok(&[] as &[Value]), |value| list(value, "evidence", 0, 32))?;
-    let evidence = evidence
-        .iter()
-        .map(|entry| observation(entry, site, &installed))
-        .collect::<Result<Vec<_>, _>>()?;
+    let evidence = observations(request, installed, Body::Earth)?;
     let cases = list(field(request, "cases")?, "cases", 1, 16)?;
     let mut names = HashSet::new();
     let mut results = Vec::with_capacity(cases.len());
@@ -298,7 +324,7 @@ pub(crate) fn run<'a>(
                 "Experiment cases need unique names. Duplicate: {name}."
             ));
         }
-        let result = run_case(case, name, base, site, &installed, frames as usize)
+        let result = run_case(case, name, base, site, installed, frames as usize)
             .map_err(|err| format!("{name}: {err}"))?;
         results.push(result);
     }
@@ -309,7 +335,7 @@ pub(crate) fn run<'a>(
         ("water_source", source.into()),
         ("thermodynamic_reference_pressure_mpa", 0.101325.into()),
         ("request", request.clone()),
-        ("observations", Value::Array(evidence)),
+        ("observations", evidence),
         ("cases", Value::Array(results)),
     ]))
 }

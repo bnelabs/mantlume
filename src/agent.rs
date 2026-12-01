@@ -5,6 +5,7 @@ use crate::export::{PARAMETERS, parse_scenario, run_json, scenario_fields};
 use crate::json::{Value, parse};
 use crate::packs::{self, Pack};
 use crate::science::{Scenario, simulate};
+use crate::{petrology, sulfate};
 use std::io::{self, BufRead, Write};
 use std::sync::OnceLock;
 
@@ -56,15 +57,41 @@ fn tool_list() -> Value {
         ]))),
         tool("reference_case", "Read the complete default calcite scenario and input conventions.", schema(Value::object([]))),
         tool("reference_experiment", "Return a complete temperature-comparison experiment that can be edited and passed to run_calcite_experiment.", schema(Value::object([]))),
+        tool("reference_sulfate_experiment", "Return editable water-mixing and sulfate equilibrium cases.", schema(Value::object([]))),
+        tool("reference_trace_petrology_experiment", "Return the Apollo 15 trace chemistry and experimental mineral–melt partition example.", schema(Value::object([]))),
         tool("simulate_calcite", "Integrate a buffered calcite trajectory at 25 degrees Celsius. Uses a fixed pH and ionic strength and returns molal concentrations.", schema(Value::Object(params))),
-        tool("run_calcite_experiment", "Compare local water–calcite runs with temperature and optional version-pinned Earth atlas evidence. Use a Mantlume calcite experiment request.", Value::object([
-            ("type", "object".into()),
-            ("properties", Value::object([("experiment", experiment_input_schema())])),
-            ("required", Value::Array(vec!["experiment".into()])),
-            ("additionalProperties", Value::Bool(false)),
-        ])),
+        tool("run_calcite_experiment", "Compare local water–calcite runs with temperature and optional version-pinned Earth atlas evidence.", experiment_args(experiment_input_schema())),
+        tool("run_sulfate_experiment", "Solve aqueous sulfate equilibrium with gypsum, anhydrite, barite and celestite.", experiment_args(example_schema(sulfate::FORMAT, "reference_sulfate_experiment", &[("waters", "array"), ("cases", "array")]))),
+        tool("run_trace_petrology_experiment", "Compare batch melting, fractional melting and Rayleigh crystallization using trace chemistry and mineral/melt coefficients.", experiment_args(example_schema(petrology::FORMAT, "reference_trace_petrology_experiment", &[("body", "string"), ("starting_material", "object"), ("partition_data", "array"), ("cases", "array")]))),
         tool("inspect_calcite", "Read published unit cell vectors in angstroms and symmetry-expanded atom positions.", schema(Value::object([]))),
     ]))])
+}
+
+fn experiment_args(input: Value) -> Value {
+    Value::object([
+        ("type", "object".into()),
+        ("properties", Value::object([("experiment", input)])),
+        ("required", Value::Array(vec!["experiment".into()])),
+        ("additionalProperties", Value::Bool(false)),
+    ])
+}
+
+fn example_schema(format: &str, reference: &str, fields: &[(&str, &str)]) -> Value {
+    let mut properties = std::collections::BTreeMap::from([
+        ("format".into(), Value::object([("const", format.into())])),
+        ("site".into(), Value::object([("type", "object".into())])),
+        ("evidence".into(), Value::object([("type", "array".into())])),
+    ]);
+    for (name, kind) in fields {
+        properties.insert((*name).into(), Value::object([("type", (*kind).into())]));
+    }
+    Value::object([
+        ("type", "object".into()),
+        ("description", format!("Request format {format}. Call {reference} for the complete editable request and field names.").into()),
+        ("required", Value::Array(std::iter::once("format").chain(fields.iter().map(|(name, _)| *name)).map(Value::from).collect())),
+        ("properties", Value::Object(properties)),
+        ("additionalProperties", Value::Bool(false)),
+    ])
 }
 
 fn experiment_input_schema() -> Value {
@@ -185,6 +212,21 @@ pub fn sources() -> Value {
                 "14,264 named feature centroids on Moon, Mars, Venus, Mercury, Ceres, Vesta and Io.",
             ),
             source(
+                "USGS PHREEQC 3.8.6",
+                "https://github.com/phreeqc-dev/phreeqc3/blob/v3.8.6/database/phreeqc.dat",
+                "Selected aqueous equilibrium and phase constants for calcite and sulfate models.",
+            ),
+            source(
+                "NASA Lunar Sample Compendium · Apollo 15 sample 15555",
+                "https://curator.jsc.nasa.gov/lunar/lsc/15555.pdf",
+                "Ten measured trace concentrations from one Ryder and Schuraytz INAA column in Table 1c.",
+            ),
+            source(
+                "Haupt et al. · Universität Münster and collaborators",
+                "https://doi.org/10.1007/s00410-024-02118-z",
+                "Five laboratory mineral–melt coefficient records and reported errors from Table 4.",
+            ),
+            source(
                 "COD 9009668",
                 "https://www.crystallography.net/cod/9009668.html",
                 "Sitepu, O’Connor and Li calcite unit cell deposited in the COD.",
@@ -235,17 +277,11 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
         }
         "reference_case" => Ok(scenario_fields(Scenario::default())),
         "reference_experiment" => parse(experiment::EXAMPLE),
-        "run_calcite_experiment" => {
-            let request = args
-                .get("experiment")
-                .ok_or("Provide an experiment object.")?;
-            let packs = if experiment::needs_packs(request) {
-                atlas_packs()?
-            } else {
-                &[]
-            };
-            experiment::run(request, packs)
-        }
+        "reference_sulfate_experiment" => parse(sulfate::EXAMPLE),
+        "reference_trace_petrology_experiment" => parse(petrology::EXAMPLE),
+        "run_calcite_experiment" => invoke_experiment(args, experiment::run_calcite),
+        "run_sulfate_experiment" => invoke_experiment(args, sulfate::run),
+        "run_trace_petrology_experiment" => invoke_experiment(args, petrology::run),
         "simulate_calcite" => {
             let run = simulate(parse_scenario(args)?, 81).map_err(|e| e.to_string())?;
             Ok(run_json(&run))
@@ -348,6 +384,21 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
         }
         _ => Err(format!("No tool named {name}.")),
     }
+}
+
+fn invoke_experiment(
+    args: &Value,
+    run: fn(&Value, &[&Pack]) -> Result<Value, String>,
+) -> Result<Value, String> {
+    let request = args
+        .get("experiment")
+        .ok_or("Provide an experiment object.")?;
+    let packs = if experiment::needs_packs(request) {
+        atlas_packs()?.iter().collect()
+    } else {
+        Vec::new()
+    };
+    run(request, &packs)
 }
 
 pub(crate) fn atlas_packs() -> Result<&'static [Pack], String> {

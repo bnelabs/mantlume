@@ -45,6 +45,16 @@ A prescribed vertical displacement changes the parcel's depth relative to the su
 
 An independent quadratic for bicarbonate, followed by explicit fourth-order Runge–Kutta at two-second steps, matched the initial saturation index within `2 × 10⁻¹¹` and the final net extent within `1.3 × 10⁻⁷` mol/kg across the four cases in the two tutorials. The model also rejects mismatched terrain datums before running.
 
+## Aqueous sulfate and mineral equilibrium
+
+`aqueous-sulfate-equilibrium/v1` tracks dissolved calcium, barium, strontium and sulfate with three neutral sulfate pairs, HSO₄⁻ and CaHSO₄⁺. The solver uses prescribed pH, ionic strength, a Davies activity correction and unit water activity at a 1-atmosphere reference. Inputs use mol/kg water. Pairing constants use tabulated log K or the prescribed reaction enthalpy. Minerals use the source analytical log-K expressions. The gypsum expression uses the last entry in the pinned PHREEQC release. The anhydrite expression's source measurements are annotated 50–160 °C. Mantlume evaluates that same analytic curve for cooler cases, which are an extrapolation. [Pinned phase and aqueous data](https://github.com/phreeqc-dev/phreeqc3/blob/v3.8.6/database/phreeqc.dat)
+
+For a given free sulfate molality, each metal is either exhausted in the dissolved pool or capped at the smallest solubility product among its permitted phases. A monotonic sulfate-balance root simultaneously accounts for aqueous species and solids. The least soluble permitted calcium sulfate hydrate is selected at the prescribed temperature and water activity. Where its solubility products coincide, the result flags an underdetermined gypsum–anhydrite split. Kinetics and mixed salts require additional models. [Inputs and cases](Scenario-Experiments.md)
+
+## Igneous trace redistribution
+
+`modal-trace-redistribution/v1` computes bulk `D = Σ wᵢ Dᵢ` from prescribed solid mass fractions and measured or supplied mineral/melt coefficients. Equilibrium batch melting gives `Cₘ = C₀ / [D + F(1 − D)]`. Aggregated fractional melting gives `Cₘ = (C₀ / F)[1 − (1 − F)^(1/D)]`. For Rayleigh crystallization, the remaining liquid has `Cₘ = C₀ F^(D − 1)`. The code computes both reservoir inventories and checks their sum against the initial concentration. When all selected minerals have a reported coefficient error for an element, it evaluates lower and upper melt estimates across that coefficient range. These bounds describe sensitivity to the supplied coefficient errors. The phase modes and melt fraction are user inputs and remain fixed in each case. [Apollo and laboratory input data](Scenario-Experiments.md)
+
 ## Plate trajectories and spatial interpretation
 
 The reconstruction uses two control points queried from GPlates' `ZAHIROVIC2022` model, every 20 Ma from 0 through 120 Ma. Great-circle interpolation fills the intervals. The result shows modeled point motion against a present-day background. A plate polygon, past coastline or time-varying lithology requires time-aware source geometry and its rotation hierarchy. [GPlates model inventory](https://gwsdoc.gplates.org/models/)

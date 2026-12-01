@@ -1,6 +1,6 @@
 # Offline atlas packs
 
-Download the application and the packs for the areas you work on. The app and each data archive are versioned independently. Keep the extracted folders anywhere readable by the application. [Current app and Earth survey packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global and planetary pack release](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
+Download the application and the packs for the areas you work on. The app and each data archive are versioned independently. Keep the extracted folders anywhere readable by the application. [Current app](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.3) · [Earth survey packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global and planetary packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
 
 1. Extract each `.tar.gz` archive. Keep `manifest.json` and its layers together. The two optional Australian packs expand to about 2.5 GiB together.
 2. Open Mantlume, choose **Import**, and select the extracted pack directory or its manifest.

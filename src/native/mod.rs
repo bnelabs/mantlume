@@ -670,6 +670,7 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
         " " if with_state(|s| s.mode == Mode::Atlas) => Action::PlatePlay,
         " " => Action::Play,
         "f" | "F" => Action::Search,
+        "c" | "C" if with_state(|s| s.mode == Mode::Simulation) => Action::Experiment,
         _ => return,
     };
     perform(view, action);
@@ -1113,14 +1114,16 @@ fn pack_records(lat: f64, lon: f64) {
 }
 
 fn compare_experiment() {
-    use crate::{experiment, json::Value};
+    use crate::{experiment, json::Value, petrology, sulfate};
     let _pool = Pool::new();
     let Some(choice) = choose(
-        "Compare calcite scenarios",
-        "Compare several water–rock conditions side by side. You can edit the experiment before running it.",
+        "Compare geochemical scenarios",
+        "Choose an aqueous reaction or an igneous trace-element experiment. You can edit the inputs before running it.",
         &[
-            "Edit the example".into(),
-            "Use current water inputs".into(),
+            "Buffered calcite".into(),
+            "Sulfate mixing and mineral equilibrium".into(),
+            "Apollo trace-element petrology".into(),
+            "Use current calcite water inputs".into(),
             "Open an experiment JSON".into(),
         ],
     ) else {
@@ -1128,7 +1131,9 @@ fn compare_experiment() {
     };
     let request = match choice {
         0 => crate::json::parse(experiment::EXAMPLE),
-        1 => crate::json::parse(experiment::EXAMPLE).map(|mut request| {
+        1 => crate::json::parse(sulfate::EXAMPLE),
+        2 => crate::json::parse(petrology::EXAMPLE),
+        3 => crate::json::parse(experiment::EXAMPLE).map(|mut request| {
             let (inputs, source) = with_state(|state| {
                 let input = state.run.input;
                 let source = state
@@ -1176,36 +1181,11 @@ fn compare_experiment() {
             return;
         }
     };
-    let mut summary = String::new();
-    if let Some(Value::Array(cases)) = result.get("cases") {
-        use std::fmt::Write as _;
-        for case in cases {
-            let name = case.get("name").and_then(Value::text).unwrap_or("Case");
-            let temperature = case
-                .get("temperature_c")
-                .and_then(Value::number)
-                .unwrap_or(0.0);
-            if let Some(values) = case.get("summary") {
-                let process = values
-                    .get("net_process")
-                    .and_then(Value::text)
-                    .unwrap_or("");
-                let change = values
-                    .get("net_dissolution_molkg")
-                    .and_then(Value::number)
-                    .unwrap_or(0.0);
-                let _ = writeln!(
-                    summary,
-                    "{name}  |  {temperature:.2} °C  |  {process}  |  {:+.4} mmol/kg",
-                    change * 1000.
-                );
-            }
-        }
-    }
+    let summary = experiment_summary(&result);
     if let Some(0) = choose(
         "Scenario comparison",
         &format!(
-            "{summary}\nPositive change means net calcite dissolution. The JSON result contains species, trajectories and source observations."
+            "{summary}\nThe JSON result includes full compositions, balance checks and source observations."
         ),
         &["Save results as JSON".into(), "Done".into()],
     ) {
@@ -1218,12 +1198,79 @@ fn compare_experiment() {
             let saved = experiment::save(&path, &result);
             with_state(|state| {
                 state.status = match saved {
-                    Ok(()) => "Saved comparison and trajectories.".into(),
+                    Ok(()) => "Saved the experiment report.".into(),
                     Err(err) => err,
                 }
             });
         }
     }
+}
+
+fn experiment_summary(result: &crate::json::Value) -> String {
+    use crate::json::Value;
+    use std::fmt::Write as _;
+    let mut summary = String::new();
+    let Some(Value::Array(cases)) = result.get("cases") else {
+        return summary;
+    };
+    for case in cases {
+        let name = case.get("name").and_then(Value::text).unwrap_or("Case");
+        if let Some(values) = case.get("summary") {
+            let temperature = case
+                .get("temperature_c")
+                .and_then(Value::number)
+                .unwrap_or_default();
+            let process = values
+                .get("net_process")
+                .and_then(Value::text)
+                .unwrap_or("");
+            let change = values
+                .get("net_dissolution_molkg")
+                .and_then(Value::number)
+                .unwrap_or_default();
+            let _ = writeln!(
+                summary,
+                "{name}  |  {temperature:.2} °C  |  {process}  |  {:+.4} mmol/kg net calcite dissolution",
+                change * 1000.
+            );
+        } else if let Some(Value::Array(phases)) = case.get("phases") {
+            let changes: Vec<_> = phases
+                .iter()
+                .filter_map(|phase| {
+                    let mineral = phase.get("name")?.text()?;
+                    let amount = phase.get("net_precipitation_molkg")?.number()?;
+                    (amount.abs() > 1e-12).then(|| {
+                        let reaction = if amount > 0.0 {
+                            "precipitates"
+                        } else {
+                            "dissolves"
+                        };
+                        format!("{mineral} {reaction} {:.4} mmol/kg", amount.abs() * 1000.0)
+                    })
+                })
+                .collect();
+            let description = if changes.is_empty() {
+                "No resolved mineral change".into()
+            } else {
+                changes.join(", ")
+            };
+            let _ = writeln!(summary, "{name}  |  {description}");
+        } else if let Some(Value::Array(elements)) = case.get("elements") {
+            let concentrations: Vec<_> = elements
+                .iter()
+                .take(4)
+                .filter_map(|element| {
+                    Some(format!(
+                        "{} {:.3} ppm",
+                        element.get("element")?.text()?,
+                        element.get("melt_ppm")?.number()?
+                    ))
+                })
+                .collect();
+            let _ = writeln!(summary, "{name}  |  Melt {}", concentrations.join(", "));
+        }
+    }
+    summary
 }
 
 fn experiment_notice(title: &str, message: &str) {
@@ -1238,7 +1285,7 @@ fn experiment_editor(source: &str) -> Option<String> {
     unsafe {
         let dialog = alert(
             "Edit experiment",
-            "Set each case's temperature or shallow geothermal conditions. See the pack guide for atlas evidence and terrain bindings.",
+            "Edit the cases and their source data. The experiment guide lists the units, supported processes and atlas input fields.",
         );
         send!(dialog, "addButtonWithTitle:" => Obj, string("Run comparison") => Obj);
         send!(dialog, "addButtonWithTitle:" => Obj, string("Cancel") => Obj);

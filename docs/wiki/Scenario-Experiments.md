@@ -1,8 +1,10 @@
 # Scenario experiments
 
-Open **Simulation → Compare scenarios** in Mantlume 0.2.0-alpha.2. Start with the example, reuse your current water inputs, or open an experiment JSON file. Edit the cases in the app, run the comparison, and save the result as JSON. The comparison reports temperature, calcite dissolution or precipitation, and net reaction extent. The exported result includes every time frame, all seven aqueous species, calcium and carbon balance residuals, the request, and linked source observations.
+Open **Simulation → Compare scenarios** in Mantlume. Choose buffered calcite, sulfate mineral equilibrium or Apollo trace-element petrology. Start with a built-in example, reuse your current calcite water inputs, or open an experiment JSON file. Edit and run cases in the app, then save the full JSON report.
 
 The same computation is available with the CLI and local MCP. An AI harness can build case lists, inspect installed layers, submit comparisons, and explain changed outcomes. The solver, data lookup and file-based workflow run offline. See the provider's terms for how an online harness handles data sent to it. [Harness setup](Agent-Integration.md)
+
+## Buffered calcite
 
 ```sh
 mantlume experiment examples/calcite-compare.json comparison.json
@@ -36,4 +38,24 @@ The initial parcel depth is surface elevation minus parcel elevation. The hypoth
 
 ## Scientific domain
 
-The experiment covers buffered water and calcite at 5–60 °C, with a depth domain of 0–100 m for the geothermal input. The hydrostatic pressure estimate is included with the scenario. Thermodynamic coefficients use the 0.101325 MPa reference. Saline activities, redox, groundwater flow, gas exchange, reaction networks, and time-dependent tectonic forces require additional process models. Model-generated data can support training an emulator within a declared domain. A research release for that use needs held-out tests, uncertainty estimates and checks against the physical solver. [Methods and benchmark](Methods.md)
+The calcite experiment covers buffered water and calcite at 5–60 °C, with a depth domain of 0–100 m for the geothermal input. The hydrostatic pressure estimate is included with the scenario. Thermodynamic coefficients use the 0.101325 MPa reference. The export includes every time frame, seven aqueous species, calcium and carbon balance residuals and linked source observations. [Methods and benchmark](Methods.md)
+
+## Sulfate waters and minerals
+
+```sh
+mantlume experiment examples/sulfate-mixing.json sulfate-results.json
+```
+
+Use one measured or assumed water, or provide two endmembers and `fraction_b`, the second endmember's fraction of the water mass. Each water supplies `calcium_molkg`, `barium_molkg`, `strontium_molkg` and `sulfate_molkg` with a source string. Each case supplies temperature, `ph` and `ionic_strength_molkg`. Specify `solids_molkg` when initially present minerals can dissolve and `equilibrate` to select permitted phases. All four minerals can equilibrate by default. The solver reports species, phase inventories, saturation indices and elemental closure.
+
+The example uses synthetic water. For the 50:50 mix it places 3.272 mmol/kg into gypsum at 15 °C and 3.187 mmol/kg into anhydrite at 58 °C. Barite and celestite compete for the same sulfate pool. This is a fixed-pH, fixed-ionic-strength equilibrium calculation for 5–60 °C and ionic strength up to 0.1 mol/kg water. [Aqueous and mineral equations](Methods.md)
+
+## Igneous trace elements
+
+```sh
+mantlume experiment examples/apollo-15555-trace.json trace-results.json
+```
+
+The example starts from ten trace concentrations for Apollo 15 sample 15555, from the first Ryder and Schuraytz INAA column in the NASA Lunar Sample Compendium Table 1c. The mineral–melt coefficients and reported errors use five records from Haupt et al. Table 4. The record IDs, experimental temperature, pressure and oxygen fugacity travel with the input. The selection and JSON formatting adapt the published laboratory table under CC BY 4.0. [NASA sample record](https://curator.jsc.nasa.gov/lunar/lsc/15555.pdf) · [Ryder and Schuraytz](https://doi.org/10.1029/2000JE001368) · [Haupt et al.](https://doi.org/10.1007/s00410-024-02118-z) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Choose `batch-melting`, `fractional-melting` or `rayleigh-crystallization`. `melt_fraction` is the aggregate extracted mass fraction for the melting cases, and the liquid mass fraction that remains for crystallization. For every case, `modes` selects mineral/melt coefficient records and solid mass fractions that sum to one. Supply a coefficient for each modeled element in each selected mineral. The CHV-E282 example uses the reported clinopyroxene and pigeonite proportions normalized over those two phases. The output contains melt and solid compositions, inventories, and sensitivity to the reported coefficient errors. This is a fixed-mode comparison around a measured bulk composition. The broader Apollo sample and lab experiments can support more detailed models once phase stability and path-dependent calibration are available. [Trace-model equations](Methods.md)
