@@ -1,0 +1,107 @@
+{
+  "id": "bgs-glen-roy-50k",
+  "version": "9.25",
+  "site": {
+    "latitude": 56.9937284,
+    "longitude": -4.68949223
+  },
+  "grid_reference": {
+    "crs": "EPSG:27700",
+    "name": "NN3671 9239",
+    "easting_m": 236710,
+    "northing_m": 792390,
+    "source": "Dempster, Gilmour and Chung (2019), section 2",
+    "url": "https://doi.org/10.1111/jmg.12467"
+  },
+  "formation": {
+    "name": "Leven Schist Formation",
+    "code": "DALS",
+    "feature_id": 365520,
+    "source": "British Geological Survey Geology 50K WMS, GetFeatureInfo",
+    "source_url": "https://www.bgs.ac.uk/technologies/web-map-services-wms/web-map-services-geology-50k/",
+    "scale": "1:50,000",
+    "license": "Open Government Licence v3.0. Contains British Geological Survey materials © UKRI 2025.",
+    "service_query": {
+      "endpoint": "https://map.bgs.ac.uk/arcgis/services/BGS_Detailed_Geology/MapServer/WMSServer",
+      "wms_version": "1.1.1",
+      "layer": "BGS.50k.Bedrock",
+      "srs": "EPSG:27700",
+      "bbox": [236260, 791940, 237160, 792840],
+      "image_pixels": [101, 101],
+      "query_pixel": [50, 50],
+      "info_format": "application/geo+json"
+    },
+    "attributes": {
+      "OBJECTID": "365520",
+      "Shape": "Polygon",
+      "LEX": "DALS",
+      "LEX_RCS_I": "21999999_DALS-PECS",
+      "LEX_RCS_D": "Leven Schist Formation-Pelite and calcsilicate-rock",
+      "MAX_TIME_D": "Neoproterozoic Era",
+      "MIN_TIME_D": "Neoproterozoic Era",
+      "BGSREF": "488",
+      "VERSION": "9.25",
+      "RELEASED": "31-03-2025",
+      "NOM_BGS_YR": "1995",
+      "LEX_RCS": "DALS-PECS",
+      "MAX_PERIOD": "Not Defined",
+      "MIN_PERIOD": "Not defined",
+      "TYPE_D": "metamorphic bedrock",
+      "BROAD_D": " ",
+      "SETTING_D": "Originally sedimentary rocks formed in swamps, estuaries and deltas",
+      "LEX_WEB": "https://webapps.bgs.ac.uk/lexicon/lexicon.cfm?pub=DALS",
+      "LEX_D": "Leven Schist Formation",
+      "RCS": "PECS",
+      "RCS_X": "CALSIR + PEL",
+      "RCS_D": "Pelite and calcsilicate-rock",
+      "RCS_ORIGIN": "Metamorphic",
+      "RANK": "Formation",
+      "BED_EQ_D": "Not Applicable",
+      "MB_EQ_D": "Not Applicable",
+      "FM_EQ_D": "Leven Schist Formation",
+      "SUBGP_EQ_D": "Lochaber Subgroup",
+      "GP_EQ_D": "Appin Group",
+      "SUPGP_EQ_D": "Dalradian Supergroup",
+      "MAX_AGE": "Not Defined",
+      "MAX_EPOCH": "Not Defined",
+      "MAX_SUBPER": "Not Defined",
+      "MAX_ERA": "Neoproterozoic",
+      "MAX_EON": "Proterozoic",
+      "BGSTYPE": "Bedrock",
+      "SET_PLUS_D": "Later altered by low-grade metamorphism",
+      "ENVIRONM_D": "These rocks were sedimentary in origin, possibly in a fluvial, palustrine and/or shallow-marine environment. They have subsequently undergone metamorphism.",
+      "BGSRED": "54",
+      "BGSGREEN": "54",
+      "BGSBLUE": "176",
+      "MAP_SRC": "sc063w_Glen_Roy",
+      "MAP_WEB": "https://webapps.bgs.ac.uk/data/MapsPortal/series.html?series=S50k&collection=PMAP&filter=Roy",
+      "NOM_SCALE": "50000",
+      "UUID": "bgsn:BGSGeology50_V9_1004081154076136",
+      "GUID": "f0cbe765-58b4-4516-ae75-c3297e7e3c92",
+      "USAGE": "© UKRI www.bgs.ac.uk/ipr",
+      "INFO": "www.bgs.ac.uk/products/digitalmaps/digmapgb_50.html"
+    }
+  },
+  "samples": [
+    {
+      "id": "UGR0",
+      "mineral": "sillimanite",
+      "volume_percent": 1.6,
+      "source": "Dempster, Gilmour and Chung (2019), University of Glasgow. Table 1, thin-section point counts.",
+      "source_url": "https://eprints.gla.ac.uk/174319/7/174319.pdf",
+      "formation_code": "DALS"
+    },
+    {
+      "id": "UGR1",
+      "mineral": "sillimanite",
+      "volume_percent": 0.1,
+      "source": "Dempster, Gilmour and Chung (2019), University of Glasgow. Table 1, thin-section point counts.",
+      "source_url": "https://eprints.gla.ac.uk/174319/7/174319.pdf",
+      "formation_code": "DALS"
+    }
+  ],
+  "tectonic_context": {
+    "description": "The section exposes deformed Dalradian metasedimentary rocks. The BGS memoir documents folding and regional metamorphism.",
+    "source_url": "https://webapps.bgs.ac.uk/memoirs/docs/B01905.html"
+  }
+}

@@ -1,4 +1,5 @@
 mod ffi;
+mod metamorphic_view;
 mod pack_view;
 mod scene;
 mod ui;
@@ -7,6 +8,7 @@ use crate::crystal::Crystal;
 use crate::data::{self, Body, FIELD_NOTES, Site};
 use crate::export::{self, Format};
 use crate::geometry::{Camera, Vec3};
+use crate::json::Value;
 use crate::packs::{self, Dataset, Pack};
 use crate::raster::Raster;
 use crate::science::{self, Run, Scenario};
@@ -83,6 +85,7 @@ enum Action {
     Scrub,
     Edit,
     Experiment,
+    MappedExperiment,
     Import,
     OfflineLayers,
     PackRecords(f64, f64),
@@ -108,6 +111,13 @@ enum Selection {
 
 const DEFAULT_ORIENTATION: [f64; 2] = [0.89, -0.82];
 
+struct MappedStudy {
+    site: crate::experiment::Coordinate,
+    name: String,
+    credit: String,
+    request: Value,
+}
+
 struct State {
     mode: Mode,
     body: Body,
@@ -128,6 +138,7 @@ struct State {
     sites: Vec<Site>,
     imports: Vec<Site>,
     selection: Selection,
+    mapped_study: Option<MappedStudy>,
     run: Run,
     scenario_name: String,
     run_index: usize,
@@ -234,6 +245,7 @@ impl State {
             sites,
             imports: Vec::new(),
             selection: Selection::Site(0),
+            mapped_study: None,
             run: science::simulate(Scenario::default(), 121).map_err(|e| e.to_string())?,
             scenario_name: "Buffered reference water".into(),
             run_index: 0,
@@ -444,6 +456,15 @@ impl State {
             return None;
         };
         self.all_sites().nth(index)
+    }
+
+    fn selected_study(&self) -> Option<&MappedStudy> {
+        let Selection::Point(lat, lon) = self.selection else {
+            return None;
+        };
+        self.mapped_study.as_ref().filter(|study| {
+            self.body == Body::Earth && lat == study.site.lat && lon == study.site.lon
+        })
     }
 
     fn catalog_points(&self, region: Rect) -> Vec<(usize, &Site, Point)> {
@@ -671,6 +692,9 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
         " " => Action::Play,
         "f" | "F" => Action::Search,
         "c" | "C" if with_state(|s| s.mode == Mode::Simulation) => Action::Experiment,
+        "c" | "C" if with_state(|s| s.mode == Mode::Atlas && s.selected_study().is_some()) => {
+            Action::MappedExperiment
+        }
         _ => return,
     };
     perform(view, action);
@@ -686,6 +710,13 @@ fn perform(view: Obj, action: Action) {
         Action::Search => search(),
         Action::Edit => edit(),
         Action::Experiment => compare_experiment(),
+        Action::MappedExperiment => {
+            if let Some(request) =
+                with_state(|state| state.selected_study().map(|study| study.request.clone()))
+            {
+                edit_experiment(request);
+            }
+        }
         Action::Source(url) => open_source(url),
         Action::SiteSource => {
             let url = with_state(|state| state.selection_site().map(|site| site.url.clone()));
@@ -1114,15 +1145,16 @@ fn pack_records(lat: f64, lon: f64) {
 }
 
 fn compare_experiment() {
-    use crate::{experiment, json::Value, petrology, sulfate};
+    use crate::{experiment, metamorphic, petrology, sulfate};
     let _pool = Pool::new();
     let Some(choice) = choose(
         "Compare geochemical scenarios",
-        "Choose an aqueous reaction or an igneous trace-element experiment. You can edit the inputs before running it.",
+        "Choose an aqueous, igneous or metamorphic experiment. You can edit the inputs before running it.",
         &[
             "Buffered calcite".into(),
             "Sulfate mixing and mineral equilibrium".into(),
             "Apollo trace-element petrology".into(),
+            "Metamorphic pressure–temperature path".into(),
             "Use current calcite water inputs".into(),
             "Open an experiment JSON".into(),
         ],
@@ -1133,7 +1165,8 @@ fn compare_experiment() {
         0 => crate::json::parse(experiment::EXAMPLE),
         1 => crate::json::parse(sulfate::EXAMPLE),
         2 => crate::json::parse(petrology::EXAMPLE),
-        3 => crate::json::parse(experiment::EXAMPLE).map(|mut request| {
+        3 => crate::json::parse(metamorphic::EXAMPLE),
+        4 => crate::json::parse(experiment::EXAMPLE).map(|mut request| {
             let (inputs, source) = with_state(|state| {
                 let input = state.run.input;
                 let source = state
@@ -1168,6 +1201,12 @@ fn compare_experiment() {
             return;
         }
     };
+    edit_experiment(request);
+}
+
+fn edit_experiment(request: Value) {
+    use crate::{experiment, metamorphic};
+    let _pool = Pool::new();
     let Some(text) = experiment_editor(&request.encode_pretty()) else {
         return;
     };
@@ -1181,14 +1220,83 @@ fn compare_experiment() {
             return;
         }
     };
-    let summary = experiment_summary(&result);
-    if let Some(0) = choose(
-        "Scenario comparison",
-        &format!(
-            "{summary}\nThe JSON result includes full compositions, balance checks and source observations."
-        ),
-        &["Save results as JSON".into(), "Done".into()],
-    ) {
+    let save = if result.get("format").and_then(Value::text) == Some(metamorphic::RESULT_FORMAT) {
+        let formation = result
+            .get("formation")
+            .and_then(|value| value.get("name"))
+            .and_then(Value::text)
+            .unwrap_or("Mapped formation");
+        let material = result.get("material");
+        let sample = material
+            .and_then(|value| value.get("id").or_else(|| value.get("sample_id")))
+            .and_then(Value::text)
+            .unwrap_or("Sample");
+        let mode = material
+            .and_then(|value| value.get("volume_percent"))
+            .and_then(Value::number)
+            .unwrap_or_default();
+        let mineral = material
+            .and_then(|value| value.get("mineral"))
+            .and_then(Value::text)
+            .unwrap_or("Al₂SiO₅");
+        match metamorphic_view::show(
+            &result,
+            &format!(
+                "{formation} · {sample} · {mode:.2} vol% {mineral}\nEquilibrium in a closed Al₂SiO₅ pool along the prescribed path."
+            ),
+        ) {
+            1000 => true,
+            1001 => {
+                if let Some(request) = result.get("request")
+                    && let Some(site) = request.get("site")
+                    && let Ok(site) = experiment::locate(site)
+                {
+                    let layer = result.get("formation").and_then(|value| {
+                        value
+                            .get("record")
+                            .filter(|record| record.get("scale").is_some())
+                            .or_else(|| value.get("source")?.get("layer"))
+                    });
+                    let scale = layer
+                        .and_then(|value| value.get("scale"))
+                        .and_then(Value::text)
+                        .unwrap_or("");
+                    let source = layer
+                        .and_then(|value| value.get("title").or_else(|| value.get("source")))
+                        .and_then(Value::text)
+                        .unwrap_or("Pinned survey record");
+                    with_state(|state| {
+                        state.choose_body(Body::Earth);
+                        state.center(site.lat, site.lon);
+                        state.camera.zoom = state.camera.zoom.max(4.0);
+                        state.selection = Selection::Point(site.lat, site.lon);
+                        state.mapped_study = Some(MappedStudy {
+                            site,
+                            name: formation.to_owned(),
+                            credit: format!("{source} · {scale}"),
+                            request: request.clone(),
+                        });
+                        state.mode = Mode::Atlas;
+                        state.plate_view = false;
+                        state.plate_playback = false;
+                        state.status = "Formation-bound metamorphic scenario".into();
+                    });
+                }
+                false
+            }
+            _ => false,
+        }
+    } else {
+        let summary = experiment_summary(&result);
+        choose(
+            "Scenario comparison",
+            &format!(
+                "{summary}\nThe JSON result includes full compositions, balance checks and source observations."
+            ),
+            &["Save results as JSON".into(), "Done".into()],
+        ) == Some(0)
+    };
+    if save {
         let panel = unsafe {
             let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
             send!(panel, "setNameFieldStringValue:" => (), string("mantlume-experiment.json") => Obj);

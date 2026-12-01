@@ -1,4 +1,4 @@
-//! Offline comparison of explicitly specified water–calcite scenarios.
+//! Offline experiment dispatch, atlas bindings and buffered calcite comparisons.
 
 use crate::data::Body;
 use crate::export;
@@ -15,9 +15,9 @@ pub(crate) const EXAMPLE: &str = include_str!("../examples/calcite-compare.json"
 const MAX_DEPTH_M: f64 = 100.0;
 
 #[derive(Clone, Copy)]
-struct Coordinate {
-    lat: f64,
-    lon: f64,
+pub(crate) struct Coordinate {
+    pub(crate) lat: f64,
+    pub(crate) lon: f64,
 }
 
 pub(crate) fn read_request(path: &Path) -> Result<Value, String> {
@@ -81,11 +81,15 @@ pub(crate) fn list<'a>(
 
 pub(crate) fn needs_packs(request: &Value) -> bool {
     matches!(request.get("evidence"), Some(Value::Array(items)) if !items.is_empty())
+        || request
+            .get("formation")
+            .and_then(|formation| formation.get("pack"))
+            .is_some()
         || matches!(request.get("cases"), Some(Value::Array(cases)) if cases.iter().any(|case|
             case.get("geothermal").and_then(|profile| profile.get("terrain")).is_some()))
 }
 
-fn locate(site: &Value) -> Result<Coordinate, String> {
+pub(crate) fn locate(site: &Value) -> Result<Coordinate, String> {
     fields(site, "site", &["latitude", "longitude"])?;
     let coordinate = Coordinate {
         lat: number(site, "latitude")?,
@@ -95,6 +99,48 @@ fn locate(site: &Value) -> Result<Coordinate, String> {
         return Err("Use latitude ±90° and east longitude ±180° for the selected body.".into());
     }
     Ok(coordinate)
+}
+
+pub(crate) fn mapped_formation(
+    entry: &Value,
+    site: Coordinate,
+    installed: &[&Pack],
+) -> Result<Value, String> {
+    fields(
+        entry,
+        "formation",
+        &["pack", "version", "layer", "feature_id", "unit_code"],
+    )?;
+    let reference = Reference::resolve(entry, installed, Body::Earth)?;
+    let Dataset::Vector(vector) = &reference.layer.dataset else {
+        return Err("The formation binding needs a geological polygon layer.".into());
+    };
+    if vector.kind != packs::Kind::Areas {
+        return Err("The formation binding needs a geological polygon layer.".into());
+    }
+    let feature_id = number(entry, "feature_id")?;
+    if !(0.0..=u32::MAX as f64).contains(&feature_id) || feature_id.fract() != 0.0 {
+        return Err("Use the whole-number feature_id reported by the atlas.".into());
+    }
+    let unit_code = label(entry, "unit_code")?;
+    let feature = vector
+        .containing(site.lat, site.lon)
+        .find(|feature| feature.id == feature_id as u32)
+        .ok_or_else(|| format!("Formation polygon {feature_id} does not contain the site."))?;
+    let record = vector.properties(feature);
+    let attributes = field(&record, "attributes")?;
+    if attributes.get("code").and_then(Value::text) != Some(unit_code) {
+        return Err(format!(
+            "Formation polygon {feature_id} does not have unit code {unit_code}."
+        ));
+    }
+    Ok(Value::object([
+        ("name", label(attributes, "label")?.into()),
+        ("code", unit_code.into()),
+        ("feature_id", feature_id.into()),
+        ("source", reference.provenance()),
+        ("record", record),
+    ]))
 }
 
 struct Reference<'a> {
@@ -278,6 +324,7 @@ pub(crate) fn run<'a>(
         FORMAT => run_calcite(request, &installed),
         crate::sulfate::FORMAT => crate::sulfate::run(request, &installed),
         crate::petrology::FORMAT => crate::petrology::run(request, &installed),
+        crate::metamorphic::FORMAT => crate::metamorphic::run(request, &installed),
         format => Err(format!("Unsupported experiment format {format}.")),
     }
 }

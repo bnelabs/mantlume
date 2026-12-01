@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.4
+
+- Added a mapped metamorphic scenario that uses prescribed burial and exhumation, lithostatic pressure and thermal relaxation to calculate andalusite, kyanite and sillimanite equilibrium.
+- Bundled the BGS 1:50,000 formation record at the Glen Roy study site and two measured sillimanite modes from the University of Glasgow. Custom cases can bind an exact polygon in an installed Earth atlas pack and supply their own measured mode.
+- Added a pressure–temperature phase diagram and path in the native app, with a link back to the atlas site. The same scenario runs offline in the CLI and MCP.
+
 ## 0.2.0-alpha.3
 
 - Added coupled equilibrium of gypsum, anhydrite, barite and celestite using pinned USGS PHREEQC constants, aqueous ion pairing and one- or two-water inputs.

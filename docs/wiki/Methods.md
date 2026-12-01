@@ -59,6 +59,24 @@ For a given free sulfate molality, each metal is either exhausted in the dissolv
 
 The reconstruction uses two control points queried from GPlates' `ZAHIROVIC2022` model, every 20 Ma from 0 through 120 Ma. Great-circle interpolation fills the intervals. The result shows modeled point motion against a present-day background. A plate polygon, past coastline or time-varying lithology requires time-aware source geometry and its rotation hierarchy. [GPlates model inventory](https://gwsdoc.gplates.org/models/)
 
+## Formation-bound metamorphic path
+
+`metamorphic-al2sio5-hp2011/v1` evaluates the stable pure andalusite, kyanite or sillimanite along an Earth crustal path. An exact atlas polygon with its unit code or the cached 1:50,000 BGS response identifies the study site. The measured phase volume percentage supplies a finite Al₂SiO₅ pool. A percent in one litre of reference rock corresponds to ten cubic centimetres. The model converts that volume to moles using the observed phase's reference molar volume at 298.15 K and 1 bar. The remaining rock serves as background. [Site, measurements and inputs](Scenario-Experiments.md#formation-bound-metamorphic-path)
+
+Depth varies linearly between the prescribed waypoints. Lithostatic pressure is `P = P₀ + ρgz`, with constant column density, standard gravity and a 1-bar surface pressure. With thermal relaxation, the code integrates `dT/dt = [T_surface + gradient × z(t) − T]/τ` analytically on each segment. The finite response time lets a sample heat after burial stops or cool after exhumation. Prescribed knot temperatures can also be used and interpolated linearly. This parameterized model uses elapsed time from the start of the scenario. Depth and heating history are inputs.
+
+At each evaluation the code integrates `Cₚ(T)` for the reference enthalpy and entropy and the modified Tait volume equation for the pressure term in `G(P,T)`. It minimizes the sillimanite ordering correction over the allowed site occupations. The pure phase with the lowest molar Gibbs energy receives the conserved inventory. At a numerical tie the returned bounds share a single coupled total. Relative Gibbs energies show the margin between candidates. The tie tolerance is numerical and supplies no scientific error bar. Switch intervals are bounded by evaluated frames. A short excursion can fall between successive output samples. [Holland and Powell 2011, original Tables 2a and 2c and equations 1–3 and 11–13](https://doi.org/10.1111/j.1525-1314.2010.00923.x) · [Sillimanite order-disorder formalism](https://doi.org/10.2138/am-1996-11-1214)
+
+The calculation covers **0.1–1.2 GPa and 400–800 °C**. It assumes a closed, equilibrating Al₂SiO₅ pool with pure phases. Whole-rock phase appearance, rates, inherited minerals, fluids and melt require additional models. Glen Roy samples can preserve textures from multiple events and partial equilibration. [Petrographic observations](https://doi.org/10.1111/jmg.12467) · [Coupled modelling milestone](https://github.com/bnelabs/mantlume/issues/12)
+
+Numerical quadrature of the heat capacity and pressure–volume terms, direct minimization of the ordering term, and fourth-order Runge–Kutta integration of the thermal history reproduce all 73 example frames. The calculated triple point is about 0.428 GPa and 534 °C, close to the published thermodynamic calculation of 0.43 GPa and 534 °C. The laboratory comparisons below show the model dependence of a boundary, especially at 600 °C. [HP2011 triple point](https://doi.org/10.1111/j.1525-1314.2010.00923.x) · [Bohlen, Montana and Kerrick experiments](https://pubs.usgs.gov/publication/70016652)
+
+| Temperature | Calculated kyanite–sillimanite boundary | Published experimental bracket |
+| ---: | ---: | ---: |
+| 600 °C | 0.565 GPa | 0.60–0.65 GPa |
+| 700 °C | 0.774 GPa | 0.70–0.80 GPa |
+| 800 °C | 0.985 GPa | 0.95–1.00 GPa |
+
 ## Structural model
 
 The calcite cell is expanded from the symmetry operators and fractional sites in CIF 9009668. Cartesian distances use the experimental cell lengths and angles. The conventional cell contains six CaCO₃ formula units and has volume about 368.37 Å³. The attached carbonate view searches neighboring periodic images for the three oxygen sites nearest one carbon. The viewer uses illustrative atom radii and bonds selected by geometric distance. [COD 9009668](https://www.crystallography.net/cod/9009668.html)

@@ -5,7 +5,7 @@ use crate::export::{PARAMETERS, parse_scenario, run_json, scenario_fields};
 use crate::json::{Value, parse};
 use crate::packs::{self, Pack};
 use crate::science::{Scenario, simulate};
-use crate::{petrology, sulfate};
+use crate::{aluminosilicate, metamorphic, petrology, sulfate};
 use std::io::{self, BufRead, Write};
 use std::sync::OnceLock;
 
@@ -59,10 +59,12 @@ fn tool_list() -> Value {
         tool("reference_experiment", "Return a complete temperature-comparison experiment that can be edited and passed to run_calcite_experiment.", schema(Value::object([]))),
         tool("reference_sulfate_experiment", "Return editable water-mixing and sulfate equilibrium cases.", schema(Value::object([]))),
         tool("reference_trace_petrology_experiment", "Return the Apollo 15 trace chemistry and experimental mineral–melt partition example.", schema(Value::object([]))),
+        tool("reference_metamorphic_path", "Return the mapped Leven Schist Formation path at Glen Roy with a measured modal sample and editable tectonic inputs.", schema(Value::object([]))),
         tool("simulate_calcite", "Integrate a buffered calcite trajectory at 25 degrees Celsius. Uses a fixed pH and ionic strength and returns molal concentrations.", schema(Value::Object(params))),
         tool("run_calcite_experiment", "Compare local water–calcite runs with temperature and optional version-pinned Earth atlas evidence.", experiment_args(experiment_input_schema())),
-        tool("run_sulfate_experiment", "Solve aqueous sulfate equilibrium with gypsum, anhydrite, barite and celestite.", experiment_args(example_schema(sulfate::FORMAT, "reference_sulfate_experiment", &[("waters", "array"), ("cases", "array")]))),
-        tool("run_trace_petrology_experiment", "Compare batch melting, fractional melting and Rayleigh crystallization using trace chemistry and mineral/melt coefficients.", experiment_args(example_schema(petrology::FORMAT, "reference_trace_petrology_experiment", &[("body", "string"), ("starting_material", "object"), ("partition_data", "array"), ("cases", "array")]))),
+        tool("run_sulfate_experiment", "Solve aqueous sulfate equilibrium with gypsum, anhydrite, barite and celestite.", experiment_args(example_schema(sulfate::FORMAT, "reference_sulfate_experiment", &[("waters", "array"), ("cases", "array")], &[]))),
+        tool("run_trace_petrology_experiment", "Compare batch melting, fractional melting and Rayleigh crystallization using trace chemistry and mineral/melt coefficients.", experiment_args(example_schema(petrology::FORMAT, "reference_trace_petrology_experiment", &[("body", "string"), ("starting_material", "object"), ("partition_data", "array"), ("cases", "array")], &[]))),
+        tool("run_metamorphic_path", "Calculate the stable Al₂SiO₅ minerals along a tectonic pressure–temperature path for a mapped formation and measured mineral pool.", experiment_args(example_schema(metamorphic::FORMAT, "reference_metamorphic_path", &[("site", "object"), ("formation", "object"), ("material", "object"), ("tectonics", "object")], &[("steps_per_segment", "integer")]))),
         tool("inspect_calcite", "Read published unit cell vectors in angstroms and symmetry-expanded atom positions.", schema(Value::object([]))),
     ]))])
 }
@@ -76,19 +78,25 @@ fn experiment_args(input: Value) -> Value {
     ])
 }
 
-fn example_schema(format: &str, reference: &str, fields: &[(&str, &str)]) -> Value {
+fn example_schema(
+    format: &str,
+    reference: &str,
+    fields: &[(&str, &str)],
+    optional: &[(&str, &str)],
+) -> Value {
     let mut properties = std::collections::BTreeMap::from([
         ("format".into(), Value::object([("const", format.into())])),
         ("site".into(), Value::object([("type", "object".into())])),
         ("evidence".into(), Value::object([("type", "array".into())])),
     ]);
-    for (name, kind) in fields {
+    for (name, kind) in fields.iter().chain(optional) {
         properties.insert((*name).into(), Value::object([("type", (*kind).into())]));
     }
+    let required = std::iter::once("format").chain(fields.iter().map(|(name, _)| *name));
     Value::object([
         ("type", "object".into()),
         ("description", format!("Request format {format}. Call {reference} for the complete editable request and field names.").into()),
-        ("required", Value::Array(std::iter::once("format").chain(fields.iter().map(|(name, _)| *name)).map(Value::from).collect())),
+        ("required", Value::Array(required.map(Value::from).collect())),
         ("properties", Value::Object(properties)),
         ("additionalProperties", Value::Bool(false)),
     ])
@@ -227,6 +235,26 @@ pub fn sources() -> Value {
                 "Five laboratory mineral–melt coefficient records and reported errors from Table 4.",
             ),
             source(
+                "BGS Geology 50K · Leven Schist Formation",
+                "https://www.bgs.ac.uk/technologies/web-map-services-wms/web-map-services-geology-50k/",
+                "Published 1:50,000 bedrock map query at the Glen Roy field sample location.",
+            ),
+            source(
+                "Dempster, Gilmour and Chung · University of Glasgow",
+                "https://doi.org/10.1111/jmg.12467",
+                "UGR0 and UGR1 sillimanite thin-section modal measurements and sample locality.",
+            ),
+            source(
+                "Holland and Powell · Cambridge and Melbourne",
+                aluminosilicate::SOURCE,
+                "Published thermodynamic data and equations for three Al₂SiO₅ polymorphs.",
+            ),
+            source(
+                "Bohlen, Montana and Kerrick · USGS and UCLA experiments",
+                aluminosilicate::CHECK,
+                "Piston-cylinder experimental bounds on aluminosilicate phase transitions.",
+            ),
+            source(
                 "COD 9009668",
                 "https://www.crystallography.net/cod/9009668.html",
                 "Sitepu, O’Connor and Li calcite unit cell deposited in the COD.",
@@ -279,9 +307,11 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
         "reference_experiment" => parse(experiment::EXAMPLE),
         "reference_sulfate_experiment" => parse(sulfate::EXAMPLE),
         "reference_trace_petrology_experiment" => parse(petrology::EXAMPLE),
+        "reference_metamorphic_path" => parse(metamorphic::EXAMPLE),
         "run_calcite_experiment" => invoke_experiment(args, experiment::run_calcite),
         "run_sulfate_experiment" => invoke_experiment(args, sulfate::run),
         "run_trace_petrology_experiment" => invoke_experiment(args, petrology::run),
+        "run_metamorphic_path" => invoke_experiment(args, metamorphic::run),
         "simulate_calcite" => {
             let run = simulate(parse_scenario(args)?, 81).map_err(|e| e.to_string())?;
             Ok(run_json(&run))

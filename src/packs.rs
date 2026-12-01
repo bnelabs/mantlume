@@ -617,7 +617,7 @@ impl Vector {
         selected.into_iter().map(|(_, feature)| feature).collect()
     }
 
-    fn containing(&self, lat: f64, lon: f64) -> impl Iterator<Item = &Feature> {
+    pub(crate) fn containing(&self, lat: f64, lon: f64) -> impl Iterator<Item = &Feature> {
         let cell = row(lat) * COLS + column(lon);
         self.index[cell]
             .iter()

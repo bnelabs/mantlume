@@ -740,6 +740,7 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
         );
         return;
     }
+    let study = state.selected_study();
     let (name, lat, lon, credit, detail, citation, kind) = match state.selection {
         Selection::Site(_) => match state.selection_site() {
             Some(site) => (
@@ -777,6 +778,15 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
                 "FIELD NOTE",
             )
         }
+        Selection::Point(lat, lon) if let Some(study) = study => (
+            study.name.as_str(),
+            lat,
+            lon,
+            study.credit.as_str(),
+            "",
+            None,
+            "METAMORPHIC STUDY SITE",
+        ),
         Selection::Point(lat, lon) => (
             "Selected point",
             lat,
@@ -789,10 +799,15 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
     };
     ui.heading(kind, x, y);
     y += 23.;
-    p.clip(Rect::new(x, y, w, 35.), || {
-        p.title(name, x, y, 23., 0.37, LABEL)
-    });
-    y += 42.;
+    if study.is_some() {
+        p.wrap(name, Rect::new(x, y, w, 58.), 21., 0.37, LABEL);
+        y += 58.;
+    } else {
+        p.clip(Rect::new(x, y, w, 35.), || {
+            p.title(name, x, y, 23., 0.37, LABEL)
+        });
+        y += 42.;
+    }
     p.title(
         &format!(
             "{:.4}°{}   {:.4}°{}",
@@ -915,7 +930,21 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
     } else {
         y += 42.;
     }
-    if y + 77. < side.bottom() && state.body == Body::Earth {
+    if y + 77. < side.bottom() && study.is_some() {
+        ui.button(
+            Rect::new(x, y + 10., w, 34.),
+            "Open metamorphic path",
+            Action::MappedExperiment,
+            true,
+        );
+        ui.text(
+            "Reopen the sample and pressure–temperature path linked to this site.",
+            x,
+            y + 51.,
+            w,
+            56.,
+        );
+    } else if y + 77. < side.bottom() && state.body == Body::Earth {
         let has_sample = state
             .selection_site()
             .is_some_and(|site| site.scenario.is_some());

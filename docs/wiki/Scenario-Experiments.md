@@ -1,6 +1,6 @@
 # Scenario experiments
 
-Open **Simulation → Compare scenarios** in Mantlume. Choose buffered calcite, sulfate mineral equilibrium or Apollo trace-element petrology. Start with a built-in example, reuse your current calcite water inputs, or open an experiment JSON file. Edit and run cases in the app, then save the full JSON report.
+Open **Simulation → Compare scenarios** in Mantlume. Choose buffered calcite, sulfate mineral equilibrium, Apollo trace-element petrology or a metamorphic pressure–temperature path. Start with a built-in example, reuse your current calcite water inputs, or open an experiment JSON file. Edit and run cases in the app, then save the full JSON report.
 
 The same computation is available with the CLI and local MCP. An AI harness can build case lists, inspect installed layers, submit comparisons, and explain changed outcomes. The solver, data lookup and file-based workflow run offline. See the provider's terms for how an online harness handles data sent to it. [Harness setup](Agent-Integration.md)
 
@@ -59,3 +59,23 @@ mantlume experiment examples/apollo-15555-trace.json trace-results.json
 The example starts from ten trace concentrations for Apollo 15 sample 15555, from the first Ryder and Schuraytz INAA column in the NASA Lunar Sample Compendium Table 1c. The mineral–melt coefficients and reported errors use five records from Haupt et al. Table 4. The record IDs, experimental temperature, pressure and oxygen fugacity travel with the input. The selection and JSON formatting adapt the published laboratory table under CC BY 4.0. [NASA sample record](https://curator.jsc.nasa.gov/lunar/lsc/15555.pdf) · [Ryder and Schuraytz](https://doi.org/10.1029/2000JE001368) · [Haupt et al.](https://doi.org/10.1007/s00410-024-02118-z) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 Choose `batch-melting`, `fractional-melting` or `rayleigh-crystallization`. `melt_fraction` is the aggregate extracted mass fraction for the melting cases, and the liquid mass fraction that remains for crystallization. For every case, `modes` selects mineral/melt coefficient records and solid mass fractions that sum to one. Supply a coefficient for each modeled element in each selected mineral. The CHV-E282 example uses the reported clinopyroxene and pigeonite proportions normalized over those two phases. The output contains melt and solid compositions, inventories, and sensitivity to the reported coefficient errors. This is a fixed-mode comparison around a measured bulk composition. The broader Apollo sample and lab experiments can support more detailed models once phase stability and path-dependent calibration are available. [Trace-model equations](Methods.md)
+
+## Formation-bound metamorphic path
+
+```sh
+mantlume experiment examples/glen-roy-metamorphic-path.json path-results.json
+```
+
+The built-in Scotland case identifies Leven Schist Formation at a published Glen Roy sample site. The pinned 1:50,000 BGS point response is available offline. UGR0 is the sillimanite-rich sample with a measured 1.6 vol%. Change `material.reference_sample` to `UGR1` to run the adjacent 0.1 vol% specimen with the same path. This changes the available quantity by a factor of 16. Both specimens have the same equilibrium phase at the same conditions because the three candidate minerals share the formula Al₂SiO₅. The crosswalk uses the National Grid location reported in the 2019 sample paper and retains the survey's formation code and original attributes. [BGS map](https://www.bgs.ac.uk/technologies/web-map-services-wms/web-map-services-geology-50k/) · [University of Glasgow measurements](https://eprints.gla.ac.uk/174319/7/174319.pdf)
+
+| Input | Role |
+| --- | --- |
+| `site` | Latitude and east longitude in decimal degrees. Use the fixture coordinates with the cached Glen Roy record. |
+| `formation` | For a new site, supply `pack`, `version`, `layer`, numeric `feature_id` and the polygon's `attributes.code` as `unit_code`. Use `mantlume atlas inspect` or `inspect_atlas_packs` to find the original feature. The requested polygon must contain the coordinate and match the code. |
+| `material` | With a custom formation polygon, supply `sample_id`, `source`, positive `volume_percent`, and measured `mineral` as `andalusite`, `kyanite` or `sillimanite`. The measurement belongs to the specified sample and provides its reactive pool. |
+| `tectonics` | A source or assumption, a constant `density_kg_m3` and 2–12 `knots`. Each knot has a name, depth in km and elapsed time in Myr. Time starts at zero and increases. Depth is positive down from the prescribed rock-column surface. |
+| `tectonics.thermal` | Initial and surface temperatures in °C, `geotherm_c_per_km` and `relaxation_myr`. Omit this object to prescribe `temperature_c` at every knot and interpolate linearly. |
+| `evidence` | Optional pinned map layers, including mapped faults and structures, for reviewing the chosen path. |
+| `steps_per_segment` | Optional integer 4–64, default 24. Denser output narrows resolved switch brackets. |
+
+At the example's initial waypoint the stable phase is andalusite. Burial to 24 km increases pressure to 0.647 GPa with a temperature of about 496 °C, favoring kyanite. Continued heating at the same depth reaches about 675 °C and favors sillimanite. The exhumed and cooled end of the path returns to andalusite in equilibrium. The depths, times, geotherm and density characterize an illustrative path. The result describes a closed Al₂SiO₅ mineral pool in the schist. A natural rock can retain minerals from earlier conditions and exchange Al and Si with other phases. [Equations, domain and lab comparisons](Methods.md#formation-bound-metamorphic-path)

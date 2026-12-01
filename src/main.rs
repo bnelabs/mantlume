@@ -1,10 +1,12 @@
 mod agent;
+mod aluminosilicate;
 mod crystal;
 mod data;
 mod experiment;
 mod export;
 mod geometry;
 mod json;
+mod metamorphic;
 mod packs;
 mod petrology;
 mod raster;
@@ -25,7 +27,7 @@ Mantlume — offline geochemistry workbench
 
   mantlume                              Open the macOS workspace
   mantlume simulate [--input JSON] [--frames N] [--output FILE]
-  mantlume experiment INPUT.json [RESULT.json]   Compare offline aqueous or igneous scenarios
+  mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
   mantlume samples FILE.csv             Validate and list georeferenced sample records
   mantlume sources                      Show the bundled scientific source manifest
   mantlume atlas verify PACK             Validate an extracted pack and show its layers
