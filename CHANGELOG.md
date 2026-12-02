@@ -1,11 +1,11 @@
 # Changelog
 
+## Unreleased
+
 ## 0.9.0-alpha.7 · 2026-12-02
 
 - Renamed the geoscience workbench Palikoi. Project and pack formats, MCP tool names and macOS bundle identifiers remain compatible.
 - Added the Windows and Linux CLI and MCP testing preview. Windows ZIPs, Linux archives, Ubuntu Debian packages and Fedora RPMs cover x64 and ARM64.
-
-## Unreleased
 
 ## 0.9.0-alpha.8 · 2026-12-02
 

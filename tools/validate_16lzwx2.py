@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from statistics import mean
 
+from local_reference import required_reference
 from prepare_metabasite_equilibria import (
     COMPONENTS,
     prepare_weights,
@@ -106,7 +107,7 @@ def input_sensitivity(sampler, fixture, comparisons, assumptions):
 
 
 def validate(binary, sampler, probes, output):
-    fixture = json.loads((ROOT / "tests/fixtures/16lzwx2-wang.json").read_text())
+    fixture = json.loads(required_reference("16lzwx2-wang.json").read_text())
     result = run(binary, ROOT / "examples/16lzwx2-metabasite-path.json")
     comparisons = capsule_report(result, fixture)
     residuals = [capsule["difference_mode_wt_percentage_points"]["liq"]

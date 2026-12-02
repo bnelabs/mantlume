@@ -228,11 +228,11 @@ def prepare(sources, destination, gale_mosaic):
     trace = json.loads((ROOT / "tests/fixtures/gale-grotzinger2014.json").read_text())
     gale = pack("mars-gale-bradbury", "Curiosity · Gale and Bradbury", "Mars", [
         layer("gale-geomorphic-units", "Gale geomorphic units", "polygons", gale_units(work, trace),
-              "Grotzinger et al. (2014), Figure 1B. Selected areas digitized by Palikoi.",
+              "Grotzinger et al. (2014), Figure 1B. Selected areas digitized by Mantlume.",
               "https://doi.org/10.1126/science.1242777", "Science 343 1242777, figure 1B trace/v1",
               "Published figure, about 35 m per rendered pixel", "Lower Peace Vallis fan and Bradbury Rise",
               "Generalized trace of six published classes; printed symbols and other uncertain areas limit traced coverage.",
-              license="Palikoi geometry derived from unit boundaries in the cited publication. Original plate excluded.",
+              license="Mantlume geometry derived from unit boundaries in the cited publication. Original plate excluded.",
               label_fields=["name"], code_fields=["code"], feature_id_field="id",
               colors={unit["code"]: unit["color"] for unit in trace["units"]}),
         layer("curiosity-apxs", "Curiosity APXS rock observations", "points", apxs_assays(sources, work),

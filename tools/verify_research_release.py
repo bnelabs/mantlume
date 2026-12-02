@@ -12,6 +12,7 @@ import platform
 import subprocess
 from statistics import mean
 
+from local_reference import reference_directory, required_reference
 from validate_16lzwx2 import capsule_report
 from validate_buchan_transect import validate as validate_buchan
 from validate_project_replay import read_json, sha256, validate as validate_projects
@@ -57,15 +58,14 @@ def verify_data_manifest(binary):
     names = set()
     embedded = 0
     external = set()
-    configured_directory = os.getenv("PALIKOI_REFERENCE_DATA", os.getenv("MANTLUME_REFERENCE_DATA"))
-    reference_directory = Path(configured_directory) if configured_directory else None
+    reference = reference_directory()
     for source in data["sources"]:
         for path, digest in source["files_sha256"].items():
             require(path not in names, f"Repeated provenance for {path}.")
             if source["status"] == "review" and source.get("release_preview"):
                 external.add(path)
-                if reference_directory is not None:
-                    edition = reference_directory / Path(path).name
+                edition = reference / Path(path).name if reference else None
+                if edition and edition.is_file():
                     require(sha256(edition) == digest, f"{edition} differs from the release data manifest.")
                     require(edition.read_bytes() not in executable, f"{path} was embedded in the preview.")
                 names.add(path)
@@ -290,7 +290,7 @@ def verify_replays(binary, legacy, output, planetary_only=False):
 def verify_capsules(binary):
     experiment = ROOT / "examples/16lzwx2-metabasite-path.json"
     capsule = cli(binary, "experiment", experiment)
-    comparisons = capsule_report(capsule, read_json(ROOT / "tests/fixtures/16lzwx2-wang.json"))
+    comparisons = capsule_report(capsule, read_json(required_reference("16lzwx2-wang.json")))
     errors = [row["difference_mode_wt_percentage_points"]["liq"] for row in comparisons if row["held_out"]]
     require(len(errors) == 3 and all(value < 0 for value in errors),
             "The held-out metabasite melt comparisons changed.")

@@ -9,6 +9,8 @@ import struct
 import subprocess
 from pathlib import Path
 
+from local_reference import required_reference
+
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = ("SiO2", "Al2O3", "CaO", "MgO", "FeO", "K2O", "Na2O", "TiO2", "O", "MnO", "H2O")
@@ -88,8 +90,8 @@ def starting_water_from_amphibole(field):
 
 def prepare(sampler, table, metadata, controls, series):
     independent = series == "16lzwx2"
-    fixture = "16lzwx2-wang.json" if independent else "acebuches-lopez-castro.json"
-    field = json.loads((ROOT / "tests/fixtures" / fixture).read_text())
+    fixture = required_reference("16lzwx2-wang.json") if independent else ROOT / "tests/fixtures/acebuches-lopez-castro.json"
+    field = json.loads(fixture.read_text())
     assay = field["reported_bulk_wt_percent"]
     water = starting_water_from_amphibole(field) if independent else WATER_G_PER_100G
     weights = prepare_weights(assay, water)

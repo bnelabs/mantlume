@@ -8,6 +8,8 @@ from itertools import accumulate
 import json
 import math
 from pathlib import Path
+
+from local_reference import required_reference
 import struct
 
 from magemin import MAGEMin
@@ -116,10 +118,11 @@ def write_grid(path, rows, components):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--manifest", type=Path, default=ROOT / "assets/glen-roy-whole-rock.json")
+    parser.add_argument("--manifest", type=Path)
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
-    manifest = json.loads(args.manifest.read_text())
+    manifest_path = args.manifest or required_reference("glen-roy-whole-rock.json")
+    manifest = json.loads(manifest_path.read_text())
     temperature = coordinates(manifest["grid"]["temperature_c"])
     jobs = [(manifest, temperature[offset:offset + 5]) for offset in range(0, len(temperature), 5)]
     rows = []
