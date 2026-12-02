@@ -99,7 +99,7 @@ The calibration includes 15 mineral and melt solution models and 13 stoichiometr
 
 At each pressure and temperature, revised simplex minimizes Gibbs energy on nonnegative phase amounts subject to oxide conservation. Each column represents a fixed point in a solution phase's composition space. The solver starts at feasible vertices and mixtures, searches several solution compositions against the LP's chemical-potential plane, and adds favorable columns before solving again. It checks oxide closure and reports the most favorable additional column found in its final search. A frame marked `search-limit` reached the refinement cap with a remaining tested improvement above 0.003 kJ per kg of candidate phase. The recorded diagnostic describes the search performed. Degenerate equilibria, fine solvi and alternative local minima can require a more exhaustive calculation. [Pseudocompound method](https://doi.org/10.1016/j.epsl.2005.04.033)
 
-Phase amounts are weight percent of the modeled wet bulk. The output groups nearby columns of the same solution model and includes oxide masses and signed endmember coordinates for each resulting population. Closely mixed hematite–ilmenite compositions are reported as the Fe–Ti solid solution. The phase budget retains fluid and melt, with the melt model enabled from 500 °C. Carbon-bearing fluid, minerals outside the loaded phase library, oxygen buffers, finite reaction rates, and loss of melt or fluid require separate models. The time axis orders independent equilibria.
+Phase amounts are weight percent of the modeled wet bulk. The output groups nearby columns of the same solution model and includes oxide masses and signed endmember coordinates for each resulting population. Closely mixed hematite–ilmenite compositions are reported as the Fe–Ti solid solution. The standalone path orders independent equilibria with fluid and melt retained. The melt model is enabled from 500 °C. The coupled Whetstone Lake path uses the same phase library and equilibrates the remaining bulk after each extraction. [Coupled transect](Coupled-Transect.md)
 
 `metapelite-gibbs-pressure-derivative/v1` estimates each active pseudocompound's molar volume from ∂G/∂P at fixed temperature and composition. The derivative includes the standard-state Chebyshev coefficients and the pressure-dependent excess energy. One kJ/GPa equals one cm³. Multiplying by formula moles and summing gives `volume_cm3_per_100g_bulk`. `solid_vol_percent` normalizes by the total volume of solids, excluding free H₂O and melt. If a solid has no positive finite volume, the frame leaves these normalized fractions empty. Direct finite differences agree with the analytic derivative for the quartz, biotite, garnet and feldspar controls at 0.75 GPa and 620 °C.
 
@@ -118,6 +118,10 @@ The calibration workflow runs separately from the Rust app. Build `tools/sample_
 ## Metabasite equilibrium
 
 The calibrated Acebuches amphibolite grid stores 385 reference equilibria with amphibole, augitic clinopyroxene and silicate melt as permitted by pressure and temperature. The comparison records published phase appearance, mineral compositions and melt amounts with their discrepancies. [Model domain and capsule verification](Metabasite.md)
+
+## Coupled burial and phase extraction
+
+`burial-column-equilibrium-extraction/v1` integrates pressure over the prescribed burial depth and advances a transient conductive and advective heat equation. Each equilibrium sees the parcel's current pressure, temperature and normalized retained component masses. Free aqueous fluid and melt each have a separate escape coefficient. Their predicted phase compositions determine which components leave the parcel. The result reports the 11 modeled components before and after extraction at every step. [Equations, inputs and validation](Coupled-Transect.md)
 
 ## Structural model
 

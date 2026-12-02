@@ -173,7 +173,9 @@ fn with_selected_assay(
         label(measurements, "kind")?,
         label(measurements, "units")?,
     ) {
-        (metapelite::FORMAT, "whole-rock-oxides", "wt_percent") if body == Body::Earth => {
+        (metapelite::FORMAT | metapelite::coupled::FORMAT, "whole-rock-oxides", "wt_percent")
+            if body == Body::Earth =>
+        {
             let mut bulk = std::collections::BTreeMap::from([
                 ("id".to_owned(), id.into()),
                 ("source".to_owned(), source.into()),

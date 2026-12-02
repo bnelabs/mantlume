@@ -16,6 +16,7 @@ mod project;
 mod raster;
 mod science;
 mod sulfate;
+mod thermal;
 mod whole_rock;
 
 #[cfg(target_os = "macos")]

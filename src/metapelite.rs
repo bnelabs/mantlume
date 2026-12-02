@@ -1,5 +1,6 @@
 //! An offline whole-rock equilibrium path with user-supplied bulk chemistry.
 
+pub(crate) mod coupled;
 pub(crate) mod diagram;
 mod solver;
 mod thermo;
@@ -276,6 +277,68 @@ fn solve_points(
     })
 }
 
+fn report_phases(phases: Vec<solver::Amount>) -> Value {
+    let is_solid = |code: &str| !matches!(code, "H2O" | "liq");
+    let solid_volume = phases
+        .iter()
+        .filter(|phase| is_solid(&phase.code))
+        .try_fold(0.0, |sum, phase| Some(sum + phase.volume_cm3_per_kg_bulk?))
+        .filter(|volume| *volume > 0.0);
+    Value::Array(
+        phases
+            .into_iter()
+            .map(|phase| {
+                let solid_vol_percent = solid_volume
+                    .filter(|_| is_solid(&phase.code))
+                    .zip(phase.volume_cm3_per_kg_bulk)
+                    .map_or(Value::Null, |(total, volume)| {
+                        (100.0 * volume / total).into()
+                    });
+                let populations = phase
+                    .populations
+                    .into_iter()
+                    .map(|part| {
+                        Value::object([
+                            ("activity_model", part.model.into()),
+                            ("wt_percent", (100.0 * part.fraction).into()),
+                            (
+                                "component_mass_g_per_100g_bulk",
+                                report_oxides(&part.component_mass, 100.0),
+                            ),
+                            (
+                                "endmember_coordinates",
+                                Value::Object(
+                                    part.endmembers
+                                        .into_iter()
+                                        .map(|(code, coordinate)| (code, coordinate.into()))
+                                        .collect(),
+                                ),
+                            ),
+                        ])
+                    })
+                    .collect();
+                Value::object([
+                    ("name", crate::whole_rock::phase_name(&phase.code).into()),
+                    ("code", phase.code.into()),
+                    ("wt_percent", (100.0 * phase.fraction).into()),
+                    (
+                        "volume_cm3_per_100g_bulk",
+                        phase
+                            .volume_cm3_per_kg_bulk
+                            .map_or(Value::Null, |v| (v / 10.0).into()),
+                    ),
+                    ("solid_vol_percent", solid_vol_percent),
+                    (
+                        "component_mass_g_per_100g_bulk",
+                        report_oxides(&phase.component_mass, 100.0),
+                    ),
+                    ("populations", Value::Array(populations)),
+                ])
+            })
+            .collect(),
+    )
+}
+
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
     fields(
         request,
@@ -366,67 +429,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             ]));
         }
         previous = Some((time, assemblage.clone()));
-        let is_solid = |code: &str| !matches!(code, "H2O" | "liq");
-        let solid_volume = solution
-            .phases
-            .iter()
-            .filter(|phase| is_solid(&phase.code))
-            .try_fold(0.0, |sum, phase| Some(sum + phase.volume_cm3_per_kg_bulk?))
-            .filter(|volume| *volume > 0.0);
-        let phases = Value::Array(
-            solution
-                .phases
-                .into_iter()
-                .map(|phase| {
-                    let solid_vol_percent = solid_volume
-                        .filter(|_| is_solid(&phase.code))
-                        .zip(phase.volume_cm3_per_kg_bulk)
-                        .map_or(Value::Null, |(total, volume)| {
-                            (100.0 * volume / total).into()
-                        });
-                    let populations = phase
-                        .populations
-                        .into_iter()
-                        .map(|part| {
-                            Value::object([
-                                ("activity_model", part.model.into()),
-                                ("wt_percent", (100.0 * part.fraction).into()),
-                                (
-                                    "component_mass_g_per_100g_bulk",
-                                    report_oxides(&part.component_mass, 100.0),
-                                ),
-                                (
-                                    "endmember_coordinates",
-                                    Value::Object(
-                                        part.endmembers
-                                            .into_iter()
-                                            .map(|(code, coordinate)| (code, coordinate.into()))
-                                            .collect(),
-                                    ),
-                                ),
-                            ])
-                        })
-                        .collect();
-                    Value::object([
-                        ("name", crate::whole_rock::phase_name(&phase.code).into()),
-                        ("code", phase.code.into()),
-                        ("wt_percent", (100.0 * phase.fraction).into()),
-                        (
-                            "volume_cm3_per_100g_bulk",
-                            phase
-                                .volume_cm3_per_kg_bulk
-                                .map_or(Value::Null, |v| (v / 10.0).into()),
-                        ),
-                        ("solid_vol_percent", solid_vol_percent),
-                        (
-                            "component_mass_g_per_100g_bulk",
-                            report_oxides(&phase.component_mass, 100.0),
-                        ),
-                        ("populations", Value::Array(populations)),
-                    ])
-                })
-                .collect(),
-        );
+        let phases = report_phases(solution.phases);
         warnings += usize::from(solution.refinement_limit);
         let Value::Object(fields) = &mut frame else {
             unreachable!("trajectory frames are objects");

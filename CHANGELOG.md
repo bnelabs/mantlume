@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Added a Whetstone Lake layer 3 project linking the measured JFW-26 assay and Flinton Group polygon to a one-dimensional burial and exhumation history.
+- Added layered lithostatic pressure, transient conduction and advection, and radiogenic heat production. Each phase calculation uses the component inventory left after the preceding step's fluid and melt extraction.
+- Added two saved projects and a verification report with analytical heat solutions, time-step sensitivity and a per-component audit. The native result shows phase modes and final retained, fluid and melt masses.
+
 ## 0.3.0
 
 - Added the calibrated Acebuches amphibolite grid for metabasite equilibrium paths, with calcic amphibole, augitic clinopyroxene and melt. Phase volumes, chemistry, balances and unresolved boundaries are included in the JSON.

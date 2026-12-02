@@ -383,7 +383,9 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
     let format = result.get("format").and_then(Value::text);
     let live = format == Some(crate::metapelite::RESULT_FORMAT);
     let metabasite = format == Some(crate::metabasite::RESULT_FORMAT);
-    let whole_rock = live || metabasite || format == Some(crate::whole_rock::RESULT_FORMAT);
+    let coupled = format == Some(crate::metapelite::coupled::RESULT_FORMAT);
+    let whole_rock =
+        live || metabasite || coupled || format == Some(crate::whole_rock::RESULT_FORMAT);
     let mut path = Vec::with_capacity(frames.len());
     let mut waypoints = String::new();
     let mut count = 0;
@@ -445,7 +447,7 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
         }
     }
     let plot = if whole_rock {
-        Plot::Modes(mode_plot(frames, live))
+        Plot::Modes(mode_plot(frames, live || coupled))
     } else {
         Plot::Polymorphs(path)
     };
@@ -480,6 +482,8 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
             "Whole-rock phase assemblages"
         } else if metabasite {
             "Acebuches amphibolite assemblages"
+        } else if coupled {
+            "Coupled burial and exhumation"
         } else if whole_rock {
             "Glen Roy whole-rock assemblages"
         } else {

@@ -1173,6 +1173,7 @@ fn pack_records(lat: f64, lon: f64) {
 }
 
 fn compare_experiment() {
+    use crate::metapelite::coupled;
     use crate::{experiment, metabasite, metamorphic, petrology, sulfate, whole_rock};
     let _pool = Pool::new();
     let Some(choice) = choose(
@@ -1188,6 +1189,7 @@ fn compare_experiment() {
             "Whetstone Lake G2 · local bulk".into(),
             "Build a project from a mapped assay".into(),
             "Acebuches amphibolite equilibrium".into(),
+            "Whetstone Lake burial and extraction".into(),
             "Open an experiment JSON".into(),
         ],
     ) else {
@@ -1227,6 +1229,18 @@ fn compare_experiment() {
             return;
         }
         8 => crate::json::parse(metabasite::EXAMPLE),
+        9 => {
+            let project = crate::json::parse(coupled::PROJECT_EXAMPLE).and_then(|setup| {
+                with_state(|state| {
+                    let installed: Vec<_> = state.datasets.iter().map(|item| &item.pack).collect();
+                    crate::project::create(&setup, &installed)
+                })
+            });
+            if let Err(error) = project.and_then(|document| review_project(&document, true)) {
+                experiment_notice("Whetstone Lake burial and extraction", &error);
+            }
+            return;
+        }
         _ => {
             let panel = unsafe { send!(class(c"NSOpenPanel"), "openPanel" => Obj) };
             let Some(path) = panel_path(panel) else {
@@ -1476,6 +1490,7 @@ fn edit_experiment(mut request: Value) {
 }
 
 fn present_experiment(result: &Value) {
+    use crate::metapelite::coupled;
     use crate::{experiment, metabasite, metamorphic, metapelite, whole_rock};
     let _pool = Pool::new();
     let format = result.get("format").and_then(Value::text);
@@ -1486,6 +1501,7 @@ fn present_experiment(result: &Value) {
                 | whole_rock::RESULT_FORMAT
                 | metapelite::RESULT_FORMAT
                 | metabasite::RESULT_FORMAT
+                | coupled::RESULT_FORMAT
         )
     ) {
         let bulk_id = result
@@ -1536,6 +1552,30 @@ fn present_experiment(result: &Value) {
             )
         } else if format == Some(metabasite::RESULT_FORMAT) {
             "Acebuches amphibolite · calibrated fixed bulk\nFour capsule experiments constrain the plotted P–T waypoints.".into()
+        } else if format == Some(coupled::RESULT_FORMAT) {
+            let mass = |key| {
+                1000.0
+                    * result
+                        .get("final_inventory")
+                        .and_then(|inventory| inventory.get(key))
+                        .and_then(Value::number)
+                        .unwrap_or_default()
+            };
+            let flags = result
+                .get("search_limit_frames")
+                .and_then(Value::number)
+                .unwrap_or_default();
+            let caution = if flags == 0.0 {
+                String::new()
+            } else {
+                format!("\n{flags:.0} frames reached the search limit.")
+            };
+            format!(
+                "{formation} · {bulk_id}\nRetained {:.3} g · Fluid {:.3} g · Melt {:.3} g per initial kg\nPhase modes shown before each extraction.{caution}",
+                mass("total_retained_kg"),
+                mass("total_extracted_fluid_kg"),
+                mass("total_extracted_melt_kg"),
+            )
         } else if format == Some(whole_rock::RESULT_FORMAT) {
             format!(
                 "{formation} · Durham University XRF mean\nModeled equilibrium using the pinned water and oxidation assumptions."

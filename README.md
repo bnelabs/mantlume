@@ -2,27 +2,27 @@
 
 **An offline geochemistry and planetary atlas workbench in Rust.**
 
-Explore Earth in geological context, compare it with the Moon and Mars, and carry a measured water sample through a reproducible mineral reaction. Mantlume runs as a native macOS app and exposes the same solver and atlas lookups to command-line tools and local MCP clients.
+Explore Earth, the Moon and Mars in geological context. Start from a mapped specimen and measured chemistry, then replay its mineral evolution with the survey and assay records intact. Mantlume runs as a native macOS app with a matching CLI and local MCP tools.
 
 ![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
-## What works in v0.3.0
+## What works in v0.5.0
 
 | Workspace | Capability |
 | --- | --- |
 | Atlas | Rotate and zoom eight bodies. On Earth, overlay global lithology, plate boundaries, land elevation and ocean bathymetry displays, 2025 earthquakes and historical significant-eruption locations. Inspect mapped units on the Moon and Mars, lunar structures and named planetary features. |
 | Offline packs | Install optional global geology and elevation for Earth, the Moon and Mars, plus finer surveys for Australia, Ireland, the United Kingdom, Hawaiʻi, Ontario Grenville, Apollo 15 and Curiosity's landing region. Inspect unit names, structures and grid values at coordinates. |
-| Simulation | Compare calcite kinetics, sulfate equilibrium, trace-element redistribution and the Jake_M APXS norm. Calculate metapelite assemblages and explore water and ferric-iron sweeps. Evaluate an amphibolite grid with phase modes and chemistry. |
+| Simulation | Compare calcite kinetics, sulfate equilibrium, trace-element redistribution and the Jake_M APXS norm. Explore metapelite phase diagrams and calibrated amphibolite equilibria. Follow the Whetstone Lake specimen through burial, heat transport, phase changes and fluid or melt extraction. |
 | Crystals | Orbit a published calcite unit cell and its carbonate group in a 3D viewer. Switch to a labeled sketch or export the conventional cell as OBJ. |
 | Import and export | Bring local CSV samples, whole-rock assays and georeferenced images into a session. Export reproducible whole-rock JSON with phase amounts and oxide balances. Other workspaces also export Excel, CSV, PDF, AVI and OBJ. |
 | Projects | Select a georeferenced assay and a containing survey unit. Save the source records, model inputs and result together, then import the project to verify and repeat the simulation offline. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, or **Compare scenarios → Build a project from a mapped assay** to bind a survey record and measured chemistry. Choose **Phase diagram** from the result to inspect sampled fields, boundary brackets and composition sweeps. The Ontario pack ships with eight measured Whetstone Lake assays and a saved Flinton Group project. [Current app and Ontario pack](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0) · [Additional Earth surveys](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global and planetary packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
+The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
 
 ## Start on macOS
 
-The downloadable build targets Apple Silicon on macOS 13 and later. The alpha archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/mantlume/releases)
+The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/mantlume/releases)
 
 ```sh
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume.XXXXXX")
@@ -40,6 +40,7 @@ The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO 
 - [Coverage goals and acceptance checks](docs/wiki/Coverage-Goals.md)
 - [Scientific methods and numerical checks](docs/wiki/Methods.md)
 - [Whetstone Lake field comparison](docs/wiki/Whetstone-Lake.md)
+- [Whetstone Lake burial, exhumation and extraction](docs/wiki/Coupled-Transect.md)
 - [Acebuches amphibolite equilibrium](docs/wiki/Metabasite.md)
 - [Map to assay and offline projects](docs/wiki/Projects.md)
 - [Apollo 15 and Curiosity regional projects](docs/wiki/Planetary-Projects.md)

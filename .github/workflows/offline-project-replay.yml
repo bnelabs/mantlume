@@ -24,9 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           replay_dir=$(mktemp -d "$RUNNER_TEMP/mantlume-offline.XXXXXX")
-          gh release download "$REPLAY_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$replay_dir" \
-            --pattern '*-macos-arm64.zip' --pattern 'earth-ontario-grenville.tar.gz' \
-            --pattern 'whetstone-g2-project.json' --pattern 'SHA256SUMS.txt'
+          gh release download "$REPLAY_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$replay_dir"
           cd "$replay_dir"
           shasum -a 256 -c SHA256SUMS.txt
           ditto -x -k *-macos-arm64.zip .
@@ -44,8 +42,14 @@ jobs:
           policy='(version 1) (allow default) (deny network*)'
           sandbox-exec -p "$policy" python3 -c 'import errno, socket; sock = socket.socket(); assert sock.connect_ex(("127.0.0.1", 9)) in (errno.EACCES, errno.EPERM)'
           sandbox-exec -p "$policy" Mantlume.app/Contents/MacOS/mantlume --version
-          sandbox-exec -p "$policy" Mantlume.app/Contents/MacOS/mantlume project open \
-            whetstone-g2-project.json replayed-project.json
-          cmp whetstone-g2-project.json replayed-project.json
-          shasum -a 256 whetstone-g2-project.json replayed-project.json
-          python3 -c 'import json; p=json.load(open("replayed-project.json")); print(p["formation"]["name"], p["formation"]["code"], p["assay"]["record"]["attributes"]["assay"]["sample_id"], len(p["simulation"]["frames"]))'
+          projects=(whetstone-g2-project.json)
+          if [[ -f whetstone-g2-warm-boundary-project.json ]]; then
+            projects+=(whetstone-g2-warm-boundary-project.json)
+          fi
+          for project in "${projects[@]}"; do
+            sandbox-exec -p "$policy" Mantlume.app/Contents/MacOS/mantlume project open \
+              "$project" replayed-project.json
+            cmp "$project" replayed-project.json
+            shasum -a 256 "$project" replayed-project.json
+            python3 -c 'import json; p=json.load(open("replayed-project.json")); print(p["formation"]["name"], p["formation"]["code"], p["assay"]["record"]["attributes"]["assay"]["sample_id"], len(p["simulation"]["frames"]))'
+          done

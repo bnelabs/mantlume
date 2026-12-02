@@ -17,6 +17,10 @@ mantlume project open /tmp/whetstone-g2-project.json /tmp/whetstone-g2-replayed.
 
 G2 is field specimen JFW-26. CGMC feature `67580`, source PID `2011_OGS_FID_020490`, is the Flinton Group polygon at its collection point. The original survey scale is 1:250,000. The record reports a group and lithology. The sample report gives dry oxide weights plus loss on ignition and includes a flag that analytical uncertainty was unreported. The pack retains both the source NAD83 UTM position and the reprojected geographic coordinates. [Canada Geological Map Compilation](https://doi.org/10.4095/pf995j5tgu) · [Dissertation tables B.1, B.2 and B.4](https://hdl.handle.net/1880/114190)
 
+## Coupled Whetstone Lake transect
+
+With the same Ontario Grenville pack installed, import either version 0.5.0 Whetstone project to verify the field reference or the warmer boundary sensitivity. The saved setup adds transect stations, a burial history, overburden, column properties and phase escape rates. Open **Simulation → Compare scenarios → Whetstone Lake burial and extraction** to run the reference setup directly in the native app. [Transect and verification](Coupled-Transect.md) · [Download the saved projects](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0)
+
 ## Reopen and verify
 
 Reopening compares the current source record and assay to the saved copies, checks containment at the collection point and recalculates the simulation. Simulation numbers must agree to `1e-10 × (1 + max(|saved|, |replayed|))`. Phase labels, model and input metadata must agree. A mismatch identifies the failed check. A saved project can carry an earlier app version if the scientific contract and outputs match.

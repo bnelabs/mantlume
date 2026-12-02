@@ -1,0 +1,49 @@
+{
+  "format": "mantlume-project-setup/1",
+  "title": "Whetstone Lake layer 3 burial and exhumation",
+  "body": "Earth",
+  "formation": {"pack": "earth-ontario-grenville", "version": "1.0.0", "layer": "bedrock-units", "feature_id": 67580, "unit_code": "2011_OGS_FID_020490"},
+  "assay": {"pack": "earth-ontario-grenville", "version": "1.0.0", "layer": "whetstone-assays", "feature_id": 1, "sample_id": "JFW-26"},
+  "experiment": {
+    "format": "mantlume-coupled-transect/1",
+    "transect": {
+      "name": "Whetstone Lake west shore, layer 3",
+      "source": "Forshaw and Pattison (2023), Fig. 1c and Whetstone Lake area, https://doi.org/10.1093/petrology/egad071. Forshaw (2021), Table B.1, layer 3 station positions in NAD83, https://hdl.handle.net/1880/114190",
+      "stations": [
+        {"field_id": "JFW-29", "position": {"latitude": 44.68382, "longitude": -77.80325}},
+        {"field_id": "JFW-28", "position": {"latitude": 44.68416, "longitude": -77.80332}},
+        {"field_id": "JFW-26", "position": {"latitude": 44.68443, "longitude": -77.80380}},
+        {"field_id": "JFW-24", "position": {"latitude": 44.68500, "longitude": -77.80414}}
+      ]
+    },
+    "conditions": {
+      "h2o_g_per_100g_dry": 4,
+      "source": "Scenario retained water representing the study's excess-water assumption. Raw XRF and FeO/Fe2O3 titration are from Table B.4. https://hdl.handle.net/1880/114190"
+    },
+    "burial_history": {
+      "initial_age_ma": 1061,
+      "source": "Scenario depth knots constrained by the 1061–1012 Ma regional titanite ages and 1006–1026 Ma hornblende cooling ages summarized by Forshaw and Pattison, and G2's 0.75 GPa comparison point. Burial and exhumation velocities are scenario inputs.",
+      "maximum_thermal_step_myr": 0.25,
+      "maximum_equilibrium_step_myr": 1,
+      "knots": [
+        {"name": "Start of modeled burial segment", "elapsed_myr": 0, "depth_km": 22},
+        {"name": "Maximum overburden", "elapsed_myr": 20, "depth_km": 28.4},
+        {"name": "End of thermal residence", "elapsed_myr": 32, "depth_km": 28.4},
+        {"name": "End of modeled exhumation segment", "elapsed_myr": 55, "depth_km": 21.6}
+      ]
+    },
+    "overburden": {
+      "source": "Assumed crustal density layers for lithostatic integration. The peak depth approximates the published G2 comparison pressure.",
+      "layers": [{"base_km": 10, "density_kg_m3": 2670}, {"base_km": 40, "density_kg_m3": 2750}, {"base_km": 48, "density_kg_m3": 2850}]
+    },
+    "thermal_column": {
+      "source": "Parameterized column following the heat transport equation of England and Thompson (1984), https://doi.org/10.1093/petrology/25.4.894. Boundary temperatures and material parameters are scenario values. The basal temperature was selected to reproduce the approximate 620 C G2 comparison temperature.",
+      "depth_km": 48, "cells": 96, "conductivity_w_m_k": 2.65, "volumetric_heat_capacity_j_m3_k": 2800000,
+      "surface_temperature_c": 15, "base_temperature_c": 1020, "surface_heat_production_uw_m3": 0.7, "heat_production_scale_km": 18
+    },
+    "extraction": {
+      "source": "Sensitivity scenario with effective escape coefficients applied to equilibrated free fluid and melt. Permeabilities and drainage rates are unmeasured for JFW-26.",
+      "fluid_rate_per_myr": 0.045, "melt_rate_per_myr": 0.18
+    }
+  }
+}

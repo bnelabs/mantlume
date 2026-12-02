@@ -10,6 +10,7 @@ Mantlume connects map context, experimental inputs and reproducible simulations 
 | [Coverage Goals](Coverage-Goals.md) | Track the remaining data products and their acceptance checks |
 | [Methods](Methods.md) | Read the reaction equations, model domain and validation results |
 | [Whetstone Lake](Whetstone-Lake.md) | Compare phase predictions, modes and mineral chemistry for eight specimens |
+| [Coupled Earth transect](Coupled-Transect.md) | Replay Whetstone Lake burial, heat transport, mineral evolution and phase extraction |
 | [Metabasite Equilibrium](Metabasite.md) | Evaluate the Acebuches amphibolite and compare phases, chemistry and melt with experiments |
 | [Offline Projects](Projects.md) | Bind a measured assay to a survey unit and reopen the same calculation |
 | [Apollo 15 and Curiosity](Planetary-Projects.md) | Reopen projects with regional maps, native terrain and measured mission chemistry |
