@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Added the calibrated Acebuches amphibolite grid for metabasite equilibrium paths, with calcic amphibole, augitic clinopyroxene and melt. Phase volumes, chemistry, balances and unresolved boundaries are included in the JSON.
+- Added native, CLI and MCP access and compared the bundled equilibria with the published capsules and 340 independent pressure–temperature evaluations of the reference engine.
+
 ## 0.2.1
 
 - Added Apollo 15 and Curiosity regional packs and saved projects. Each links a georeferenced assay to its mapped unit, a source elevation cell and an offline calculation.

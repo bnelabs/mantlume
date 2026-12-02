@@ -13,6 +13,7 @@ pub(crate) const EXAMPLE: &str = include_str!("../examples/glen-roy-whole-rock-p
 const MANIFEST: &str = include_str!("../assets/glen-roy-whole-rock.json");
 const TABLE: &[u8] = include_bytes!("../assets/glen-roy-whole-rock.mtp");
 const MAGIC: &[u8] = b"MTLPT001\n";
+const MAGIC_VOLUME: &[u8] = b"MTLPT002\n";
 const COMPONENT_COUNT: usize = 11;
 const ENTRY: usize = 1 + 4 * COMPONENT_COUNT;
 const BALANCE_TOLERANCE: f64 = 2e-6;
@@ -62,6 +63,7 @@ impl Axis {
 struct Phase {
     id: usize,
     components: [f64; COMPONENT_COUNT],
+    volume_cm3_per_kg: Option<f64>,
 }
 
 struct Support {
@@ -76,8 +78,8 @@ struct Equilibrium {
     support: Value,
 }
 
-struct Grid {
-    manifest: Value,
+pub(crate) struct Grid {
+    pub(crate) manifest: Value,
     pressure: Axis,
     temperature: Axis,
     oxides: [String; COMPONENT_COUNT],
@@ -85,11 +87,12 @@ struct Grid {
     names: Vec<&'static str>,
     offsets: Vec<usize>,
     data: &'static [u8],
+    has_volumes: bool,
 }
 
 impl Grid {
-    fn read() -> Result<Self, String> {
-        let manifest = json::parse(MANIFEST)?;
+    pub(crate) fn read(manifest: &str, table: &'static [u8]) -> Result<Self, String> {
+        let manifest = json::parse(manifest)?;
         let grid = field(&manifest, "grid")?;
         let pressure = Axis::read(field(grid, "pressure_gpa")?)?;
         let temperature = Axis::read(field(grid, "temperature_c")?)?;
@@ -108,7 +111,11 @@ impl Grid {
         }
         let fractions = bulk_fractions(&manifest, &oxides)?;
         let invalid = "Invalid bundled whole-rock grid.";
-        let payload = TABLE.strip_prefix(MAGIC).ok_or(invalid)?;
+        let has_volumes = table.starts_with(MAGIC_VOLUME);
+        let entry = ENTRY + 4 * usize::from(has_volumes);
+        let payload = table
+            .strip_prefix(if has_volumes { MAGIC_VOLUME } else { MAGIC })
+            .ok_or(invalid)?;
         let (&size, mut payload) = payload.split_first().ok_or(invalid)?;
         let mut names = Vec::with_capacity(usize::from(size));
         for _ in 0..size {
@@ -136,7 +143,7 @@ impl Grid {
             || offsets.last() != Some(&data.len())
             || offsets
                 .windows(2)
-                .any(|row| row[1] <= row[0] || (row[1] - row[0]) % ENTRY != 0)
+                .any(|row| row[1] <= row[0] || (row[1] - row[0]) % entry != 0)
         {
             return Err(invalid.into());
         }
@@ -149,27 +156,37 @@ impl Grid {
             names,
             offsets,
             data,
+            has_volumes,
         })
     }
 
     fn node(&self, pressure: usize, temperature: usize) -> Result<Vec<Phase>, String> {
         let index = temperature * self.pressure.count + pressure;
         let raw = &self.data[self.offsets[index]..self.offsets[index + 1]];
-        let mut phases = Vec::with_capacity(raw.len() / ENTRY);
-        for row in raw.as_chunks::<ENTRY>().0 {
+        let entry = ENTRY + 4 * usize::from(self.has_volumes);
+        let mut phases = Vec::with_capacity(raw.len() / entry);
+        for row in raw.chunks_exact(entry) {
             let id = usize::from(row[0]);
             let mut components = [0.0; COMPONENT_COUNT];
-            for (mass, bytes) in components.iter_mut().zip(row[1..].as_chunks::<4>().0) {
+            for (mass, bytes) in components.iter_mut().zip(row[1..ENTRY].as_chunks::<4>().0) {
                 *mass = f64::from(f32::from_le_bytes(*bytes));
             }
+            let volume_cm3_per_kg = self
+                .has_volumes
+                .then(|| f64::from(f32::from_le_bytes(row[ENTRY..].try_into().unwrap())));
             if id >= self.names.len()
                 || phases.last().is_some_and(|last: &Phase| id <= last.id)
                 || components.iter().any(|mass| !mass.is_finite())
                 || components.iter().sum::<f64>() <= 0.0
+                || volume_cm3_per_kg.is_some_and(|value| !value.is_finite() || value <= 0.0)
             {
                 return Err("Invalid phase at a whole-rock reference grid point.".into());
             }
-            phases.push(Phase { id, components });
+            phases.push(Phase {
+                id,
+                components,
+                volume_cm3_per_kg,
+            });
         }
         if self.residual(&phases) > BALANCE_TOLERANCE {
             return Err("The whole-rock reference grid point fails the bulk oxide balance.".into());
@@ -231,12 +248,18 @@ impl Grid {
                 .map(|phase| Phase {
                     id: phase.id,
                     components: [0.0; COMPONENT_COUNT],
+                    volume_cm3_per_kg: self.has_volumes.then_some(0.0),
                 })
                 .collect();
             for corner in &support {
                 for (target, source) in phases.iter_mut().zip(&corner.phases) {
                     for (total, mass) in target.components.iter_mut().zip(source.components) {
                         *total += corner.weight * mass;
+                    }
+                    if let (Some(total), Some(volume)) =
+                        (&mut target.volume_cm3_per_kg, source.volume_cm3_per_kg)
+                    {
+                        *total += corner.weight * volume;
                     }
                 }
             }
@@ -293,6 +316,10 @@ impl Grid {
     }
 
     fn amounts(&self, phases: &[Phase]) -> Value {
+        let volume_total: f64 = phases
+            .iter()
+            .filter_map(|phase| phase.volume_cm3_per_kg)
+            .sum();
         Value::Array(
             phases
                 .iter()
@@ -304,15 +331,58 @@ impl Grid {
                         .iter()
                         .zip(phase.components)
                         .map(|(name, value)| (name.as_str(), (100.0 * value).into()));
-                    Value::object([
+                    let mut report = [
                         ("code", code.into()),
                         ("name", phase_name(code).into()),
                         ("wt_percent", grams.into()),
                         ("component_mass_g_per_100g_bulk", Value::object(components)),
-                    ])
+                    ]
+                    .to_vec();
+                    if let Some(volume) = phase.volume_cm3_per_kg {
+                        report.push(("vol_percent", (100.0 * volume / volume_total).into()));
+                        report.push(("volume_cm3_per_kg_bulk", volume.into()));
+                        report.push((
+                            "phase_composition_wt_percent",
+                            Value::object(
+                                self.oxides
+                                    .iter()
+                                    .zip(phase.components)
+                                    .map(|(name, mass)| {
+                                        (name.as_str(), (1e4 * mass / grams).into())
+                                    }),
+                            ),
+                        ));
+                    }
+                    Value::object(report)
                 })
                 .collect(),
         )
+    }
+
+    pub(crate) fn sampled_fields(
+        &self,
+        pressure: f64,
+        temperature: f64,
+    ) -> Result<[(&'static str, Value); 5], String> {
+        let state = self.sample(pressure, temperature)?;
+        let (assemblage, amounts, residual) =
+            state
+                .phases
+                .as_ref()
+                .map_or((Value::Null, Value::Null, Value::Null), |phases| {
+                    (
+                        self.codes(phases),
+                        self.amounts(phases),
+                        (100.0 * self.residual(phases)).into(),
+                    )
+                });
+        Ok([
+            ("equilibrium", state.mode.into()),
+            ("reference_support", state.support),
+            ("assemblage", assemblage),
+            ("phases", amounts),
+            ("max_bulk_balance_residual_wt_percent", residual),
+        ])
     }
 }
 
@@ -341,6 +411,8 @@ pub(crate) fn phase_name(code: &str) -> &str {
     match code {
         "and" => "andalusite",
         "afs" => "alkali feldspar",
+        "amp" => "calcic amphibole",
+        "aug" => "augitic clinopyroxene",
         "bi" => "biotite",
         "cd" => "cordierite",
         "chl" => "chlorite",
@@ -397,7 +469,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     }
     static GRID: OnceLock<Result<Grid, String>> = OnceLock::new();
     let grid = GRID
-        .get_or_init(Grid::read)
+        .get_or_init(|| Grid::read(MANIFEST, TABLE))
         .as_ref()
         .map_err(Clone::clone)?;
     let (formation, samples) = metamorphic::glen_roy_study(request)?;
@@ -485,7 +557,7 @@ mod tests {
 
     #[test]
     fn all_bundled_equilibria_close_the_measured_bulk() {
-        let grid = Grid::read().unwrap();
+        let grid = Grid::read(MANIFEST, TABLE).unwrap();
         assert_eq!(grid.pressure.count * grid.temperature.count, 12_231);
         for t in 0..grid.temperature.count {
             for p in 0..grid.pressure.count {

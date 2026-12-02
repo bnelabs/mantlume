@@ -166,7 +166,7 @@ impl Bulk {
     }
 }
 
-fn direct_path(request: &Value, path: &Value) -> Result<Vec<Value>, String> {
+pub(crate) fn direct_path(request: &Value, path: &Value) -> Result<Vec<Value>, String> {
     fields(path, "P–T path", &["source", "knots"])?;
     label(path, "source")?;
     let knots = list(field(path, "knots")?, "P–T knots", 2, 12)?;

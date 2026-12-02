@@ -1173,7 +1173,7 @@ fn pack_records(lat: f64, lon: f64) {
 }
 
 fn compare_experiment() {
-    use crate::{experiment, metamorphic, petrology, sulfate, whole_rock};
+    use crate::{experiment, metabasite, metamorphic, petrology, sulfate, whole_rock};
     let _pool = Pool::new();
     let Some(choice) = choose(
         "Compare geochemical scenarios",
@@ -1187,6 +1187,7 @@ fn compare_experiment() {
             "Use current calcite water inputs".into(),
             "Whetstone Lake G2 · local bulk".into(),
             "Build a project from a mapped assay".into(),
+            "Acebuches amphibolite equilibrium".into(),
             "Open an experiment JSON".into(),
         ],
     ) else {
@@ -1225,6 +1226,7 @@ fn compare_experiment() {
             }
             return;
         }
+        8 => crate::json::parse(metabasite::EXAMPLE),
         _ => {
             let panel = unsafe { send!(class(c"NSOpenPanel"), "openPanel" => Obj) };
             let Some(path) = panel_path(panel) else {
@@ -1474,12 +1476,17 @@ fn edit_experiment(mut request: Value) {
 }
 
 fn present_experiment(result: &Value) {
-    use crate::{experiment, metamorphic, metapelite, whole_rock};
+    use crate::{experiment, metabasite, metamorphic, metapelite, whole_rock};
     let _pool = Pool::new();
     let format = result.get("format").and_then(Value::text);
     let save = if matches!(
         format,
-        Some(metamorphic::RESULT_FORMAT | whole_rock::RESULT_FORMAT | metapelite::RESULT_FORMAT)
+        Some(
+            metamorphic::RESULT_FORMAT
+                | whole_rock::RESULT_FORMAT
+                | metapelite::RESULT_FORMAT
+                | metabasite::RESULT_FORMAT
+        )
     ) {
         let bulk_id = result
             .get("bulk")
@@ -1527,6 +1534,8 @@ fn present_experiment(result: &Value) {
                 "{bulk_id} · {water:.2} g H₂O/100 g dry · {:.2}% ferric Fe\nClosed-system Gibbs equilibrium{caution}",
                 ferric * 100.0
             )
+        } else if format == Some(metabasite::RESULT_FORMAT) {
+            "Acebuches amphibolite · calibrated fixed bulk\nFour capsule experiments constrain the plotted P–T waypoints.".into()
         } else if format == Some(whole_rock::RESULT_FORMAT) {
             format!(
                 "{formation} · Durham University XRF mean\nModeled equilibrium using the pinned water and oxidation assumptions."

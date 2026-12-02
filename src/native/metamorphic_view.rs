@@ -382,7 +382,8 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
     };
     let format = result.get("format").and_then(Value::text);
     let live = format == Some(crate::metapelite::RESULT_FORMAT);
-    let whole_rock = live || format == Some(crate::whole_rock::RESULT_FORMAT);
+    let metabasite = format == Some(crate::metabasite::RESULT_FORMAT);
+    let whole_rock = live || metabasite || format == Some(crate::whole_rock::RESULT_FORMAT);
     let mut path = Vec::with_capacity(frames.len());
     let mut waypoints = String::new();
     let mut count = 0;
@@ -477,6 +478,8 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
     let response = unsafe {
         let heading = if live {
             "Whole-rock phase assemblages"
+        } else if metabasite {
+            "Acebuches amphibolite assemblages"
         } else if whole_rock {
             "Glen Roy whole-rock assemblages"
         } else {

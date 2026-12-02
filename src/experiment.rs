@@ -350,6 +350,7 @@ pub(crate) fn run<'a>(
         crate::sulfate::FORMAT => crate::sulfate::run(request, &installed),
         crate::petrology::FORMAT => crate::petrology::run(request, &installed),
         crate::mars_norm::FORMAT => crate::mars_norm::run(request, &installed),
+        crate::metabasite::FORMAT => crate::metabasite::run(request, &installed),
         crate::metamorphic::FORMAT => crate::metamorphic::run(request, &installed),
         crate::whole_rock::FORMAT => crate::whole_rock::run(request, &installed),
         crate::metapelite::FORMAT => crate::metapelite::run(request, &installed),

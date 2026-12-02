@@ -6,13 +6,13 @@ Explore Earth in geological context, compare it with the Moon and Mars, and carr
 
 ![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
-## What works in v0.2.0
+## What works in v0.3.0
 
 | Workspace | Capability |
 | --- | --- |
 | Atlas | Rotate and zoom eight bodies. On Earth, overlay global lithology, plate boundaries, land elevation and ocean bathymetry displays, 2025 earthquakes and historical significant-eruption locations. Inspect mapped units on the Moon and Mars, lunar structures and named planetary features. |
-| Offline packs | Install optional global geology and elevation for Earth, the Moon and Mars, plus finer surveys for Australia, Ireland, the United Kingdom, Hawaiʻi and the Ontario Grenville region. Inspect original unit names, structures and grid values at coordinates. |
-| Simulation | Compare nonlinear calcite kinetics, aqueous sulfate mineral equilibrium and igneous trace-element redistribution. Calculate metapelite assemblages along a pressure–temperature path and explore nearby phase fields as water and ferric iron vary. |
+| Offline packs | Install optional global geology and elevation for Earth, the Moon and Mars, plus finer surveys for Australia, Ireland, the United Kingdom, Hawaiʻi, Ontario Grenville, Apollo 15 and Curiosity's landing region. Inspect unit names, structures and grid values at coordinates. |
+| Simulation | Compare calcite kinetics, sulfate equilibrium, trace-element redistribution and the Jake_M APXS norm. Calculate metapelite assemblages and explore water and ferric-iron sweeps. Evaluate an amphibolite grid with phase modes and chemistry. |
 | Crystals | Orbit a published calcite unit cell and its carbonate group in a 3D viewer. Switch to a labeled sketch or export the conventional cell as OBJ. |
 | Import and export | Bring local CSV samples, whole-rock assays and georeferenced images into a session. Export reproducible whole-rock JSON with phase amounts and oxide balances. Other workspaces also export Excel, CSV, PDF, AVI and OBJ. |
 | Projects | Select a georeferenced assay and a containing survey unit. Save the source records, model inputs and result together, then import the project to verify and repeat the simulation offline. |
@@ -40,6 +40,7 @@ The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO 
 - [Coverage goals and acceptance checks](docs/wiki/Coverage-Goals.md)
 - [Scientific methods and numerical checks](docs/wiki/Methods.md)
 - [Whetstone Lake field comparison](docs/wiki/Whetstone-Lake.md)
+- [Acebuches amphibolite equilibrium](docs/wiki/Metabasite.md)
 - [Map to assay and offline projects](docs/wiki/Projects.md)
 - [Apollo 15 and Curiosity regional projects](docs/wiki/Planetary-Projects.md)
 - [Manual and AI-assisted scenario experiments](docs/wiki/Scenario-Experiments.md)

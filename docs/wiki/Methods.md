@@ -115,6 +115,10 @@ Each cell uses four directly evaluated corners. A phase-change bracket appears w
 
 The calibration workflow runs separately from the Rust app. Build `tools/sample_metapelite_thermodynamics.c` against the headers and dynamic library from [MAGEMin 2.1.0](https://github.com/ComputationalThermodynamics/MAGEMin/releases/tag/v2.1.0) at revision `129845602aa559731b6b0146e4581bd0e75a2642`, with its normal library search paths. Pass the sampler executable and output path to `tools/prepare_metapelite_thermodynamics.py`. The data preparation was run with NumPy 2.4.6 and SciPy 1.17.1. The packaged app uses the resulting numeric file.
 
+## Metabasite equilibrium
+
+The calibrated Acebuches amphibolite grid stores 385 reference equilibria with amphibole, augitic clinopyroxene and silicate melt as permitted by pressure and temperature. The comparison records published phase appearance, mineral compositions and melt amounts with their discrepancies. [Model domain and capsule verification](Metabasite.md)
+
 ## Structural model
 
 The calcite cell is expanded from the symmetry operators and fractional sites in CIF 9009668. Cartesian distances use the experimental cell lengths and angles. The conventional cell contains six CaCO₃ formula units and has volume about 368.37 Å³. The attached carbonate view searches neighboring periodic images for the three oxygen sites nearest one carbon. The viewer uses illustrative atom radii and bonds selected by geometric distance. [COD 9009668](https://www.crystallography.net/cod/9009668.html)

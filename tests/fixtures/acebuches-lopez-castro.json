@@ -1,0 +1,15 @@
+{
+  "source": "López and Castro (2001), American Mineralogist 86, 1396–1403, Table 1 and Figures 2, 4 and 5. https://doi.org/10.2138/am-2001-11-1208",
+  "material": "Acebuches amphibolite, Aracena metamorphic belt, Spain",
+  "reported_bulk_wt_percent": {"SiO2": 49.14, "Al2O3": 16.00, "CaO": 10.70, "MgO": 7.17, "Fe2O3_total": 10.94, "K2O": 0.09, "Na2O": 3.29, "TiO2": 1.61, "MnO": 0.22},
+  "iron_reference": "The Table 1 whole-rock Fe column is total Fe as Fe2O3 per the footnote. Microprobe phase Fe is compared as FeO equivalent.",
+  "starting_solid_modes_vol_percent": {"amp": 49, "fsp": 46, "ilm": 5},
+  "runs": [
+    {"id": "SL-84", "pressure_gpa": 0.6, "temperature_c": 800, "duration_hr": 235, "melt_vol_percent": 0, "resolved_phases": ["amp", "fsp"], "absent_target_phases": ["liq", "aug"], "microprobe_wt_percent": {"amp": {"SiO2": 46.23, "TiO2": 1.05, "Al2O3": 8.78, "FeO": 14.41, "MgO": 12.50, "CaO": 11.59, "Na2O": 1.51, "K2O": 0.09}, "fsp": {"SiO2": 56.23, "TiO2": 0, "Al2O3": 27.49, "FeO": 0.39, "MgO": 0, "CaO": 9.38, "Na2O": 6.31, "K2O": 0}}},
+    {"id": "SL-1", "pressure_gpa": 0.6, "temperature_c": 850, "duration_hr": 231, "melt_vol_percent": 2, "melt_estimate": "approximately", "resolved_phases": ["amp", "fsp", "aug", "liq"], "microprobe_wt_percent": {"amp": {"SiO2": 46.49, "TiO2": 1.19, "Al2O3": 8.94, "FeO": 14.50, "MgO": 12.38, "CaO": 11.59, "Na2O": 1.65, "K2O": 0.10}, "aug": {"SiO2": 52.21, "TiO2": 0.34, "Al2O3": 2.59, "FeO": 11.92, "MgO": 11.98, "CaO": 19.78, "Na2O": 0.54, "K2O": 0}}},
+    {"id": "SL-18", "pressure_gpa": 0.6, "temperature_c": 900, "duration_hr": 237, "melt_vol_percent": 4, "melt_estimate": "approximately", "resolved_phases": ["amp", "fsp", "aug", "opx", "liq"], "microprobe_wt_percent": {"amp": {"SiO2": 45.39, "TiO2": 1.23, "Al2O3": 9.58, "FeO": 14.30, "MgO": 13.01, "CaO": 11.31, "Na2O": 1.94, "K2O": 0.35}, "aug": {"SiO2": 50.55, "TiO2": 0.37, "Al2O3": 2.47, "FeO": 13.07, "MgO": 13.68, "CaO": 17.63, "Na2O": 0.54, "K2O": 0.25}}},
+    {"id": "SL-31", "pressure_gpa": 0.6, "temperature_c": 950, "duration_hr": 236, "melt_vol_percent": 32, "resolved_phases": ["amp", "fsp", "aug", "liq"], "microprobe_wt_percent": {"amp": {"SiO2": 43.62, "TiO2": 3.47, "Al2O3": 11.64, "FeO": 10.12, "MgO": 14.47, "CaO": 11.02, "Na2O": 2.49, "K2O": 0.05}, "aug": {"SiO2": 51.15, "TiO2": 0.75, "Al2O3": 3.39, "FeO": 9.93, "MgO": 14.44, "CaO": 18.83, "Na2O": 0.42, "K2O": 0}}}
+  ],
+  "solidus_bracket_c_at_0_60_gpa": [800, 850],
+  "incremental_heating_solidus_estimate_c_at_0_60_gpa": 826
+}

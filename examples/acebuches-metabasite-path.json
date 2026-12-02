@@ -1,0 +1,14 @@
+{
+  "format": "mantlume-metabasite-path/1",
+  "bulk_reference": "acebuches-amphibolite",
+  "path": {
+    "source": "López and Castro (2001), Table 1 and Figure 4, Acebuches amphibolite at 6 kbar. Elapsed values index separate capsules. https://doi.org/10.2138/am-2001-11-1208",
+    "knots": [
+      {"name": "SL-84 · subsolidus", "elapsed_myr": 0, "pressure_gpa": 0.6, "temperature_c": 800},
+      {"name": "SL-1 · first melt", "elapsed_myr": 1, "pressure_gpa": 0.6, "temperature_c": 850},
+      {"name": "SL-18 · partial melting", "elapsed_myr": 2, "pressure_gpa": 0.6, "temperature_c": 900},
+      {"name": "SL-31 · high melt fraction", "elapsed_myr": 3, "pressure_gpa": 0.6, "temperature_c": 950}
+    ]
+  },
+  "steps_per_segment": 1
+}
