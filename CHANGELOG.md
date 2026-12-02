@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Added a restorable project format with a selected assay, its collection point, the containing geological survey polygon, the model inputs and the calculated result.
+- Added native assay and survey selection. The app and CLI recheck the pinned records and repeat the scientific result on import.
+- Added the 1:250,000 Ontario Grenville survey pack with 409 source polygons and eight measured Whetstone Lake whole-rock assays. The G2 project binds the original assay to the Flinton Group at its collection site.
+
 ## 0.2.0-alpha.7
 
 - Added a live P–T diagram with a path overlay, sampled phase-change brackets, search-limit cells and separate retained-water and ferric-iron sweeps. The native app and CLI export the same diagram data.

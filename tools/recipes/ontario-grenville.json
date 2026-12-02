@@ -1,0 +1,47 @@
+{
+  "id": "earth-ontario-grenville",
+  "title": "Ontario Grenville · bedrock and Whetstone Lake assays",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "bedrock-units",
+      "title": "Ontario Grenville bedrock",
+      "kind": "polygons",
+      "path": "cgmc.gpkg",
+      "table": "cgmc",
+      "source_bbox": [1290483, -342018, 1399244, -246711],
+      "source_where": "SOURCE_REFERENCE_ID = '2011_OGS'",
+      "source": "Lawley et al. (2024), Canada geological map compilation, Geological Survey of Canada Open File 9169, 2011 Ontario Geological Survey bedrock records",
+      "source_url": "https://doi.org/10.4095/pf995j5tgu",
+      "license": "© His Majesty the King in Right of Canada, represented by the Minister of Natural Resources, 2024. Adapted from official NRCan data for non-commercial use under Open File 9169 terms. This adaptation is unaffiliated with NRCan and carries no NRCan endorsement.",
+      "coverage": "Source polygons intersecting a regional EPSG:3978 search rectangle around the Ontario Grenville belt in the Bancroft–Whetstone Lake area. Complete intersecting features retain their source footprint.",
+      "scale": "1:250,000",
+      "description": "The 2011 OGS polygons in CGMC retain their source identifiers, lithostratigraphic ranks, classification, uncertainty and age. GSC compilation geometry is reprojected for Mantlume.",
+      "default_enabled": true,
+      "label_fields": ["LITHOSTRATIGRAPHIC_FORMATION_01", "LITHOSTRATIGRAPHIC_GROUP_01", "LITHODEMIC_SUITE_01", "LITHOLOGY_01"],
+      "missing_labels": ["unknown"],
+      "code_fields": ["PID"],
+      "color_fields": ["LITHOLOGY_CLASSIFICATION"]
+    },
+    {
+      "id": "whetstone-assays",
+      "title": "Whetstone Lake whole-rock XRF",
+      "kind": "points",
+      "path": "whetstone-assays.geojson",
+      "record_schema": "mantlume-assay/1",
+      "assay_field": "assay",
+      "feature_id_field": "feature_id",
+      "source": "Forshaw (2021), Appendix B, Tables B.1, B.2 and B.4, with field aliases from Forshaw and Pattison (2023)",
+      "source_url": "https://hdl.handle.net/1880/114190",
+      "license": "Selected published numerical observations with source attribution. The author retains copyright in the dissertation.",
+      "coverage": "Eight reported specimen collection locations in Whetstone Lake, Ontario",
+      "scale": "Reported sample points",
+      "description": "Original assay wt%, FeO by titration and reported loss on ignition. The source provides coordinates but no positional error or per-oxide precision estimates for these whole-rock rows.",
+      "default_enabled": true,
+      "label_fields": ["title"],
+      "code_fields": ["sample_id"],
+      "color": [238, 178, 119]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ mod metamorphic;
 mod metapelite;
 mod packs;
 mod petrology;
+mod project;
 mod raster;
 mod science;
 mod sulfate;
@@ -32,6 +33,9 @@ Mantlume — offline geochemistry workbench
   mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
   mantlume whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
   mantlume phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
+  mantlume project assays               List local assay selections and their sources
+  mantlume project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
+  mantlume project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
   mantlume samples FILE.csv             Validate and list georeferenced sample records
   mantlume sources                      Show the bundled scientific source manifest
   mantlume atlas verify PACK             Validate an extracted pack and show its layers
@@ -145,6 +149,30 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 .map(|&section| diagram.calculate(section))
                 .collect::<Result<Vec<_>, _>>()?;
             print_experiment(&diagram.report(&sections)?, arguments.get(2).map(Path::new))?;
+        }
+        Some("project") => {
+            let installed: Vec<_> = agent::atlas_packs()?.iter().collect();
+            match (
+                arguments.get(1).and_then(|arg| arg.to_str()),
+                arguments.len(),
+            ) {
+                (Some("assays"), 2) => print_experiment(&project::assays(&installed), None)?,
+                (Some("save"), 4) => {
+                    let setup = experiment::read_request(Path::new(&arguments[2]))?;
+                    let document = project::create(&setup, &installed)?;
+                    print_experiment(&document, Some(Path::new(&arguments[3])))?;
+                }
+                (Some("open"), 3 | 4) => {
+                    let document = project::read(Path::new(&arguments[2]))?;
+                    let replay = project::reopen(&document, &installed)?;
+                    print_experiment(&replay, arguments.get(3).map(Path::new))?;
+                }
+                _ => {
+                    return Err(
+                        "Use project assays, project save or project open. See --help.".into(),
+                    );
+                }
+            }
         }
         Some("simulate") => {
             let mut frames = 81;

@@ -45,10 +45,10 @@ def raw_fields(data):
     }
 
 
-def lookup_value(raw, fields):
+def lookup_value(raw, fields, missing=()):
     for key in fields:
         value = raw.get(key)
-        if value is not None and str(value).strip() not in ("", " ", "0"):
+        if value is not None and str(value).strip() not in ("", " ", "0", *missing):
             return str(value).strip()
     return ""
 
@@ -208,7 +208,8 @@ def write_vector(base, target, spec, body):
         count = 0
         vertices = 0
         omitted = 0
-        source_features = (feature for _, feature in source.items(*spec["source_range"])) if "source_range" in spec else iter(source)
+        filters = {key: spec[f"source_{key}"] for key in ("bbox", "where") if f"source_{key}" in spec}
+        source_features = source.filter(*spec.get("source_range", []), **filters) if filters or "source_range" in spec else iter(source)
         for item in source_features:
             geometry_parts = parts(item.geometry, convert, kind) if item.geometry is not None else []
             if not geometry_parts:
@@ -224,17 +225,20 @@ def write_vector(base, target, spec, body):
                         if value is not None and value != "":
                             context.setdefault(column, value)
             code = lookup_value(context, spec.get("code_fields", []))
-            label = lookup_value(context, spec.get("label_fields", []))
+            label = lookup_value(context, spec.get("label_fields", []), spec.get("missing_labels", []))
             if not label and "compose" in spec:
                 label = " · ".join(lookup_value(context, [key]) for key in spec["compose"] if lookup_value(context, [key]))
             fields["label"] = label or code or f"{spec['title']} {item.id}"
             if code:
                 fields["code"] = code
+            if "assay_field" in spec:
+                assay = item.properties[spec["assay_field"]]
+                fields["assay"] = json.loads(assay) if isinstance(assay, str) else assay
             color_key = lookup_value(context, spec.get("color_fields", [])) or code or fields["label"]
             index = int.from_bytes(hashlib.sha256(color_key.encode()).digest()[:2], "little")
             color = spec.get("color", PALETTE[index % len(PALETTE)])
             payload = json_bytes(fields)
-            feature_id = int(item.id)
+            feature_id = int(raw[spec["feature_id_field"]] if "feature_id_field" in spec else item.id)
             if not (0 <= feature_id <= 4_294_967_295):
                 raise ValueError("An input feature ID is outside the pack's supported range.")
             output.write(struct.pack("<I4BII", feature_id, *color, 0, len(payload), len(geometry_parts)))
@@ -293,7 +297,7 @@ def build(base, destination, config):
         metadata = write_grid(base, destination / file, layer) if kind == "grid" else write_vector(base, destination / file, layer, config["body"])
         published = {key: layer[key] for key in (
             "id", "title", "kind", "source", "source_url", "source_crs", "license", "coverage", "scale",
-            "description", "default_enabled", "units", "datum", "quantity", "sample_scale", "sample_offset", "display_low", "display_high",
+            "description", "default_enabled", "record_schema", "units", "datum", "quantity", "sample_scale", "sample_offset", "display_low", "display_high",
         ) if key in layer}
         published.setdefault("source_crs", metadata.get("source_crs"))
         published["file"] = file

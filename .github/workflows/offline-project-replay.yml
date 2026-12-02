@@ -1,0 +1,51 @@
+name: Offline project replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Tag containing the signed app, Ontario pack and saved project
+        required: true
+        default: v0.2.0
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Acquire and verify the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLAY_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          replay_dir=$(mktemp -d "$RUNNER_TEMP/mantlume-offline.XXXXXX")
+          gh release download "$REPLAY_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$replay_dir" \
+            --pattern '*-macos-arm64.zip' --pattern 'earth-ontario-grenville.tar.gz' \
+            --pattern 'whetstone-g2-project.json' --pattern 'SHA256SUMS.txt'
+          cd "$replay_dir"
+          shasum -a 256 -c SHA256SUMS.txt
+          ditto -x -k *-macos-arm64.zip .
+          tar -xzf earth-ontario-grenville.tar.gz
+          codesign --verify --deep --strict Mantlume.app
+          echo "MANTLUME_REPLAY_DIR=$replay_dir" >> "$GITHUB_ENV"
+
+      - name: Reopen on the runner with network access denied
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          cd "$MANTLUME_REPLAY_DIR"
+          export MANTLUME_ATLAS_PACKS="$PWD/earth-ontario-grenville"
+          policy='(version 1) (allow default) (deny network*)'
+          sandbox-exec -p "$policy" python3 -c 'import errno, socket; sock = socket.socket(); assert sock.connect_ex(("127.0.0.1", 9)) in (errno.EACCES, errno.EPERM)'
+          sandbox-exec -p "$policy" Mantlume.app/Contents/MacOS/mantlume --version
+          sandbox-exec -p "$policy" Mantlume.app/Contents/MacOS/mantlume project open \
+            whetstone-g2-project.json replayed-project.json
+          cmp whetstone-g2-project.json replayed-project.json
+          shasum -a 256 whetstone-g2-project.json replayed-project.json
+          python3 -c 'import json; p=json.load(open("replayed-project.json")); print(p["formation"]["name"], p["formation"]["code"], p["assay"]["record"]["attributes"]["assay"]["sample_id"], len(p["simulation"]["frames"]))'

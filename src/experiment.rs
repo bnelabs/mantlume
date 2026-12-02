@@ -21,12 +21,19 @@ pub(crate) struct Coordinate {
 }
 
 pub(crate) fn read_request(path: &Path) -> Result<Value, String> {
+    read_json(path, 1_000_000, "experiment")
+}
+
+pub(crate) fn read_json(path: &Path, limit: u64, kind: &str) -> Result<Value, String> {
     let mut text = String::new();
     File::open(path)
-        .and_then(|file| file.take(1_000_001).read_to_string(&mut text))
+        .and_then(|file| file.take(limit + 1).read_to_string(&mut text))
         .map_err(|err| format!("Read {}: {err}", path.display()))?;
-    if text.len() > 1_000_000 {
-        return Err("Choose an experiment JSON file under 1 MB.".into());
+    if text.len() as u64 > limit {
+        return Err(format!(
+            "Choose a {kind} JSON file under {} MB.",
+            limit / 1_000_000
+        ));
     }
     json::parse(text.trim_start_matches('\u{feff}'))
 }
@@ -106,26 +113,32 @@ pub(crate) fn mapped_formation(
     site: Coordinate,
     installed: &[&Pack],
 ) -> Result<Value, String> {
+    mapped_unit(entry, site, installed, Body::Earth)
+}
+
+pub(crate) fn mapped_unit(
+    entry: &Value,
+    site: Coordinate,
+    installed: &[&Pack],
+    body: Body,
+) -> Result<Value, String> {
     fields(
         entry,
         "formation",
         &["pack", "version", "layer", "feature_id", "unit_code"],
     )?;
-    let reference = Reference::resolve(entry, installed, Body::Earth)?;
+    let reference = Reference::resolve(entry, installed, body)?;
     let Dataset::Vector(vector) = &reference.layer.dataset else {
         return Err("The formation binding needs a geological polygon layer.".into());
     };
     if vector.kind != packs::Kind::Areas {
         return Err("The formation binding needs a geological polygon layer.".into());
     }
-    let feature_id = number(entry, "feature_id")?;
-    if !(0.0..=u32::MAX as f64).contains(&feature_id) || feature_id.fract() != 0.0 {
-        return Err("Use the whole-number feature_id reported by the atlas.".into());
-    }
+    let feature_id = feature_id(entry)?;
     let unit_code = label(entry, "unit_code")?;
     let feature = vector
         .containing(site.lat, site.lon)
-        .find(|feature| feature.id == feature_id as u32)
+        .find(|feature| feature.id == feature_id)
         .ok_or_else(|| format!("Formation polygon {feature_id} does not contain the site."))?;
     let record = vector.properties(feature);
     let attributes = field(&record, "attributes")?;
@@ -137,19 +150,31 @@ pub(crate) fn mapped_formation(
     Ok(Value::object([
         ("name", label(attributes, "label")?.into()),
         ("code", unit_code.into()),
-        ("feature_id", feature_id.into()),
+        ("feature_id", f64::from(feature_id).into()),
         ("source", reference.provenance()),
         ("record", record),
     ]))
 }
 
-struct Reference<'a> {
+pub(crate) fn feature_id(entry: &Value) -> Result<u32, String> {
+    let id = number(entry, "feature_id")?;
+    if !(0.0..=u32::MAX as f64).contains(&id) || id.fract() != 0.0 {
+        return Err("Use the whole-number feature_id reported by the atlas.".into());
+    }
+    Ok(id as u32)
+}
+
+pub(crate) struct Reference<'a> {
     pack: &'a Pack,
-    layer: &'a Layer,
+    pub(crate) layer: &'a Layer,
 }
 
 impl<'a> Reference<'a> {
-    fn resolve(entry: &Value, installed: &[&'a Pack], body: Body) -> Result<Self, String> {
+    pub(crate) fn resolve(
+        entry: &Value,
+        installed: &[&'a Pack],
+        body: Body,
+    ) -> Result<Self, String> {
         let id = label(entry, "pack")?;
         let edition = label(entry, "version")?;
         let name = label(entry, "layer")?;
@@ -171,7 +196,7 @@ impl<'a> Reference<'a> {
         Ok(Self { pack, layer })
     }
 
-    fn provenance(&self) -> Value {
+    pub(crate) fn provenance(&self) -> Value {
         Value::object([
             ("pack", self.pack.id.as_str().into()),
             ("version", self.pack.version.as_str().into()),

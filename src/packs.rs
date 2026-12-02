@@ -71,6 +71,7 @@ pub struct Layer {
     pub coverage: String,
     pub scale: String,
     pub description: String,
+    pub record_schema: Option<String>,
     pub default_enabled: bool,
     pub dataset: Dataset,
 }
@@ -357,6 +358,10 @@ impl Layer {
             coverage: required(entry, "coverage")?.into(),
             scale: required(entry, "scale")?.into(),
             description: required(entry, "description")?.into(),
+            record_schema: entry
+                .get("record_schema")
+                .map(|_| required(entry, "record_schema").map(str::to_owned))
+                .transpose()?,
             default_enabled: matches!(entry.get("default_enabled"), Some(Value::Bool(true))),
         })
     }
@@ -393,19 +398,26 @@ impl Layer {
                 ]),
             ),
         };
-        Value::object([
-            ("id", self.id.as_str().into()),
-            ("title", self.title.as_str().into()),
-            ("kind", kind.name().into()),
-            ("source", self.source.as_str().into()),
-            ("source_url", self.source_url.as_str().into()),
-            ("source_crs", self.source_crs.as_str().into()),
-            ("license", self.license.as_str().into()),
-            ("coverage", self.coverage.as_str().into()),
-            ("scale", self.scale.as_str().into()),
-            ("description", self.description.as_str().into()),
-            ("stats", stats),
-        ])
+        let mut fields = std::collections::BTreeMap::from(
+            [
+                ("id", self.id.as_str().into()),
+                ("title", self.title.as_str().into()),
+                ("kind", kind.name().into()),
+                ("source", self.source.as_str().into()),
+                ("source_url", self.source_url.as_str().into()),
+                ("source_crs", self.source_crs.as_str().into()),
+                ("license", self.license.as_str().into()),
+                ("coverage", self.coverage.as_str().into()),
+                ("scale", self.scale.as_str().into()),
+                ("description", self.description.as_str().into()),
+                ("stats", stats),
+            ]
+            .map(|(key, value)| (key.to_owned(), value)),
+        );
+        if let Some(schema) = &self.record_schema {
+            fields.insert("record_schema".into(), schema.as_str().into());
+        }
+        Value::Object(fields)
     }
 
     pub fn at(&self, lat: f64, lon: f64) -> Option<Value> {

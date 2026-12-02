@@ -114,6 +114,7 @@ enum Selection {
 const DEFAULT_ORIENTATION: [f64; 2] = [0.89, -0.82];
 
 struct MappedStudy {
+    body: Body,
     site: crate::experiment::Coordinate,
     name: String,
     credit: String,
@@ -465,7 +466,7 @@ impl State {
             return None;
         };
         self.mapped_study.as_ref().filter(|study| {
-            self.body == Body::Earth && lat == study.site.lat && lon == study.site.lon
+            self.body == study.body && lat == study.site.lat && lon == study.site.lon
         })
     }
 
@@ -971,7 +972,7 @@ fn import() {
     let panel = unsafe {
         let panel = send!(class(c"NSOpenPanel"), "openPanel" => Obj);
         send!(panel, "setTitle:" => (), string("Import data") => Obj);
-        send!(panel, "setMessage:" => (), string("Choose an extracted atlas pack, sample CSV, or a north-up 2:1 image.") => Obj);
+        send!(panel, "setMessage:" => (), string("Choose a saved project, extracted atlas pack, sample CSV, or north-up 2:1 image.") => Obj);
         send!(panel, "setCanChooseDirectories:" => (), true => bool);
         panel
     };
@@ -1002,6 +1003,21 @@ fn import() {
             }
             Err(e) => state.status = e,
         });
+    } else if extension == "json" {
+        let result = crate::project::read(&path).and_then(|saved| {
+            with_state(|state| {
+                let installed: Vec<_> = state.datasets.iter().map(|item| &item.pack).collect();
+                crate::project::reopen(&saved, &installed)
+            })
+        });
+        match result {
+            Ok(document) => {
+                if let Err(error) = review_project(&document, false) {
+                    experiment_notice("Open project", &error);
+                }
+            }
+            Err(error) => experiment_notice("Open project", &error),
+        }
     } else if extension == "csv" {
         let result = data::import_sites(&path);
         with_state(|state| match result {
@@ -1060,7 +1076,10 @@ fn import() {
             Err(e) => state.status = e,
         });
     } else {
-        with_state(|s| s.status = "Choose an extracted pack, CSV, PNG, JPEG or TIFF.".into());
+        with_state(|s| {
+            s.status =
+                "Choose a project JSON, extracted pack, sample CSV, PNG, JPEG or TIFF.".into()
+        });
     }
 }
 
@@ -1165,6 +1184,7 @@ fn compare_experiment() {
             "Metamorphic pressure–temperature path".into(),
             "Use current calcite water inputs".into(),
             "Whetstone Lake G2 · local bulk".into(),
+            "Build a project from a mapped assay".into(),
             "Open an experiment JSON".into(),
         ],
     ) else {
@@ -1197,6 +1217,12 @@ fn compare_experiment() {
             request
         }),
         6 => crate::json::parse(include_str!("../../examples/whetstone-g2-made.json")),
+        7 => {
+            if let Err(error) = build_mapped_project() {
+                experiment_notice("Mapped assay project", &error);
+            }
+            return;
+        }
         _ => {
             let panel = unsafe { send!(class(c"NSOpenPanel"), "openPanel" => Obj) };
             let Some(path) = panel_path(panel) else {
@@ -1215,8 +1241,191 @@ fn compare_experiment() {
     edit_experiment(request);
 }
 
+fn build_mapped_project() -> Result<(), String> {
+    use crate::experiment::{field, label};
+    use crate::project;
+    let Value::Array(assays) = with_state(|state| {
+        project::assays(
+            &state
+                .datasets
+                .iter()
+                .map(|item| &item.pack)
+                .collect::<Vec<_>>(),
+        )
+    }) else {
+        unreachable!("assay listing is always an array");
+    };
+    let assays: Vec<_> = assays
+        .iter()
+        .filter_map(|item| {
+            let assay = item.get("assay")?;
+            let measurement = assay.get("measurements")?;
+            (item.get("body")?.text()? == "Earth"
+                && measurement.get("kind")?.text()? == "whole-rock-oxides")
+                .then_some((item.get("selection")?, assay.get("sample_id")?.text()?))
+        })
+        .collect();
+    if assays.is_empty() {
+        return Err(
+            "Import an Earth atlas pack with whole-rock assays and a bedrock survey pack.".into(),
+        );
+    }
+    let names: Vec<_> = assays
+        .iter()
+        .map(|(selection, id)| {
+            let pack = selection.get("pack").and_then(Value::text).unwrap_or("");
+            format!("{id} · {pack}")
+        })
+        .collect();
+    let Some(choice) = choose(
+        "Select a measured assay",
+        "The selected laboratory chemistry supplies the equilibrium model.",
+        &names,
+    ) else {
+        return Ok(());
+    };
+    let (selection, sample_id) = assays[choice];
+    let units = with_state(|state| {
+        project::formations_for_assay(
+            selection,
+            Body::Earth,
+            &state
+                .datasets
+                .iter()
+                .map(|item| &item.pack)
+                .collect::<Vec<_>>(),
+        )
+    })?;
+    if units.is_empty() {
+        return Err(format!(
+            "Install a source geology pack with a polygon covering {sample_id}."
+        ));
+    }
+    let names: Vec<_> = units.iter().map(|(name, _)| name.clone()).collect();
+    let Some(unit) = choose(
+        "Select the mapped unit",
+        "These survey polygons contain the collection location.",
+        &names,
+    ) else {
+        return Ok(());
+    };
+    let mut template = crate::json::parse(crate::metapelite::EXAMPLE)?;
+    let Value::Object(values) = &mut template else {
+        unreachable!("embedded metapelite request");
+    };
+    for key in ["site", "formation", "bulk"] {
+        values.remove(key);
+    }
+    values.insert(
+        "conditions".into(),
+        Value::object([
+            ("h2o_g_per_100g_dry", 4.0.into()),
+            (
+                "source",
+                "Illustrative retained water and Fe³⁺/ΣFe from the selected speciated assay."
+                    .into(),
+            ),
+        ]),
+    );
+    if let Some(Value::Object(path)) = values.get_mut("path") {
+        path.insert(
+            "source".into(),
+            "Illustrative P–T path for testing the selected chemistry.".into(),
+        );
+    }
+    let setup = Value::object([
+        ("format", project::SETUP_FORMAT.into()),
+        (
+            "title",
+            format!("Mapped assay {}", label(selection, "sample_id")?).into(),
+        ),
+        ("body", "Earth".into()),
+        ("assay", selection.clone()),
+        ("formation", units[unit].1.clone()),
+        ("experiment", template),
+    ]);
+    let document = with_state(|state| {
+        project::create(
+            &setup,
+            &state
+                .datasets
+                .iter()
+                .map(|item| &item.pack)
+                .collect::<Vec<_>>(),
+        )
+    })?;
+    field(&document, "simulation")?;
+    review_project(&document, true)
+}
+
+fn review_project(document: &Value, allow_save: bool) -> Result<(), String> {
+    use crate::experiment::{field, label, locate};
+    let setup = field(document, "setup")?;
+    let body_name = label(setup, "body")?;
+    let body = Body::ALL
+        .into_iter()
+        .find(|body| body.name().eq_ignore_ascii_case(body_name))
+        .ok_or("Unsupported project body.")?;
+    let title = label(setup, "title")?;
+    let assay = field(document, "assay")?;
+    let site = locate(field(assay, "location")?)?;
+    let assay_record = field(field(field(assay, "record")?, "attributes")?, "assay")?;
+    let id = label(assay_record, "sample_id")?;
+    let method = label(assay_record, "analysis_method")?;
+    let uncertainty = label(field(assay_record, "uncertainty")?, "status")?;
+    let formation = field(document, "formation")?;
+    let formation_name = label(formation, "name")?;
+    let layer = field(field(formation, "source")?, "layer")?;
+    let scale = label(layer, "scale")?;
+    let source = label(layer, "title")?;
+    let units = label(field(assay_record, "measurements")?, "units")?;
+    let simulation = field(document, "simulation")?;
+    let message = format!(
+        "{formation_name} · {scale}\n{id} · {method} · {units}\nAnalytical uncertainty {uncertainty}\n{:.5}°, {:.5}°",
+        site.lat, site.lon
+    );
+    with_state(|state| {
+        state.choose_body(body);
+        state.center(site.lat, site.lon);
+        state.camera.zoom = state.camera.zoom.max(12.0);
+        state.selection = Selection::Point(site.lat, site.lon);
+        state.mapped_study = Some(MappedStudy {
+            body,
+            site,
+            name: formation_name.to_owned(),
+            credit: format!("{source} · {scale} · {id}"),
+            request: field(simulation, "request")
+                .expect("verified experiment request")
+                .clone(),
+        });
+        state.mode = Mode::Atlas;
+        state.plate_view = false;
+        state.plate_playback = false;
+        state.status = format!("{title} · survey and assay verified");
+    });
+    let actions = if allow_save {
+        vec!["Save offline project".into(), "View simulation".into()]
+    } else {
+        vec!["View simulation".into()]
+    };
+    if let Some(choice) = choose(title, &message, &actions) {
+        if allow_save && choice == 0 {
+            let panel = unsafe { send!(class(c"NSSavePanel"), "savePanel" => Obj) };
+            unsafe {
+                send!(panel, "setNameFieldStringValue:" => (), string("project.json") => Obj);
+            }
+            if let Some(path) = panel_path(panel) {
+                crate::experiment::save(&path, document)?;
+            }
+        } else {
+            present_experiment(simulation);
+        }
+    }
+    Ok(())
+}
+
 fn edit_experiment(mut request: Value) {
-    use crate::{experiment, metamorphic, metapelite, whole_rock};
+    use crate::{experiment, metapelite};
     let _pool = Pool::new();
     let result = loop {
         let live = request.get("format").and_then(Value::text) == Some(metapelite::FORMAT);
@@ -1236,6 +1445,12 @@ fn edit_experiment(mut request: Value) {
             }
         }
     };
+    present_experiment(&result);
+}
+
+fn present_experiment(result: &Value) {
+    use crate::{experiment, metamorphic, metapelite, whole_rock};
+    let _pool = Pool::new();
     let format = result.get("format").and_then(Value::text);
     let save = if matches!(
         format,
@@ -1297,9 +1512,9 @@ fn edit_experiment(mut request: Value) {
             )
         };
         let action = loop {
-            match metamorphic_view::show(&result, &note) {
+            match metamorphic_view::show(result, &note) {
                 metamorphic_view::Action::Diagram => {
-                    if let Err(error) = diagram_view::show(&result) {
+                    if let Err(error) = diagram_view::show(result) {
                         experiment_notice("Open phase diagram", &error);
                     }
                 }
@@ -1338,6 +1553,7 @@ fn edit_experiment(mut request: Value) {
                         state.camera.zoom = state.camera.zoom.max(4.0);
                         state.selection = Selection::Point(site.lat, site.lon);
                         state.mapped_study = Some(MappedStudy {
+                            body: Body::Earth,
                             site,
                             name: formation.to_owned(),
                             credit,
@@ -1354,7 +1570,7 @@ fn edit_experiment(mut request: Value) {
             _ => false,
         }
     } else {
-        let summary = experiment_summary(&result);
+        let summary = experiment_summary(result);
         choose(
             "Scenario comparison",
             &format!(

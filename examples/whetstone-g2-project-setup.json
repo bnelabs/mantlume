@@ -1,0 +1,29 @@
+{
+  "format": "mantlume-project-setup/1",
+  "title": "Whetstone Lake G2 in the Flinton Group",
+  "body": "Earth",
+  "formation": {
+    "pack": "earth-ontario-grenville", "version": "1.0.0", "layer": "bedrock-units",
+    "feature_id": 67580, "unit_code": "2011_OGS_FID_020490"
+  },
+  "assay": {
+    "pack": "earth-ontario-grenville", "version": "1.0.0", "layer": "whetstone-assays",
+    "feature_id": 1, "sample_id": "JFW-26"
+  },
+  "experiment": {
+    "format": "mantlume-metapelite-path/1",
+    "conditions": {
+      "h2o_g_per_100g_dry": 4.0,
+      "source": "Illustrative retained water. The raw whole-rock FeO and Fe2O3 in Forshaw (2021), Table B.4 set the bulk ferric fraction."
+    },
+    "path": {
+      "source": "Isobaric sensitivity section around the comparison point of Forshaw and Pattison (2023), Fig. 12. Elapsed coordinates order the evaluations. https://doi.org/10.1093/petrology/egad071",
+      "knots": [
+        {"name": "Cooler bracket", "elapsed_myr": 0, "pressure_gpa": 0.75, "temperature_c": 600},
+        {"name": "Published comparison", "elapsed_myr": 1, "pressure_gpa": 0.75, "temperature_c": 620},
+        {"name": "Warmer bracket", "elapsed_myr": 2, "pressure_gpa": 0.75, "temperature_c": 640}
+      ]
+    },
+    "steps_per_segment": 2
+  }
+}

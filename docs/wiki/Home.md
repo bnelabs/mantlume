@@ -10,6 +10,7 @@ Mantlume connects map context, experimental inputs and reproducible simulations 
 | [Coverage Goals](Coverage-Goals.md) | Track the remaining data products and their acceptance checks |
 | [Methods](Methods.md) | Read the reaction equations, model domain and validation results |
 | [Whetstone Lake](Whetstone-Lake.md) | Compare phase predictions, modes and mineral chemistry for eight specimens |
+| [Offline Projects](Projects.md) | Bind a measured assay to a survey unit and reopen the same calculation |
 | [Scenario Experiments](Scenario-Experiments.md) | Compare temperatures and shallow displacement with manual or MCP inputs |
 | [Research Workflows](Research-Workflows.md) | Design comparative, field and planetary studies |
 | [Agent Integration](Agent-Integration.md) | Connect the CLI and compatible MCP clients |
