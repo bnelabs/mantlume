@@ -10,6 +10,10 @@ Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils a
 
 [Start on macOS](#start-on-macos) · [Downloads and first launch](docs/wiki/Downloads.md)
 
+## Windows and Linux testing preview
+
+Mantlume v0.9.0-alpha.7 is a work in progress for CLI and MCP testing on Windows and Linux. See the [download and verification instructions](docs/wiki/Downloads.md) for package options and the [test release](https://github.com/bnelabs/mantlume/releases/tag/v0.9.0-alpha.7) for the host test report. The preview source branch builds the command line and local MCP server.
+
 ## What works in v0.5.0
 
 | Workspace | Capability |
@@ -26,13 +30,7 @@ The base app includes whole-body overview products. Install survey packs for fin
 
 ## Start on macOS
 
-The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/mantlume/releases)
-
-```sh
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume.XXXXXX")
-CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
-"$build_dir/release/mantlume"
-```
+The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Download the stable archive and SHA-256 checksum. Build desktop editions from their own release tags with stable Rust and the macOS SDK. [Releases](https://github.com/bnelabs/mantlume/releases)
 
 The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO provide the native window, drawing and image decoding. The macOS app uses Foundation for optional imagery requests. Core atlas data, the solver and exports run offline. The browser architecture is deferred.
 

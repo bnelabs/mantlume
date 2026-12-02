@@ -1,6 +1,6 @@
 {
   "format": "mantlume-release-data-sources/1",
-  "snapshot": "0.9.0-alpha.6",
+  "snapshot": "0.9.0-alpha.7",
   "review_date": "2026-12-02",
   "sources": [
     {
@@ -12,7 +12,8 @@
       "references": [],
       "files_sha256": {
         "assets/mantlume-icon.png": "e90cc3d0dfd3292bee7ce3e351357b478ba0fb78658e3b8c7e8de97c2de22246"
-      }
+      },
+      "release_preview": "Desktop imagery or artwork. The preview executables contain no files from this record."
     },
     {
       "id": "ics-2026-06",
@@ -66,7 +67,8 @@
         "assets/earth.jpg": "85a24885616097b5e06532b7d8e30fa5d749a782e70ea55971dd8539a0899206",
         "assets/topography.jpg": "97828a87bcb6549a527232455e478c5f9e4556f761b37d620a46446da17593ab",
         "assets/bathymetry.jpg": "d2e5de09ccd154fdde4f8c45473f311b12230b0d998a19b0cdc042833f0e963e"
-      }
+      },
+      "release_preview": "Desktop imagery or artwork. The preview executables contain no files from this record."
     },
     {
       "id": "lro-viking-magellan-galileo",
@@ -85,7 +87,8 @@
         "assets/mars.jpg": "12ec6bf02ebd42a246edc778cb2ce8c595b4d9f0892badf0bfff8abb2303c780",
         "assets/venus.jpg": "e395bced59e95339efbdd002d4a0bbbf81fe323a6694f3a4039120560c80e789",
         "assets/io.jpg": "71c574f74555552fa4bec70931e954c6139d3489df825c9edf40213d49cba132"
-      }
+      },
+      "release_preview": "Desktop imagery or artwork. The preview executables contain no files from this record."
     },
     {
       "id": "trek-mdis-dawn",
@@ -103,7 +106,8 @@
         "assets/mercury.jpg": "fad24fd209c6996c1e09910400d47e7a589c090c26f06564e6e9121f0183a155",
         "assets/ceres.jpg": "03a41d782c7af2792152efa56b13365a3e3b2640d2b7e9db432c5784abcbd84d",
         "assets/vesta.jpg": "13031bfed7aebb9602275d61d1650dc0b99cc60f9431a00d2dd03610c095ec6d"
-      }
+      },
+      "release_preview": "Desktop imagery or artwork. The preview executables contain no files from this record."
     },
     {
       "id": "glim-2012",
@@ -230,7 +234,8 @@
         "assets/glen-roy-whole-rock.mtp": "9ab2d33108b2eba97fb7ba3fa3d60b8e717e4b9b570ade3f2e188bc352906f88",
         "assets/16lzwx2-metabasite.json": "0f17c7908be7a010140ef6627f2158c988a9b84eec734b589a716e0068c4fefb",
         "assets/16lzwx2-metabasite.mtp": "b36f0e905211ebd8cca3e92d4bf9a6d2a3ff1e98a9abdb2d2bf1e1b341c18531"
-      }
+      },
+      "release_preview": "External reference input. The CLI validates locally supplied files using the SHA-256 pins below."
     },
     {
       "id": "metapelite-calibration",
@@ -245,7 +250,8 @@
       ],
       "files_sha256": {
         "assets/metapelite-thermo-v1.json": "271122434055ef97033feb0649b0a2700bd2f9dfc28dd3e55615d58068c5fd27"
-      }
+      },
+      "release_preview": "External reference input. The CLI validates locally supplied files using the SHA-256 pins below."
     },
     {
       "id": "wang-16lzwx2-observations",
@@ -258,7 +264,8 @@
       ],
       "files_sha256": {
         "tests/fixtures/16lzwx2-wang.json": "9cfc8f325531f5ec291442f1d159cd69316c99814df37253b880c1f7f1e6f662"
-      }
+      },
+      "release_preview": "External reference input. The CLI validates locally supplied files using the SHA-256 pins below."
     },
     {
       "id": "openalex-literature-screen-2026-12",
@@ -290,7 +297,8 @@
       ],
       "files_sha256": {
         "assets/keskin-erzurum-kars-1994.json": "12331d9051341f08c7e9b33fd7977773cc2a52685f45b4f9c5f23087ea552a8b"
-      }
+      },
+      "release_preview": "External reference input. The CLI validates locally supplied files using the SHA-256 pins below."
     },
     {
       "id": "live-publisher-records-and-gale-tiles",
@@ -365,5 +373,6 @@
       "terms": "Prepare candidate records locally from numerical observations in the corrected paper. Keep publisher material under its source terms.",
       "source": "https://doi.org/10.1134/S1028334X10110309"
     }
-  ]
+  ],
+  "release_profile": "Windows and Linux CLI/MCP testing preview"
 }

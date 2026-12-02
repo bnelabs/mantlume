@@ -13,7 +13,8 @@ test -f "${first[0]}"
 test -f "${second[0]}"
 . /etc/os-release
 printf '%s %s\n' "$PRETTY_NAME" "$(uname -m)"
-! command -v "$PRODUCT"
+if command -v "$PRODUCT"; then exit 1; fi
+export MANTLUME_ATLAS_PACKS=''
 
 verify_installed() {
     local revision=$1
@@ -23,7 +24,9 @@ verify_installed() {
     else
         package_version=$(rpm -q --queryformat '%{VERSION}-%{RELEASE}' "$PRODUCT")
     fi
-    test "$package_version" = "${VERSION/-/\~}-$revision"
+    expected_version="${candidate_version%-*}-$revision"
+    printf 'Installed %s %s, expecting %s\n' "$PRODUCT" "$package_version" "$expected_version"
+    test "$package_version" = "$expected_version"
     local executable
     executable=$(command -v "$PRODUCT")
     local expected
@@ -44,6 +47,8 @@ case "$format" in
     deb)
         test "$(dpkg --print-architecture)" = "$NATIVE_ARCH"
         test "$(dpkg-deb -f "${second[0]}" Architecture)" = "$NATIVE_ARCH"
+        candidate_version=$(dpkg-deb -f "${second[0]}" Version)
+        test "${candidate_version##*-}" = 2
         apt-get install -y "${first[0]}"
         verify_installed 1
         apt-get install -y "${second[0]}"
@@ -54,6 +59,8 @@ case "$format" in
     rpm)
         test "$(uname -m)" = "$NATIVE_ARCH"
         test "$(rpm -qp --queryformat '%{ARCH}' "${second[0]}")" = "$NATIVE_ARCH"
+        candidate_version=$(rpm -qp --queryformat '%{VERSION}-%{RELEASE}' "${second[0]}")
+        test "${candidate_version##*-}" = 2
         dnf -y --disablerepo='*' install "${first[0]}"
         verify_installed 1
         dnf -y --disablerepo='*' upgrade "${second[0]}"

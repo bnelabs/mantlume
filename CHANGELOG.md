@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-alpha.7 · 2026-12-02
+
+- Prepared the work-in-progress Windows and Linux CLI and MCP preview for x64 and ARM64. Downloads include Windows and Linux archives, Ubuntu Debian packages and Fedora RPMs.
+- Added clean native-host tests for the archive and offline CLI and MCP, and revision 1 to revision 2 install, upgrade and removal checks on Ubuntu and Fedora.
+- Added local SHA-256-verified reference data loading for calibrations and observations that require separately supplied inputs.
+
 ## Unreleased
 
 ### 2026-12-02 · Study workspace preview
