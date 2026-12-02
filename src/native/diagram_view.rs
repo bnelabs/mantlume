@@ -388,10 +388,10 @@ pub(super) fn show(result: &Value) -> Result<(), String> {
             }
         }
     });
-    let mut view_class = class(c"TelluDeckPhaseDiagram");
+    let mut view_class = class(c"MantlumePhaseDiagram");
     if view_class.is_null() {
         view_class = register(
-            c"TelluDeckPhaseDiagram",
+            c"MantlumePhaseDiagram",
             class(c"NSView"),
             &[
                 (selector("isFlipped\0"), super::yes as *const (), c"B@:"),

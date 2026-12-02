@@ -1,6 +1,6 @@
 # Apollo 15 and Curiosity projects
 
-Extract the two version 1.0.0 regional packs, register them under **Offline layers**, and use **Import** to open either saved project. TelluDeck rechecks the mapped unit and assay, samples the pinned elevation layer at the stated position, and repeats the simulation. The native window centers on the assay. The **Open linked simulation** control gives access to the calculation inputs. [TelluDeck 0.2.1 downloads](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1)
+Extract the two version 1.0.0 regional packs, register them under **Offline layers**, and use **Import** to open either saved project. Mantlume rechecks the mapped unit and assay, samples the pinned elevation layer at the stated position, and repeats the simulation. The native window centers on the assay. The **Open linked simulation** control gives access to the calculation inputs. [Mantlume 0.2.1 downloads](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1)
 
 | Project | Geological context | Elevation at the assay map location | Chemistry |
 | --- | --- | --- | --- |
@@ -29,13 +29,13 @@ The Mars model allocates an anhydrous CIPW norm with ferric fractions of 0 and 0
 
 ```sh
 export MANTLUME_ATLAS_PACKS=/path/to/moon-apollo15-hadley:/path/to/mars-gale-bradbury
-telludeck project assays
-telludeck project save examples/apollo-15555-project-setup.json /tmp/apollo-15555.json
-telludeck project save examples/gale-jake-m-project-setup.json /tmp/gale-jake-m.json
-telludeck project open /tmp/apollo-15555.json /tmp/apollo-replayed.json
-telludeck project open /tmp/gale-jake-m.json /tmp/gale-replayed.json
+mantlume project assays
+mantlume project save examples/apollo-15555-project-setup.json /tmp/apollo-15555.json
+mantlume project save examples/gale-jake-m-project-setup.json /tmp/gale-jake-m.json
+mantlume project open /tmp/apollo-15555.json /tmp/apollo-replayed.json
+mantlume project open /tmp/gale-jake-m.json /tmp/gale-replayed.json
 ```
 
-`tools/prepare_planetary_packs.py` documents and checks exact source filenames and hashes. Request `f=json`, `where=1=1`, `outFields=*`, and `returnGeometry=true` from I-723 layer 64 and save the publisher response as `imap723-64.geojson.esri`. For the Apollo points, query the sample layer with `where=FileNames IN ('15555','15556')`, `outFields=*`, and `f=json` and save as `apollo-15-assay-locations.json`. Use the quantitative LROC `.IMG`, the three APXS `.csv` and `.lbl` pairs and the PLACES DEM v2 positions table. The preparation tool works with the existing GIS environment. It can read the native USGS DEM window over HTTP ranges or from a local copy supplied through `--gale-mosaic`. TelluDeck opens the resulting packs directly. [Pack preparation](https://github.com/bnelabs/mantlume/blob/main/tools/prepare_planetary_packs.py)
+`tools/prepare_planetary_packs.py` documents and checks exact source filenames and hashes. Request `f=json`, `where=1=1`, `outFields=*`, and `returnGeometry=true` from I-723 layer 64 and save the publisher response as `imap723-64.geojson.esri`. For the Apollo points, query the sample layer with `where=FileNames IN ('15555','15556')`, `outFields=*`, and `f=json` and save as `apollo-15-assay-locations.json`. Use the quantitative LROC `.IMG`, the three APXS `.csv` and `.lbl` pairs and the PLACES DEM v2 positions table. The preparation tool works with the existing GIS environment. It can read the native USGS DEM window over HTTP ranges or from a local copy supplied through `--gale-mosaic`. Mantlume opens the resulting packs directly. [Pack preparation](https://github.com/bnelabs/mantlume/blob/main/tools/prepare_planetary_packs.py)
 
 The verification tool compares six terrain controls with samples drawn independently from the publisher grids, checks the two uncovered controls, and repeats both calculations with the same linked records. Both reopened files matched their saved versions byte for byte while network calls were denied. [Verification tool](https://github.com/bnelabs/mantlume/blob/main/tools/validate_planetary_projects.py) · [Pack and verification downloads](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1)

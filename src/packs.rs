@@ -236,7 +236,7 @@ impl Pack {
         let content = std::str::from_utf8(&bytes).map_err(|_| "Pack manifests use UTF-8 JSON.")?;
         let document = json::parse(content)?;
         if required(&document, "format")? != "mantlume-atlas/1" {
-            return Err("This version of TelluDeck accepts mantlume-atlas/1 packs.".into());
+            return Err("This version of Mantlume accepts mantlume-atlas/1 packs.".into());
         }
         let id = id(&document, "id")?;
         let title = required(&document, "title")?.to_owned();
@@ -879,13 +879,15 @@ pub fn valid_coordinate(lat: f64, lon: f64) -> bool {
 }
 
 pub fn configured_manifests() -> Result<Vec<PathBuf>, String> {
-    if let Some(paths) = configured_pack_paths() {
+    if let Some(paths) = std::env::var_os("MANTLUME_ATLAS_PACKS") {
         return Ok(std::env::split_paths(&paths).collect());
     }
-    let saved = [settings_file(false), settings_file(true)];
-    let Some(path) = saved.into_iter().flatten().find(|path| path.exists()) else {
+    let Some(path) = settings_file() else {
         return Ok(Vec::new());
     };
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
     let bytes = read_at_most(&path, 1024 * 1024)?;
     let content = std::str::from_utf8(&bytes).map_err(|_| "Atlas settings use UTF-8 JSON.")?;
     let Value::Array(paths) = json::parse(content)? else {
@@ -902,32 +904,21 @@ pub fn configured_manifests() -> Result<Vec<PathBuf>, String> {
         .collect()
 }
 
-fn configured_pack_paths() -> Option<std::ffi::OsString> {
-    std::env::var_os("TELLUDECK_ATLAS_PACKS").or_else(|| std::env::var_os("MANTLUME_ATLAS_PACKS"))
-}
-
-fn settings_file(legacy: bool) -> Option<PathBuf> {
-    let directory = if legacy { "Mantlume" } else { "TelluDeck" };
+fn settings_file() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
     #[cfg(target_os = "macos")]
-    let base = PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support");
-    #[cfg(target_os = "windows")]
-    let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|path| Path::new(path).is_absolute())
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let directory = directory.to_ascii_lowercase();
-    Some(base.join(directory).join("atlas-packs.json"))
+    let path = PathBuf::from(home).join("Library/Application Support/Mantlume/atlas-packs.json");
+    #[cfg(not(target_os = "macos"))]
+    let path = PathBuf::from(home).join(".config/mantlume/atlas-packs.json");
+    Some(path)
 }
 
 #[cfg(target_os = "macos")]
 pub fn save_manifests(paths: impl IntoIterator<Item = PathBuf>) -> Result<(), String> {
-    if configured_pack_paths().is_some() {
+    if std::env::var_os("MANTLUME_ATLAS_PACKS").is_some() {
         return Ok(());
     }
-    let file = settings_file(false).ok_or("Unable to locate atlas settings.")?;
+    let file = settings_file().ok_or("Unable to locate atlas settings.")?;
     let directory = file.parent().expect("settings have a directory");
     fs::create_dir_all(directory).map_err(|e| e.to_string())?;
     let target = directory.join(format!(".atlas-packs-{}", std::process::id()));

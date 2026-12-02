@@ -201,7 +201,7 @@ fn header(ui: &mut Ui, state: &State, layout: &Layout) {
         TEAL,
         1.1,
     );
-    p.title("TelluDeck", 54., 13., 24., 0.4, LABEL);
+    p.title("Mantlume", 54., 13., 24., 0.4, LABEL);
     if state.mode == Mode::Atlas {
         let count = state.active_layers().count();
         let title = if count == 0 {

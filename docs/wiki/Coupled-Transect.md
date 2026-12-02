@@ -1,6 +1,6 @@
 # Whetstone Lake burial and extraction
 
-TelluDeck 0.5.0 follows G2 (field specimen JFW-26) through a modeled burial, residence and exhumation sequence. The offline project binds the measured assay and sampling location to the Flinton Group polygon `67580` (`2011_OGS_FID_020490`) from the Ontario Grenville pack. The native result shows phase mass fractions and final retained, fluid and melt masses. The project JSON carries all frames, phase chemistries, stepwise removals and source records. [Release and saved projects](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Project format](Projects.md)
+Mantlume 0.5.0 follows G2 (field specimen JFW-26) through a modeled burial, residence and exhumation sequence. The offline project binds the measured assay and sampling location to the Flinton Group polygon `67580` (`2011_OGS_FID_020490`) from the Ontario Grenville pack. The native result shows phase mass fractions and final retained, fluid and melt masses. The project JSON carries all frames, phase chemistries, stepwise removals and source records. [Release and saved projects](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Project format](Projects.md)
 
 ## Field controls and scenario inputs
 
