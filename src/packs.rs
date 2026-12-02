@@ -1048,12 +1048,23 @@ fn settings_file(legacy: bool) -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     let base = PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support");
     #[cfg(target_os = "windows")]
-    let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+    let base = if legacy {
+        if let Some(home) = std::env::var_os("HOME") {
+            return Some(PathBuf::from(home).join(".config/mantlume/atlas-packs.json"));
+        }
+        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+    } else {
+        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+    };
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|path| Path::new(path).is_absolute())
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
+    let base = (if legacy {
+        None
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|path| Path::new(path).is_absolute())
+            .map(PathBuf::from)
+    })
+    .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let directory = directory.to_ascii_lowercase();
     Some(base.join(directory).join("atlas-packs.json"))
