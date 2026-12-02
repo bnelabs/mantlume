@@ -1,0 +1,29 @@
+{
+  "format": "mantlume-metapelite-path/1",
+  "site": {"latitude": 56.9937284, "longitude": -4.68949223},
+  "formation": {"reference": "bgs-glen-roy-50k", "version": "9.25", "feature_id": 365520, "unit_code": "DALS"},
+  "bulk": {
+    "id": "Glen Roy Leven Schist mean",
+    "source": "Durham University XRF, Lambert, Holland and Winchester (1982), Table 1, Glen Roy column. https://doi.org/10.1144/gsjgs.139.1.0071",
+    "oxides_wt_percent": {
+      "SiO2": 60.57, "Al2O3": 23.02, "Fe2O3_total": 6.01, "MgO": 1.87, "CaO": 0.83,
+      "Na2O": 1.92, "K2O": 4.78, "TiO2": 0.81, "MnO": 0.08
+    },
+    "excluded_wt_percent": {"P2O5": 0.12}
+  },
+  "conditions": {
+    "h2o_g_per_100g_dry": 3.0,
+    "fe3_fraction": 0.10,
+    "source": "Illustrative retained water and bulk ferric fraction. Both are user-adjustable."
+  },
+  "path": {
+    "source": "Illustrative pressures and temperatures for the Glen Roy burial, heating and exhumation example.",
+    "knots": [
+      {"name": "Initial crustal level", "elapsed_myr": 0, "pressure_gpa": 0.3237, "temperature_c": 465.0},
+      {"name": "After tectonic burial", "elapsed_myr": 1.5, "pressure_gpa": 0.6473, "temperature_c": 495.55},
+      {"name": "Heating at depth", "elapsed_myr": 9, "pressure_gpa": 0.6473, "temperature_c": 674.62},
+      {"name": "After exhumation", "elapsed_myr": 13, "pressure_gpa": 0.3777, "temperature_c": 541.77}
+    ]
+  },
+  "steps_per_segment": 4
+}

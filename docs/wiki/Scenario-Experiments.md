@@ -1,6 +1,6 @@
 # Scenario experiments
 
-Open **Simulation → Compare scenarios** in Mantlume. Choose buffered calcite, sulfate mineral equilibrium, Apollo trace-element petrology, a metamorphic pressure–temperature path or the Glen Roy whole-rock assemblage. Start with a built-in example, reuse your current calcite water inputs, or open an experiment JSON file. Edit and run cases in the app, then save the full JSON report.
+Open **Simulation → Compare scenarios** in Mantlume. Choose buffered calcite, sulfate mineral equilibrium, Apollo trace-element petrology, a metamorphic pressure–temperature path or the published Glen Roy reference grid. Start with a built-in example, reuse your current calcite water inputs, or open an experiment JSON file. Edit and run cases in the app, then save the full JSON report.
 
 The same computation is available with the CLI and local MCP. An AI harness can build case lists, inspect installed layers, submit comparisons, and explain changed outcomes. The solver, data lookup and file-based workflow run offline. See the provider's terms for how an online harness handles data sent to it. [Harness setup](Agent-Integration.md)
 
@@ -82,7 +82,7 @@ At the example's initial waypoint the stable phase is andalusite. Burial to 24 k
 
 ## Glen Roy whole-rock assemblages
 
-Open **Simulation → Glen Roy whole-rock** to edit the burial, heating and exhumation path and run the assemblage calculation.
+Open **Simulation → Compare scenarios → Glen Roy whole-rock reference grid** to replay the fixed bulk reference and edit its burial, heating and exhumation path.
 
 ```sh
 mantlume experiment examples/glen-roy-whole-rock-path.json glen-roy-assemblages.json
@@ -91,3 +91,26 @@ mantlume experiment examples/glen-roy-whole-rock-path.json glen-roy-assemblages.
 This path reuses the Leven Schist Formation and the illustrative burial and exhumation history. Its bulk chemistry is the published regional mean for Glen Roy metapelite. The report preserves the original oxide values, the normalized modeled bulk and the observed UGR0 and UGR1 mineral modes. The chart and `phases` fields show the modeled minerals together, with weight percentages and oxide contributions. The Glasgow observations are thin-section volume percentages recorded separately from the calculations. [Durham XRF study](https://doi.org/10.1144/gsjgs.139.1.0071) · [Glasgow mineral modes](https://doi.org/10.1111/jmg.12467)
 
 Edit the burial depths, timing, density and thermal parameters or supply a temperature at each waypoint. The equilibrium grid covers 0.20–1.00 GPa and 420–720 °C. `bulk_reference` pins the measured composition and the H₂O and iron assumptions used to prepare that grid. Every frame carries a reference state, a mass-balanced interpolation or a phase-boundary bracket. A boundary frame returns the neighboring assemblages and their respective phase amounts. The chart leaves these intervals blank. [Equilibrium method and scope](Methods.md#glen-roy-whole-rock-equilibria)
+
+## Calculate equilibrium for your own whole-rock assay
+
+Open **Simulation → Whole-rock equilibrium**. The initial assay is the measured Glen Roy Leven Schist mean. Use **Import assay CSV** to load one local assay. Set water and iron oxidation in the two fields above the JSON. Edit the path knots in the JSON, then choose **Calculate assemblages**. A waypoint lists the coexisting mineral, fluid and melt amounts in weight percent of the modeled wet bulk. **Save JSON** exports every sampled point, including oxide balances and the original inputs. If the assay has coordinates, **Show site in Atlas** returns to that point.
+
+```sh
+mantlume experiment examples/metapelite-path.json glen-roy-live.json
+mantlume whole-rock examples/metapelite-assay.csv examples/metapelite-path.json custom-result.json
+```
+
+| Input | Units and behavior |
+| --- | --- |
+| `bulk.oxides_wt_percent` | Dry weights on the assay's reported scale. Supported oxides are SiO₂, Al₂O₃, CaO, MgO, K₂O, Na₂O, TiO₂ and MnO, with iron supplied as `FeO_total`, `Fe2O3_total`, or separate `FeO` and `Fe2O3`. Omitted supported oxides contribute zero. |
+| `bulk.excluded_wt_percent` | Record reported components such as P₂O₅, CO₂ or loss on ignition. They remain in the saved assay metadata outside the equilibrium inventory. A blank or below-detection result should be assessed before treating it as zero. |
+| `conditions.h2o_g_per_100g_dry` | Total retained water in grams per 100 g of modeled dry oxides, including water held in minerals. Supply an explicit value from 0 to 25. |
+| `conditions.fe3_fraction` | Fraction from 0 to 1 of total iron initially supplied as ferric Fe. Leave blank in the app or omit in JSON to derive it from a speciated iron assay. With total-iron measurements, supply this fraction explicitly. |
+| `path.knots` | 2–12 named control points with `elapsed_myr`, `pressure_gpa` and `temperature_c`. Time starts at zero. Intermediates are sampled along straight segments. Set `steps_per_segment` to an integer from 1 to 64, default 8. |
+| `tectonics` | Alternatively use the depth, density and thermal-path inputs from the formation-bound model. |
+| `site`, `formation`, `evidence` | Optional context. A pinned formation query verifies the mapped unit. The imported assay supplies the chemistry. |
+
+The CSV needs `sample_id` and `source`. Use the same oxide keys as the JSON and prefix excluded columns with `exclude_` (for example `exclude_P2O5`). Optional `h2o_g_per_100g_dry`, `fe3_fraction` and `conditions_source` can supply the model conditions directly. A supplied `latitude` and `longitude` pair replaces the example location. The provided CSV uses the published worldwide median pelite, a ferric fraction of 0.23 from the speciated subset, and an assumed 3 g of retained water per 100 g dry. [Example CSV](https://github.com/bnelabs/mantlume/blob/main/examples/metapelite-assay.csv) · [Published analyses](https://doi.org/10.1130/G50542.1)
+
+The present calibration targets metapelitic rocks at **0.20–1.00 GPa and 420–720 °C**. Every point is a separate closed-system equilibrium at the specified chemical inventory and P–T. A phase appearance along the sampled path brackets a change between frames. Refine the sampling to investigate the bracket. Each report includes the modeled bulk and numerical diagnostics for interpretation. [Whole-rock method and validation](Methods.md#user-supplied-whole-rock-equilibrium)

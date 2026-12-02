@@ -37,6 +37,7 @@ struct ModePoint {
 struct ModePlot {
     labels: Vec<String>,
     points: Vec<ModePoint>,
+    live: bool,
 }
 
 enum Plot {
@@ -193,7 +194,7 @@ fn mode_entries(frame: &Value) -> impl Iterator<Item = (&str, &str, f64)> {
     })
 }
 
-fn mode_plot(frames: &[Value]) -> ModePlot {
+fn mode_plot(frames: &[Value], live: bool) -> ModePlot {
     let mut peak = BTreeMap::<&str, (&str, f64)>::new();
     for frame in frames {
         for (code, name, mass) in mode_entries(frame) {
@@ -213,6 +214,7 @@ fn mode_plot(frames: &[Value]) -> ModePlot {
             "mu" => "K-rich white mica".to_owned(),
             "pat" => "Na-rich white mica".to_owned(),
             "smt" => "magnetite-rich spinel".to_owned(),
+            "hemilm" => "Fe–Ti oxide solution".to_owned(),
             _ => (*name).to_owned(),
         })
         .collect();
@@ -233,12 +235,19 @@ fn mode_plot(frames: &[Value]) -> ModePlot {
             Some(ModePoint {
                 time: frame.get("elapsed_myr")?.number()?,
                 masses,
-                boundary: frame.get("equilibrium")?.text()? == "phase-boundary",
+                boundary: matches!(
+                    frame.get("equilibrium")?.text()?,
+                    "phase-boundary" | "search-limit"
+                ),
                 waypoint: frame.get("waypoint").and_then(Value::text).is_some(),
             })
         })
         .collect();
-    ModePlot { labels, points }
+    ModePlot {
+        labels,
+        points,
+        live,
+    }
 }
 
 fn draw_modes(painter: &Painter, plot: &ModePlot) {
@@ -340,7 +349,11 @@ fn draw_modes(painter: &Painter, plot: &ModePlot) {
     }
     painter.title("Elapsed time", 14.0, 184.0, 10.5, 0.25, TEXT);
     painter.title(
-        "│  Unresolved phase boundary",
+        if plot.live {
+            "│  Search limit reached"
+        } else {
+            "│  Unresolved phase boundary"
+        },
         311.0,
         184.0,
         10.5,
@@ -355,10 +368,13 @@ fn draw_modes(painter: &Painter, plot: &ModePlot) {
     }
 }
 
-pub(super) fn show(result: &Value, title: &str, whole_rock: bool) -> isize {
+pub(super) fn show(result: &Value, title: &str) -> isize {
     let Some(Value::Array(frames)) = result.get("frames") else {
         return 1002;
     };
+    let format = result.get("format").and_then(Value::text);
+    let live = format == Some(crate::metapelite::RESULT_FORMAT);
+    let whole_rock = live || format == Some(crate::whole_rock::RESULT_FORMAT);
     let mut path = Vec::with_capacity(frames.len());
     let mut waypoints = String::new();
     let mut count = 0;
@@ -388,12 +404,11 @@ pub(super) fn show(result: &Value, title: &str, whole_rock: bool) -> isize {
                     .get("elapsed_myr")
                     .and_then(Value::number)
                     .unwrap_or_default();
-                let band =
-                    if frame.get("equilibrium").and_then(Value::text) == Some("phase-boundary") {
-                        " · near phase boundary"
-                    } else {
-                        ""
-                    };
+                let band = match frame.get("equilibrium").and_then(Value::text) {
+                    Some("phase-boundary") => " · near phase boundary",
+                    Some("search-limit") => " · search limit reached",
+                    _ => "",
+                };
                 let details = if phases.is_empty() {
                     "Neighboring equilibria differ. See the JSON for candidate assemblages.".into()
                 } else {
@@ -421,7 +436,7 @@ pub(super) fn show(result: &Value, title: &str, whole_rock: bool) -> isize {
         }
     }
     let plot = if whole_rock {
-        Plot::Modes(mode_plot(frames))
+        Plot::Modes(mode_plot(frames, live))
     } else {
         Plot::Polymorphs(path)
     };
@@ -442,13 +457,20 @@ pub(super) fn show(result: &Value, title: &str, whole_rock: bool) -> isize {
         );
     }
     let response = unsafe {
-        let heading = if whole_rock {
+        let heading = if live {
+            "Whole-rock phase assemblages"
+        } else if whole_rock {
             "Glen Roy whole-rock assemblages"
         } else {
             "Metamorphic pressure–temperature path"
         };
         let dialog = super::alert(heading, title);
-        for button in ["Save JSON", "Show site in Atlas", "Done"] {
+        let has_site = result.get("request").and_then(|v| v.get("site")).is_some();
+        let site_button = has_site.then_some("Show site in Atlas");
+        for button in [Some("Save JSON"), site_button, Some("Done")]
+            .into_iter()
+            .flatten()
+        {
             send!(dialog, "addButtonWithTitle:" => Obj, string(button) => Obj);
         }
         let list_height = if whole_rock {

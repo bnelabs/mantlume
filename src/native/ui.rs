@@ -1018,7 +1018,7 @@ fn simulation(ui: &mut Ui, state: &State, layout: &Layout) {
     );
     ui.button(
         Rect::new(x, y + 263., w, 34.),
-        "Glen Roy whole-rock",
+        "Whole-rock equilibrium",
         Action::WholeRockExample,
         false,
     );

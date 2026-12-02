@@ -337,18 +337,22 @@ fn bulk_fractions(
     Ok(masses.map(|mass| mass / total))
 }
 
-fn phase_name(code: &str) -> &str {
+pub(crate) fn phase_name(code: &str) -> &str {
     match code {
         "and" => "andalusite",
         "afs" => "alkali feldspar",
         "bi" => "biotite",
         "cd" => "cordierite",
         "chl" => "chlorite",
+        "coe" => "coesite",
+        "cor" => "corundum",
+        "crst" => "cristobalite",
         "ctd" => "chloritoid",
         "ep" => "epidote",
         "fsp" => "feldspar",
         "g" => "garnet",
         "hem" => "hematite",
+        "hemilm" => "hematite–ilmenite solid solution",
         "H2O" => "aqueous fluid",
         "ilm" | "ilmm" => "ilmenite",
         "ksp" => "K-feldspar",
@@ -357,12 +361,19 @@ fn phase_name(code: &str) -> &str {
         "ma" => "margarite",
         "mt" | "smt" => "magnetite-rich spinel",
         "mu" => "muscovite-rich white mica",
+        "opx" => "orthopyroxene",
         "pat" => "paragonite-rich white mica",
         "pl" | "pl4T" => "plagioclase",
         "q" => "quartz",
         "ru" => "rutile",
+        "sa" => "sapphirine",
+        "sp" => "spinel",
+        "sph" => "titanite",
         "sill" => "sillimanite",
         "st" => "staurolite",
+        "stv" => "stishovite",
+        "trd" => "tridymite",
+        "zo" => "zoisite",
         _ => code,
     }
 }

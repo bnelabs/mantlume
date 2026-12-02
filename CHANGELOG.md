@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.6
+
+- Added offline Gibbs energy minimization for user-supplied metapelite assays, adjustable retained water and bulk iron oxidation, and editable pressure–temperature or tectonic paths.
+- Added whole-rock CSV import in Simulation and the CLI. Runs export coexisting phases, weight percentages, oxide balances, and solid-solution composition coordinates through the app, CLI and MCP.
+- Added metapelite calibration and comparison cases against MAGEMin for the Glen Roy mean and five other published pelite compositions.
+
 ## 0.2.0-alpha.5
 
 - Added the Glen Roy whole-rock path using the published Durham University XRF mean for Leven Schist. Its offline grid contains 12,231 converged MAGEMin metapelite equilibria, with coexisting mineral, fluid and melt amounts where stable.

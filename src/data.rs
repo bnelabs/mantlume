@@ -512,7 +512,7 @@ fn parse_sites(contents: &str) -> Result<Vec<Site>, String> {
     Ok(sites)
 }
 
-fn csv_rows(input: &str) -> Result<Vec<Vec<String>>, String> {
+pub(crate) fn csv_rows(input: &str) -> Result<Vec<Vec<String>>, String> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
     let mut field = String::new();

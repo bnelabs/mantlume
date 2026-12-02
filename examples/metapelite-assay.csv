@@ -1,0 +1,2 @@
+sample_id,source,SiO2,Al2O3,FeO_total,MgO,CaO,Na2O,K2O,TiO2,MnO,h2o_g_per_100g_dry,fe3_fraction,conditions_source
+Worldwide median pelite,"Forshaw and Pattison (2023), Table 1. https://doi.org/10.1130/G50542.1",64.13,19.63,6.85,2.41,0.65,1.38,3.95,0.91,0.08,3,0.23,"3 g H2O is an illustrative input. The ferric fraction is the published median of samples with speciated iron."

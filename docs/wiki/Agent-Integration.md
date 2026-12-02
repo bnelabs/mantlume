@@ -23,6 +23,8 @@ Mantlume provides a local MCP server over stdio. The server reads newline-delimi
 | `run_metamorphic_path` | Pressure, temperature, mineral stability margins and equilibrium phase amounts along the prescribed tectonic path |
 | `reference_whole_rock_path` | Glen Roy measured XRF bulk reference and editable tectonic path |
 | `run_whole_rock_path` | Coexisting phases, phase amounts, oxide balance and flagged transition regions for that bulk |
+| `reference_metapelite_path` | Editable whole-rock assay, water and ferric-iron inputs, and P–T knots |
+| `run_metapelite_path` | Live offline Gibbs minimization for the supplied assay and path, with modes, compositions and oxide balances |
 | `simulate_calcite` | A deterministic 81-frame run with model ID, inputs, dissolved species and residual |
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
 
@@ -35,6 +37,8 @@ For AI-assisted modelling, ask the harness to retrieve `reference_experiment`, i
 For a metamorphic path, pass the object from `reference_metamorphic_path` as `experiment` to `run_metamorphic_path`. Keep the same formation and sample when testing a new burial rate or geotherm. For another site, identify an exact polygon and record its source with the measured mineral mode. [Metamorphic path fields](Scenario-Experiments.md#formation-bound-metamorphic-path)
 
 Use `reference_whole_rock_path` and `run_whole_rock_path` to compare Glen Roy assemblages across burial or temperature histories. The reference identifies one measured bulk and its calculation grid. Each result indicates its supporting equilibrium points and any ambiguous boundary frames. [Whole-rock path](Scenario-Experiments.md#glen-roy-whole-rock-assemblages)
+
+Call `reference_metapelite_path` for an editable request and pass it as `experiment` to `run_metapelite_path`. Supply the original assay citation and water and iron provenance. Save the result's embedded `request` to replay the calculation in the app or CLI. [Imported-assay workflow](Scenario-Experiments.md#calculate-equilibrium-for-your-own-whole-rock-assay)
 
 ## Codex and Claude Code
 

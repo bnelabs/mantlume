@@ -7,6 +7,7 @@ mod export;
 mod geometry;
 mod json;
 mod metamorphic;
+mod metapelite;
 mod packs;
 mod petrology;
 mod raster;
@@ -29,6 +30,7 @@ Mantlume — offline geochemistry workbench
   mantlume                              Open the macOS workspace
   mantlume simulate [--input JSON] [--frames N] [--output FILE]
   mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
+  mantlume whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
   mantlume samples FILE.csv             Validate and list georeferenced sample records
   mantlume sources                      Show the bundled scientific source manifest
   mantlume atlas verify PACK             Validate an extracted pack and show its layers
@@ -122,18 +124,12 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
         }
         Some("experiment") if (2..=3).contains(&arguments.len()) => {
             let request = experiment::read_request(Path::new(&arguments[1]))?;
-            let packs = if experiment::needs_packs(&request) {
-                agent::atlas_packs()?
-            } else {
-                &[]
-            };
-            let result = experiment::run(&request, packs)?;
-            if let Some(output) = arguments.get(2) {
-                experiment::save(Path::new(output), &result)?;
-                println!("{}", Path::new(output).display());
-            } else {
-                println!("{}", result.encode());
-            }
+            run_experiment(&request, arguments.get(2).map(Path::new))?;
+        }
+        Some("whole-rock") if (3..=4).contains(&arguments.len()) => {
+            let mut request = experiment::read_request(Path::new(&arguments[2]))?;
+            metapelite::import_assay(&mut request, Path::new(&arguments[1]))?;
+            run_experiment(&request, arguments.get(3).map(Path::new))?;
         }
         Some("simulate") => {
             let mut frames = 81;
@@ -174,6 +170,25 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
             }
         }
         _ => return Err("Unknown command. Run mantlume --help.".into()),
+    }
+    Ok(())
+}
+
+fn run_experiment(
+    request: &json::Value,
+    output: Option<&Path>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let packs = if experiment::needs_packs(request) {
+        agent::atlas_packs()?
+    } else {
+        &[]
+    };
+    let result = experiment::run(request, packs)?;
+    if let Some(output) = output {
+        experiment::save(output, &result)?;
+        println!("{}", output.display());
+    } else {
+        println!("{}", result.encode());
     }
     Ok(())
 }

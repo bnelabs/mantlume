@@ -712,7 +712,7 @@ fn perform(view: Obj, action: Action) {
         Action::Search => search(),
         Action::Edit => edit(),
         Action::Experiment => compare_experiment(),
-        Action::WholeRockExample => match crate::json::parse(crate::whole_rock::EXAMPLE) {
+        Action::WholeRockExample => match crate::json::parse(crate::metapelite::EXAMPLE) {
             Ok(request) => edit_experiment(request),
             Err(err) => experiment_notice("Open experiment", &err),
         },
@@ -1160,7 +1160,7 @@ fn compare_experiment() {
             "Buffered calcite".into(),
             "Sulfate mixing and mineral equilibrium".into(),
             "Apollo trace-element petrology".into(),
-            "Glen Roy whole-rock assemblage".into(),
+            "Glen Roy whole-rock reference grid".into(),
             "Metamorphic pressure–temperature path".into(),
             "Use current calcite water inputs".into(),
             "Open an experiment JSON".into(),
@@ -1212,32 +1212,42 @@ fn compare_experiment() {
     edit_experiment(request);
 }
 
-fn edit_experiment(request: Value) {
-    use crate::{experiment, metamorphic, whole_rock};
+fn edit_experiment(mut request: Value) {
+    use crate::{experiment, metamorphic, metapelite, whole_rock};
     let _pool = Pool::new();
-    let Some(text) = experiment_editor(&request.encode_pretty()) else {
-        return;
-    };
-    let result = crate::json::parse(&text).and_then(|request| {
-        with_state(|state| experiment::run(&request, state.datasets.iter().map(|item| &item.pack)))
-    });
-    let result = match result {
-        Ok(result) => result,
-        Err(err) => {
-            experiment_notice("Review experiment inputs", &err);
+    let result = loop {
+        let live = request.get("format").and_then(Value::text) == Some(metapelite::FORMAT);
+        let Some(next) = edit_request(request) else {
             return;
+        };
+        match with_state(|state| {
+            experiment::run(&next, state.datasets.iter().map(|item| &item.pack))
+        }) {
+            Ok(result) => break result,
+            Err(err) => {
+                experiment_notice("Review experiment inputs", &err);
+                if !live {
+                    return;
+                }
+                request = next;
+            }
         }
     };
     let format = result.get("format").and_then(Value::text);
     let save = if matches!(
         format,
-        Some(metamorphic::RESULT_FORMAT | whole_rock::RESULT_FORMAT)
+        Some(metamorphic::RESULT_FORMAT | whole_rock::RESULT_FORMAT | metapelite::RESULT_FORMAT)
     ) {
+        let bulk_id = result
+            .get("bulk")
+            .and_then(|bulk| bulk.get("id"))
+            .and_then(Value::text)
+            .unwrap_or("Assay site");
         let formation = result
             .get("formation")
             .and_then(|value| value.get("name"))
             .and_then(Value::text)
-            .unwrap_or("Mapped formation");
+            .unwrap_or(bulk_id);
         let material = result.get("material");
         let sample = material
             .and_then(|value| value.get("id").or_else(|| value.get("sample_id")))
@@ -1251,8 +1261,30 @@ fn edit_experiment(request: Value) {
             .and_then(|value| value.get("mineral"))
             .and_then(Value::text)
             .unwrap_or("Al₂SiO₅");
-        let whole_rock = format == Some(whole_rock::RESULT_FORMAT);
-        let note = if whole_rock {
+        let note = if format == Some(metapelite::RESULT_FORMAT) {
+            let preparation = result.get("bulk_preparation");
+            let condition = |key| {
+                preparation
+                    .and_then(|v| v.get(key))
+                    .and_then(Value::number)
+                    .unwrap_or_default()
+            };
+            let water = condition("h2o_g_per_100g_dry");
+            let ferric = condition("input_fe3_fraction");
+            let flagged = result
+                .get("search_limit_frames")
+                .and_then(Value::number)
+                .unwrap_or_default();
+            let caution = if flagged == 0.0 {
+                String::new()
+            } else {
+                format!(" · {flagged:.0} frames reached the search limit")
+            };
+            format!(
+                "{bulk_id} · {water:.2} g H₂O/100 g dry · {:.2}% ferric Fe\nClosed-system Gibbs equilibrium{caution}",
+                ferric * 100.0
+            )
+        } else if format == Some(whole_rock::RESULT_FORMAT) {
             format!(
                 "{formation} · Durham University XRF mean\nModeled equilibrium using the pinned water and oxidation assumptions."
             )
@@ -1261,7 +1293,7 @@ fn edit_experiment(request: Value) {
                 "{formation} · {sample} · {mode:.2} vol% {mineral}\nEquilibrium in a closed Al₂SiO₅ pool along the prescribed path."
             )
         };
-        match metamorphic_view::show(&result, &note, whole_rock) {
+        match metamorphic_view::show(&result, &note) {
             1000 => true,
             1001 => {
                 if let Some(request) = result.get("request")
@@ -1281,7 +1313,12 @@ fn edit_experiment(request: Value) {
                     let source = layer
                         .and_then(|value| value.get("title").or_else(|| value.get("source")))
                         .and_then(Value::text)
-                        .unwrap_or("Pinned survey record");
+                        .unwrap_or("Assay coordinates");
+                    let credit = if scale.is_empty() {
+                        source.to_owned()
+                    } else {
+                        format!("{source} · {scale}")
+                    };
                     with_state(|state| {
                         state.choose_body(Body::Earth);
                         state.center(site.lat, site.lon);
@@ -1290,13 +1327,13 @@ fn edit_experiment(request: Value) {
                         state.mapped_study = Some(MappedStudy {
                             site,
                             name: formation.to_owned(),
-                            credit: format!("{source} · {scale}"),
+                            credit,
                             request: request.clone(),
                         });
                         state.mode = Mode::Atlas;
                         state.plate_view = false;
                         state.plate_playback = false;
-                        state.status = "Formation-bound metamorphic scenario".into();
+                        state.status = "Mapped metamorphic scenario".into();
                     });
                 }
                 false
@@ -1406,15 +1443,129 @@ fn experiment_notice(title: &str, message: &str) {
     }
 }
 
-fn experiment_editor(source: &str) -> Option<String> {
+const METAPELITE_SETTINGS: [(&str, &str); 2] = [
+    ("h2o_g_per_100g_dry", "H₂O (g per 100 g dry oxides)"),
+    ("fe3_fraction", "Ferric Fe fraction (0–1)"),
+];
+
+struct ExperimentEdit {
+    text: String,
+    import_csv: bool,
+    settings: Option<[String; 2]>,
+}
+
+fn edit_request(mut request: Value) -> Option<Value> {
+    let live = request.get("format").and_then(Value::text) == Some(crate::metapelite::FORMAT);
+    if !live {
+        let edit = experiment_editor(&request.encode_pretty(), None)?;
+        return match crate::json::parse(&edit.text) {
+            Ok(value) => Some(value),
+            Err(err) => {
+                experiment_notice("Review experiment inputs", &err);
+                None
+            }
+        };
+    }
+
+    let conditions = match &mut request {
+        Value::Object(fields) => fields.remove("conditions"),
+        _ => None,
+    };
+    let mut settings = match conditions {
+        Some(Value::Object(fields)) => fields,
+        _ => Default::default(),
+    };
+    let mut text = request.encode_pretty();
+    let mut controls =
+        METAPELITE_SETTINGS.map(|(key, _)| settings.get(key).map_or(String::new(), Value::encode));
+    loop {
+        let edit = experiment_editor(&text, Some(&controls))?;
+        text = edit.text;
+        controls = edit
+            .settings
+            .expect("whole-rock editor returns its controls");
+        let candidate: Result<Value, String> = (|| {
+            let Value::Object(mut fields) = crate::json::parse(&text)? else {
+                return Err("Enter a whole-rock experiment JSON object.".into());
+            };
+            if fields.contains_key("conditions") {
+                return Err("Set water and oxidation in the two fields above the JSON.".into());
+            }
+            let mut updated = settings.clone();
+            for (i, (key, label)) in METAPELITE_SETTINGS.iter().enumerate() {
+                let value = controls[i].trim();
+                if i == 1 && value.is_empty() {
+                    updated.remove(*key);
+                } else {
+                    let number = value
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|v| v.is_finite())
+                        .ok_or_else(|| format!("{label} needs a number."))?;
+                    updated.insert((*key).to_owned(), number.into());
+                }
+            }
+            if updated != settings || !updated.contains_key("source") {
+                updated.insert(
+                    "source".to_owned(),
+                    "User-entered whole-rock experiment settings".into(),
+                );
+            }
+            fields.insert("conditions".to_owned(), Value::Object(updated));
+            Ok(Value::Object(fields))
+        })();
+        let mut candidate = match candidate {
+            Ok(value) => value,
+            Err(error) => {
+                experiment_notice("Review whole-rock inputs", &error);
+                continue;
+            }
+        };
+        if !edit.import_csv {
+            return Some(candidate);
+        }
+        let panel = unsafe { send!(class(c"NSOpenPanel"), "openPanel" => Obj) };
+        let Some(path) = panel_path(panel) else {
+            continue;
+        };
+        if let Err(error) = crate::metapelite::import_assay(&mut candidate, &path) {
+            experiment_notice("Import whole-rock assay", &error);
+        } else if let Value::Object(fields) = &mut candidate
+            && let Some(Value::Object(imported)) = fields.remove("conditions")
+        {
+            settings = imported;
+            controls = METAPELITE_SETTINGS
+                .map(|(key, _)| settings.get(key).map_or(String::new(), Value::encode));
+            text = candidate.encode_pretty();
+        }
+    }
+}
+
+fn experiment_editor(source: &str, settings: Option<&[String; 2]>) -> Option<ExperimentEdit> {
     unsafe {
-        let dialog = alert(
-            "Edit experiment",
-            "Edit the cases and their source data. The experiment guide lists the units, supported processes and atlas input fields.",
-        );
-        send!(dialog, "addButtonWithTitle:" => Obj, string("Run comparison") => Obj);
+        let live = settings.is_some();
+        let dialog = if live {
+            alert(
+                "Whole-rock phase equilibrium",
+                "Import an assay or edit the dry oxide weights and path knots in the JSON. Leave ferric Fe blank to use measured FeO and Fe₂O₃.",
+            )
+        } else {
+            alert(
+                "Edit experiment",
+                "Edit the cases and their source data. The experiment guide lists the units, supported processes and atlas input fields.",
+            )
+        };
+        let run = if live {
+            "Calculate assemblages"
+        } else {
+            "Run comparison"
+        };
+        send!(dialog, "addButtonWithTitle:" => Obj, string(run) => Obj);
+        if live {
+            send!(dialog, "addButtonWithTitle:" => Obj, string("Import assay CSV…") => Obj);
+        }
         send!(dialog, "addButtonWithTitle:" => Obj, string("Cancel") => Obj);
-        let frame = Rect::new(0., 0., 665., 372.);
+        let frame = Rect::new(0., 0., 630., if live { 305. } else { 372. });
         let scroll =
             send!(allocation(class(c"NSScrollView")), "initWithFrame:" => Obj, frame => Rect);
         let text = send!(allocation(class(c"NSTextView")), "initWithFrame:" => Obj, frame => Rect);
@@ -1424,9 +1575,43 @@ fn experiment_editor(source: &str) -> Option<String> {
         send!(text, "setString:" => (), string(source) => Obj);
         send!(scroll, "setHasVerticalScroller:" => (), true => bool);
         send!(scroll, "setDocumentView:" => (), text => Obj);
-        send!(dialog, "setAccessoryView:" => (), scroll => Obj);
+        let mut controls = [NIL; 2];
+        let container = settings.map_or(NIL, |values| {
+            let layout = Rect::new(0., 0., frame.w(), frame.h() + 76.);
+            let container = send!(allocation(class(c"NSView")), "initWithFrame:" => Obj, layout => Rect);
+            send!(container, "addSubview:" => (), scroll => Obj);
+            for (i, (_, title)) in METAPELITE_SETTINGS.iter().enumerate() {
+                let x = i as f64 * frame.w() * 0.5;
+                let name = send!(class(c"NSTextField"), "labelWithString:" => Obj, string(title) => Obj);
+                send!(name, "setFrame:" => (), Rect::new(x, frame.h() + 51., 300., 20.) => Rect);
+                let field = send!(allocation(class(c"NSTextField")), "initWithFrame:" => Obj,
+                    Rect::new(x, frame.h() + 20., frame.w() * 0.5 - 14., 24.) => Rect);
+                send!(field, "setAccessibilityLabel:" => (), string(title) => Obj);
+                send!(field, "setStringValue:" => (), string(&values[i]) => Obj);
+                if i == 1 {
+                    send!(field, "setPlaceholderString:" => (), string("Use measured speciation") => Obj);
+                }
+                send!(container, "addSubview:" => (), name => Obj);
+                send!(container, "addSubview:" => (), field => Obj);
+                controls[i] = field;
+            }
+            container
+        });
+        let accessory = if live { container } else { scroll };
+        send!(dialog, "setAccessoryView:" => (), accessory => Obj);
         let response = send!(dialog, "runModal" => isize);
-        let content = (response == 1000).then(|| rust_string(send!(text, "string" => Obj)));
+        let content = (response == 1000 || (live && response == 1001)).then(|| ExperimentEdit {
+            text: rust_string(send!(text, "string" => Obj)),
+            import_csv: response == 1001,
+            settings: settings
+                .map(|_| controls.map(|field| rust_string(send!(field, "stringValue" => Obj)))),
+        });
+        if live {
+            for field in controls {
+                release(field);
+            }
+            release(container);
+        }
         release(text);
         release(scroll);
         release(dialog);

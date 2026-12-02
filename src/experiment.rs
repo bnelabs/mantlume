@@ -326,6 +326,7 @@ pub(crate) fn run<'a>(
         crate::petrology::FORMAT => crate::petrology::run(request, &installed),
         crate::metamorphic::FORMAT => crate::metamorphic::run(request, &installed),
         crate::whole_rock::FORMAT => crate::whole_rock::run(request, &installed),
+        crate::metapelite::FORMAT => crate::metapelite::run(request, &installed),
         format => Err(format!("Unsupported experiment format {format}.")),
     }
 }
