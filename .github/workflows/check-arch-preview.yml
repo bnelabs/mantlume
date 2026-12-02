@@ -1,0 +1,81 @@
+name: Check Arch Linux preview recipe
+
+on:
+  workflow_dispatch:
+    inputs:
+      cli_run:
+        description: Successful native package workflow run ID
+        required: true
+        type: string
+      source_commit:
+        description: Exact commit built by the native package run
+        required: true
+        type: string
+      version:
+        description: Application version
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  arch-x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VERSION: ${{ inputs.version }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: cli-preview-x86_64-unknown-linux-gnu
+          path: ${{ runner.temp }}/native-download
+          run-id: ${{ inputs.cli_run }}
+          github-token: ${{ github.token }}
+      - name: Verify the source digest and test makepkg and pacman offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/native-download"
+          recipe="$RUNNER_TEMP/arch-recipe"
+          archive="$bundle/palikoi-$VERSION-linux-x86_64.tar.gz"
+          python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["commit"]==sys.argv[2]' "$bundle/build-info.json" "$SOURCE_COMMIT"
+          (cd "$bundle" && sha256sum -c SHA256SUMS.txt)
+          python3 -B tools/prepare_arch_recipe.py "$VERSION" "$archive" "$recipe"
+          image=docker.io/library/archlinux:base-devel
+          docker pull "$image"
+          docker image inspect --format '{{json .RepoDigests}}' "$image" | tee "$recipe/arch-x86_64.log"
+          docker run --rm --network none -e "VERSION=$VERSION" \
+            -v "$archive:/archive.tar.gz:ro" -v "$recipe:/recipe" "$image" \
+            bash -euc '
+              test "$(uname -m)" = x86_64
+              install -d -o nobody -g nobody /tmp/build
+              cd /tmp/build
+              install -o nobody -g nobody /recipe/PKGBUILD PKGBUILD
+              install -o nobody -g nobody /archive.tar.gz "palikoi-$VERSION-linux-x86_64.tar.gz"
+              runuser -u nobody -- makepkg --printsrcinfo > /recipe/.SRCINFO
+              runuser -u nobody -- makepkg --verifysource
+              runuser -u nobody -- makepkg --noconfirm
+              set -- palikoi-bin-[0-9]*-x86_64.pkg.tar.zst
+              test "$#" = 1
+              pacman -U --noconfirm "$1"
+              test "$(palikoi --version)" = "Palikoi $VERSION"
+              test "$(mantlume --version)" = "Palikoi $VERSION"
+              palikoi simulate --frames 9 | grep -F "\"model\""
+              printf "%s\n" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}" | palikoi mcp | grep -F protocolVersion
+              pacman -R --noconfirm palikoi-bin
+              if command -v palikoi || command -v mantlume; then exit 1; fi
+              echo "Arch x86_64 recipe, install and removal passed."
+            ' | tee -a "$recipe/arch-x86_64.log"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: arch-x86_64-recipe
+          path: ${{ runner.temp }}/arch-recipe
+          include-hidden-files: true
+          if-no-files-found: error
