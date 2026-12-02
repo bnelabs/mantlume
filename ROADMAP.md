@@ -1,6 +1,6 @@
-# Mantlume roadmap
+# Palikoi roadmap
 
-Mantlume uses [Semantic Versioning](https://semver.org/). The 0.x series allows evolving contracts. Changes in models, data snapshots, supported formats and migrations are recorded with each release.
+Palikoi uses [Semantic Versioning](https://semver.org/). The 0.x series allows evolving contracts. Changes in models, data snapshots, supported formats and migrations are recorded with each release.
 
 | Release | Milestone | Acceptance evidence |
 | --- | --- | --- |

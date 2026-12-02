@@ -1,10 +1,16 @@
-# Mantlume
+# Palikoi
+
+**An offline geoscience workbench for maps, measurements and reproducible simulations.**
+
+Palikoi (PAH-li-koy) takes its name from the twin gods of Sicily's volcanic springs. The first releases carried the Mantlume name. [Diodorus Siculus, *Library of History*, 11.89](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Diodorus_Siculus/11D*.html#89)
+
+[Windows and Linux CLI/MCP preview](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.7) · [Latest stable macOS release](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0)
 
 **An offline geochemistry and planetary atlas workbench in Rust.**
 
-Explore Earth, the Moon and Mars in geological context. Start from a mapped specimen and measured chemistry, then replay its mineral evolution with the survey and assay records intact. Mantlume runs as a native macOS app with a matching CLI and local MCP tools.
+Explore Earth, the Moon and Mars in geological context. Start from a mapped specimen and measured chemistry, then replay its mineral evolution with the survey and assay records intact. Palikoi runs as a native macOS app with a matching CLI and local MCP tools.
 
-![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
+![Palikoi’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
 ## What works in v0.5.0
 
@@ -18,14 +24,14 @@ Explore Earth, the Moon and Mars in geological context. Start from a mapped spec
 | Projects | Select a georeferenced assay and a containing survey unit. Save the source records, model inputs and result together, then import the project to verify and repeat the simulation offline. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
+The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.1)
 
 ## Start on macOS
 
-The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/mantlume/releases)
+The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/palikoi/releases)
 
 ```sh
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume.XXXXXX")
+build_dir=$(mktemp -d "${TMPDIR:-/tmp}/palikoi.XXXXXX")
 CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
 "$build_dir/release/mantlume"
 ```

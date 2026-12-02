@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-alpha.7 · 2026-12-02
+
+- Adopted the Palikoi name. The first Windows and Linux downloads cover the CLI and local MCP server on x64 and ARM64 as a work-in-progress testing preview. Existing project and atlas formats remain supported.
+
 ## 0.5.0
 
 - Added a Whetstone Lake layer 3 project linking the measured JFW-26 assay and Flinton Group polygon to a one-dimensional burial and exhumation history.

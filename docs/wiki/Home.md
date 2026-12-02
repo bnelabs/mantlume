@@ -1,6 +1,8 @@
-# Mantlume wiki
+# Palikoi wiki
 
-Mantlume connects map context, experimental inputs and reproducible simulations in a native Rust workbench. This wiki documents the published models and the evidence used to check them.
+[Windows and Linux testing preview](Downloads.md) · [Latest stable macOS download](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0)
+
+Palikoi connects map context, experimental inputs and reproducible simulations in a native Rust workbench. This wiki documents the published models and the evidence used to check them.
 
 | Page | Use it to |
 | --- | --- |
@@ -18,4 +20,4 @@ Mantlume connects map context, experimental inputs and reproducible simulations 
 | [Research Workflows](Research-Workflows.md) | Design comparative, field and planetary studies |
 | [Agent Integration](Agent-Integration.md) | Connect the CLI and compatible MCP clients |
 | [Exports](Exports.md) | Choose file formats and replay a run |
-| [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md) | Follow versioned implementation and validation milestones |
+| [Roadmap](https://github.com/bnelabs/palikoi/blob/main/ROADMAP.md) | Follow versioned implementation and validation milestones |

@@ -1,6 +1,6 @@
 # Quick start
 
-Open Mantlume to see Earth. The other bodies appear in the body selector, and each body has its own applicable map layers.
+Open Palikoi to see Earth. The other bodies appear in the body selector, and each body has its own applicable map layers.
 
 1. Drag the globe and scroll or use the zoom controls. A click reads the coordinates and bundled map class at that position. Use **Find a place** for a catalogued name, or **Go to coordinates** for an arbitrary latitude and east longitude.
 2. Enable only the layers needed for your question. On Earth, **Plate motion tracks** animates two GPlates reference locations from 0 to 120 Ma. **Geologic units** lets you inspect mapped units on the Moon and Mars.

@@ -29,31 +29,31 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const HELP: &str = "\
-Mantlume — offline geochemistry workbench
+Palikoi — offline geochemistry workbench
 
-  mantlume                              Open the macOS workspace
-  mantlume simulate [--input JSON] [--frames N] [--output FILE]
-  mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
-  mantlume whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
-  mantlume phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
-  mantlume project assays               List local assay selections and their sources
-  mantlume project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
-  mantlume project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
-  mantlume samples FILE.csv             Validate and list georeferenced sample records
-  mantlume sources                      Show the bundled scientific source manifest
-  mantlume atlas verify PACK             Validate an extracted pack and show its layers
-  mantlume atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
-  mantlume atlas feature PACK LAYER ID   Read the publisher attributes of one feature
-  mantlume atlas list                    List packs configured in the local atlas
-  mantlume mcp                          Start the local MCP stdio service
-  mantlume --version
+  palikoi                              Open the macOS workspace
+  palikoi simulate [--input JSON] [--frames N] [--output FILE]
+  palikoi experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
+  palikoi whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
+  palikoi phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
+  palikoi project assays               List local assay selections and their sources
+  palikoi project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
+  palikoi project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
+  palikoi samples FILE.csv             Validate and list georeferenced sample records
+  palikoi sources                      Show the bundled scientific source manifest
+  palikoi atlas verify PACK             Validate an extracted pack and show its layers
+  palikoi atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
+  palikoi atlas feature PACK LAYER ID   Read the publisher attributes of one feature
+  palikoi atlas list                    List packs configured in the local atlas
+  palikoi mcp                          Start the local MCP stdio service
+  palikoi --version
 
 Output formats: CSV, XLSX, PDF, JSON, AVI and OBJ.
 ";
 
 fn main() {
     if let Err(err) = execute(std::env::args_os().skip(1).collect()) {
-        eprintln!("Mantlume: {err}");
+        eprintln!("Palikoi: {err}");
         std::process::exit(1);
     }
 }
@@ -67,7 +67,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
             #[cfg(not(target_os = "macos"))]
             print!("{HELP}");
         }
-        Some("--version" | "-V") => println!("Mantlume {}", env!("CARGO_PKG_VERSION")),
+        Some("--version" | "-V") => println!("Palikoi {}", env!("CARGO_PKG_VERSION")),
         Some("--help" | "-h") => print!("{HELP}"),
         Some("sources") => println!("{}", agent::sources().encode()),
         Some("mcp") => agent::serve()?,
@@ -215,7 +215,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 println!("{}", export::run_json(&run).encode());
             }
         }
-        _ => return Err("Unknown command. Run mantlume --help.".into()),
+        _ => return Err("Unknown command. Run palikoi --help.".into()),
     }
     Ok(())
 }
