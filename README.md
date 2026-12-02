@@ -10,7 +10,9 @@ Palikoi (PAH-li-koy) takes its name from the twin gods of Sicily's volcanic spri
 
 Explore Earth, the Moon and Mars in geological context. Start from a mapped specimen and measured chemistry, then replay its mineral evolution with the survey and assay records intact. Palikoi runs as a native macOS app with a matching CLI and local MCP tools.
 
-![Palikoi’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
+![Palikoi’s local macOS preview, with the Earth atlas and Etna source record](docs/preview.jpg)
+
+*Local macOS preview.*
 
 ## What works in v0.5.0
 
