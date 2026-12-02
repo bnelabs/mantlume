@@ -1,10 +1,27 @@
+pub(crate) mod age_table;
+pub(crate) mod catalog;
+pub(crate) mod geochronology;
+pub(crate) mod georoc;
+pub(crate) mod literature;
+pub(crate) mod plate_model;
+mod plate_rotation;
+pub(crate) mod plate_topology;
+mod point_import;
+pub(crate) mod profile;
+pub(crate) mod public_data;
+mod sha256;
+pub(crate) mod subsurface;
+pub(crate) use sha256::hex as sha256_hex;
+
 use crate::data::Body;
 use crate::json::{self, Value};
+use crate::scalar_math::ScalarMath;
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 const VECTOR_MAGIC: &[u8; 8] = b"MTLV001\n";
 const GRID_MAGIC: &[u8; 8] = b"MTLG001\n";
@@ -59,6 +76,9 @@ pub struct Pack {
     pub body: Body,
     pub path: PathBuf,
     pub layers: Vec<Layer>,
+    pub(crate) plate_model: Option<plate_model::Model>,
+    manifest_sha256: String,
+    content_pin: OnceLock<Value>,
 }
 
 pub struct Layer {
@@ -73,8 +93,11 @@ pub struct Layer {
     pub scale: String,
     pub description: String,
     pub record_schema: Option<String>,
+    publisher_response: Option<Value>,
     pub default_enabled: bool,
     pub dataset: Dataset,
+    pub(crate) dated_samples: Vec<geochronology::DatedSample>,
+    pub(crate) boreholes: Vec<subsurface::Borehole>,
 }
 
 pub enum Dataset {
@@ -175,6 +198,12 @@ pub struct Grid {
     pub display_high: f64,
 }
 
+pub(crate) struct GridCell {
+    pub(crate) column: usize,
+    pub(crate) row: usize,
+    pub(crate) value: Option<f64>,
+}
+
 fn required<'a>(entry: &'a Value, key: &str) -> Result<&'a str, String> {
     entry
         .get(key)
@@ -252,14 +281,23 @@ impl Pack {
         let Some(Value::Array(entries)) = document.get("layers") else {
             return Err("The manifest needs a layer list.".into());
         };
-        if entries.is_empty() || entries.len() > 48 {
+        if entries.len() > 48 || (entries.is_empty() && document.get("plate_model").is_none()) {
             return Err("A pack needs 1–48 layers.".into());
         }
+        let plate_model = document
+            .get("plate_model")
+            .map(|entry| {
+                if body != Body::Earth {
+                    return Err("This plate model format is specific to Earth.".into());
+                }
+                plate_model::Model::read(entry, folder)
+            })
+            .transpose()?;
         let mut layers = Vec::with_capacity(entries.len());
         let mut ids = HashSet::new();
         let mut total_bytes = 0;
         for entry in entries {
-            let layer = Layer::read(entry, folder, &mut total_bytes)?;
+            let layer = Layer::read(entry, folder, &mut total_bytes, body)?;
             if !ids.insert(layer.id.clone()) {
                 return Err(format!("Repeated layer ID {}.", layer.id));
             }
@@ -272,11 +310,35 @@ impl Pack {
             body,
             path: manifest,
             layers,
+            plate_model,
+            manifest_sha256: sha256::hex(&bytes),
+            content_pin: OnceLock::new(),
+        })
+    }
+
+    pub(crate) fn content_pin(&self) -> &Value {
+        self.content_pin.get_or_init(|| {
+            Value::object([
+                ("body", self.body.name().into()),
+                ("id", self.id.as_str().into()),
+                ("version", self.version.as_str().into()),
+                ("manifest_sha256", self.manifest_sha256.as_str().into()),
+                (
+                    "layers",
+                    Value::object(self.layers.iter().map(|layer| {
+                        let bytes = match &layer.dataset {
+                            Dataset::Vector(data) => &data.bytes,
+                            Dataset::Grid(data) => &data.bytes,
+                        };
+                        (layer.id.as_str(), sha256::hex(bytes).into())
+                    })),
+                ),
+            ])
         })
     }
 
     pub fn metadata(&self) -> Value {
-        Value::object([
+        let mut fields = vec![
             ("id", self.id.as_str().into()),
             ("title", self.title.as_str().into()),
             ("version", self.version.as_str().into()),
@@ -285,7 +347,24 @@ impl Pack {
                 "layers",
                 Value::Array(self.layers.iter().map(Layer::metadata).collect()),
             ),
-        ])
+        ];
+        if let Some(model) = &self.plate_model {
+            fields.push(("plate_model", model.metadata().clone()));
+        }
+        Value::object(fields)
+    }
+
+    pub(crate) fn verify(&self) -> Result<Value, String> {
+        if let Some(model) = &self.plate_model {
+            model.verify()?;
+        }
+        Ok(self.metadata())
+    }
+
+    pub(crate) fn reconstruction_model(&self) -> Result<&plate_model::Model, String> {
+        self.plate_model
+            .as_ref()
+            .ok_or_else(|| format!("Pack {} has no Earth plate reconstruction model.", self.id))
     }
 
     pub fn inspect(&self, lat: f64, lon: f64) -> Value {
@@ -323,7 +402,12 @@ impl Pack {
 }
 
 impl Layer {
-    fn read(entry: &Value, folder: &Path, total_bytes: &mut u64) -> Result<Self, String> {
+    fn read(
+        entry: &Value,
+        folder: &Path,
+        total_bytes: &mut u64,
+        body: Body,
+    ) -> Result<Self, String> {
         let id = id(entry, "id")?;
         let relative = Path::new(required(entry, "file")?);
         let name = relative
@@ -343,11 +427,36 @@ impl Layer {
             return Err("Split the data into packs totaling at most 2 GiB per manifest.".into());
         }
         let kind = Kind::parse(required(entry, "kind")?)?;
+        let record_schema = entry
+            .get("record_schema")
+            .map(|_| required(entry, "record_schema").map(str::to_owned))
+            .transpose()?;
+        let publisher_response = entry
+            .get("publisher_response")
+            .map(|response| public_data::verify_raw_response(folder, response, total_bytes))
+            .transpose()?;
         let bytes = read_at_most(&file, 960 * MIB)?;
         let dataset = if kind == Kind::Grid {
-            Dataset::Grid(Grid::read(bytes, entry)?)
+            Grid::read(bytes, entry).map(Dataset::Grid)
         } else {
-            Dataset::Vector(Vector::read(bytes, kind)?)
+            Vector::read(bytes, kind).map(Dataset::Vector)
+        }
+        .map_err(|error| format!("Layer {id}: {error}"))?;
+        let dated_samples =
+            if let Some(schema @ (geochronology::FORMAT | geochronology::EXCHANGE_FORMAT)) =
+                record_schema.as_deref()
+            {
+                geochronology::read(body, &dataset, schema)
+                    .map_err(|error| format!("Layer {id}: {error}"))?
+            } else {
+                Vec::new()
+            };
+        let boreholes = match record_schema.as_deref() {
+            Some(schema @ (subsurface::SCHEMA | subsurface::INDEX_SCHEMA)) => {
+                subsurface::read(body, &dataset, schema, publisher_response.as_ref())
+                    .map_err(|error| format!("Layer {id}: {error}"))?
+            }
+            _ => Vec::new(),
         };
         Ok(Self {
             id,
@@ -364,11 +473,11 @@ impl Layer {
             coverage: required(entry, "coverage")?.into(),
             scale: required(entry, "scale")?.into(),
             description: required(entry, "description")?.into(),
-            record_schema: entry
-                .get("record_schema")
-                .map(|_| required(entry, "record_schema").map(str::to_owned))
-                .transpose()?,
+            record_schema,
+            publisher_response,
             default_enabled: matches!(entry.get("default_enabled"), Some(Value::Bool(true))),
+            dated_samples,
+            boreholes,
         })
     }
 
@@ -437,6 +546,15 @@ impl Layer {
         if let Some(schema) = &self.record_schema {
             fields.insert("record_schema".into(), schema.as_str().into());
         }
+        if let Some(response) = &self.publisher_response {
+            fields.insert("publisher_response".into(), response.clone());
+        }
+        if !self.dated_samples.is_empty() {
+            fields.insert(
+                "dated_samples".into(),
+                (self.dated_samples.len() as f64).into(),
+            );
+        }
         if let Some(product) = &self.source_product {
             fields.insert("source_product".into(), product.as_str().into());
         }
@@ -444,6 +562,10 @@ impl Layer {
     }
 
     pub fn at(&self, lat: f64, lon: f64) -> Option<Value> {
+        self.at_with_math(lat, lon, ScalarMath::Legacy)
+    }
+
+    pub(crate) fn at_with_math(&self, lat: f64, lon: f64, math: ScalarMath) -> Option<Value> {
         let values = match &self.dataset {
             Dataset::Vector(layer) if layer.kind == Kind::Areas => Value::Array(
                 layer
@@ -454,7 +576,7 @@ impl Layer {
             ),
             Dataset::Vector(layer) => {
                 layer
-                    .nearest(lat, lon, 0.08)
+                    .nearest(lat, lon, 0.08, math)
                     .map_or(Value::Null, |(feature, distance)| {
                         Value::object([
                             ("match", layer.properties(feature)),
@@ -681,8 +803,14 @@ impl Vector {
             })
     }
 
-    fn nearest(&self, lat: f64, lon: f64, within: f64) -> Option<(&Feature, f64)> {
-        let stretch = lat.to_radians().cos().max(0.001);
+    pub(crate) fn nearest(
+        &self,
+        lat: f64,
+        lon: f64,
+        within: f64,
+        math: ScalarMath,
+    ) -> Option<(&Feature, f64)> {
+        let stretch = math.latitude_cos(lat).max(0.001);
         let span = within / stretch;
         let north = (lat + within).min(90.);
         let south = (lat - within).max(-90.);
@@ -725,15 +853,16 @@ impl Vector {
                 let Some(mut previous) = points.next() else {
                     continue;
                 };
-                let mut distance = previous.0.hypot(previous.1);
+                let mut distance = math.planar_length(previous.0, previous.1);
                 for current in points {
                     let d = (current.0 - previous.0, current.1 - previous.1);
                     let length = d.0 * d.0 + d.1 * d.1;
                     if length > 0. && self.kind == Kind::Lines {
                         let t = (-(previous.0 * d.0 + previous.1 * d.1) / length).clamp(0., 1.);
-                        distance = distance.min((previous.0 + t * d.0).hypot(previous.1 + t * d.1));
+                        distance = distance
+                            .min(math.planar_length(previous.0 + t * d.0, previous.1 + t * d.1));
                     } else {
-                        distance = distance.min(current.0.hypot(current.1));
+                        distance = distance.min(math.planar_length(current.0, current.1));
                     }
                     previous = current;
                 }
@@ -809,10 +938,8 @@ impl Grid {
             }
             Ok(Extent { west, south, east, north })
         }).transpose()?;
-        if height < 2
-            || width < 2
-            || width > 100_000
-            || height > 100_000
+        if !(2..=100_000).contains(&height)
+            || !(2..=100_000).contains(&width)
             || (bounds.is_none() && width != height.saturating_mul(2))
             || width
                 .checked_mul(height)
@@ -855,6 +982,10 @@ impl Grid {
     }
 
     pub fn sample(&self, lat: f64, lon: f64) -> Option<f64> {
+        self.cell(lat, lon)?.value
+    }
+
+    pub(crate) fn cell(&self, lat: f64, lon: f64) -> Option<GridCell> {
         let (x_fraction, y_fraction) = if let Some(bounds) = self.bounds {
             if !bounds.contains(lon, lat) {
                 return None;
@@ -870,7 +1001,11 @@ impl Grid {
         let y = ((y_fraction * self.height as f64) as usize).min(self.height - 1);
         let start = 16 + 2 * (y * self.width + x);
         let value = i16::from_le_bytes(self.bytes[start..start + 2].try_into().unwrap());
-        (value != i16::MIN).then_some(f64::from(value) * self.scale + self.offset)
+        Some(GridCell {
+            column: x,
+            row: y,
+            value: (value != i16::MIN).then_some(f64::from(value) * self.scale + self.offset),
+        })
     }
 }
 
@@ -880,7 +1015,9 @@ pub fn valid_coordinate(lat: f64, lon: f64) -> bool {
 
 pub fn configured_manifests() -> Result<Vec<PathBuf>, String> {
     if let Some(paths) = std::env::var_os("MANTLUME_ATLAS_PACKS") {
-        return Ok(std::env::split_paths(&paths).collect());
+        return Ok(std::env::split_paths(&paths)
+            .filter(|path| !path.as_os_str().is_empty())
+            .collect());
     }
     let Some(path) = settings_file() else {
         return Ok(Vec::new());

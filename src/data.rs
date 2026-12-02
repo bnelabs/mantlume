@@ -10,7 +10,7 @@ pub const BOUNDARY_CREDIT: &str = "Bird PB2002 · Nordpil conversion";
 pub const TRACK_CREDIT: &str = "GPlates · ZAHIROVIC2022 · 20 Ma samples";
 pub const LITHOLOGY_CREDIT: &str = "Hartmann & Moosdorf · 0.5° GLiM";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Body {
     Earth,
     Moon,
@@ -47,6 +47,21 @@ impl Body {
         }
     }
 
+    /// Approximate map scale on a sphere, in metres.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn map_radius_m(self) -> f64 {
+        match self {
+            Self::Earth => 6_371_000.0,
+            Self::Moon => 1_737_400.0,
+            Self::Mars => 3_389_500.0,
+            Self::Venus => 6_051_800.0,
+            Self::Mercury => 2_439_400.0,
+            Self::Ceres => 469_700.0,
+            Self::Vesta => 262_700.0,
+            Self::Io => 1_821_490.0,
+        }
+    }
+
     pub fn credit(self) -> &'static str {
         match self {
             Self::Earth => EARTH_CREDIT,
@@ -57,19 +72,6 @@ impl Body {
             Self::Ceres => "NASA / DLR · Dawn color-shaded relief",
             Self::Vesta => "NASA / DLR · Dawn true-color mosaic",
             Self::Io => "USGS / JPL / Caltech · Galileo and Voyager",
-        }
-    }
-
-    pub fn image(self) -> &'static [u8] {
-        match self {
-            Self::Earth => include_bytes!("../assets/earth.jpg"),
-            Self::Moon => include_bytes!("../assets/moon.jpg"),
-            Self::Mars => include_bytes!("../assets/mars.jpg"),
-            Self::Venus => include_bytes!("../assets/venus.jpg"),
-            Self::Mercury => include_bytes!("../assets/mercury.jpg"),
-            Self::Ceres => include_bytes!("../assets/ceres.jpg"),
-            Self::Vesta => include_bytes!("../assets/vesta.jpg"),
-            Self::Io => include_bytes!("../assets/io.jpg"),
         }
     }
 
@@ -513,6 +515,10 @@ fn parse_sites(contents: &str) -> Result<Vec<Site>, String> {
 }
 
 pub(crate) fn csv_rows(input: &str) -> Result<Vec<Vec<String>>, String> {
+    delimited_rows(input, ',')
+}
+
+pub(crate) fn delimited_rows(input: &str, delimiter: char) -> Result<Vec<Vec<String>>, String> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
     let mut field = String::new();
@@ -536,7 +542,7 @@ pub(crate) fn csv_rows(input: &str) -> Result<Vec<Vec<String>>, String> {
         }
         match character {
             '"' if field.is_empty() && !closed => quoted = true,
-            ',' => {
+            c if c == delimiter => {
                 row.push(std::mem::take(&mut field));
                 closed = false;
             }

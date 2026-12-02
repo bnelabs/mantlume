@@ -1,0 +1,27 @@
+{
+  "format": "mantlume-plate-replay-fixture/1",
+  "reference": "Zahirovic et al. EarthByte 3.0, optimized mantle frame, validated against PyGPlates 1.0.0",
+  "dataset": "https://doi.org/10.5281/zenodo.14188878",
+  "pack_id": "earth-zahirovic-2022",
+  "pack_version": "1.0.0",
+  "pack_manifest_sha256": "7bfe2cd5ec460a10bd2866545bc654c50aa8e34644b39f0f1bbd2acc2502d0c7",
+  "model_archive_sha256": "a7dafd1c2ca46926bea5a31e58c3f6cad53692744738eedfd9fcf2a1bde31f9e",
+  "frame_count": 411,
+  "request": "examples/plate-reconstruction-points.json",
+  "expected_positions_deg": {
+    "Cape Town": [-42.53584845843204, 5.159576415182478],
+    "Sydney": [-39.61623944219699, 149.07630084128007],
+    "Sydney fractional age": [-58.32403364668336, 152.28157358190873],
+    "Whetstone Lake region": [9.611172810197148, -14.351767922305106],
+    "Kinnairdy region": [26.980460638076057, -12.171602660009532],
+    "Unsupported plate control": null
+  },
+  "topology": {
+    "age_ma": 120,
+    "sha256": "14741b5ae932d735973460c3846a2b8e90917ab70b1ec2fbe809555825e3b93e",
+    "resolved_plates": 34,
+    "deformation_networks": 29,
+    "boundary_segments": 642,
+    "vertices": 11057
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "format": "mantlume-toluca-assay-mixing/1",
+  "first_sample": "AN160",
+  "second_sample": "RAM452",
+  "mass_fractions_of_second": [0, 0.25, 0.5, 0.75, 1]
+}

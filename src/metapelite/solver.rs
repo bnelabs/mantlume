@@ -291,6 +291,7 @@ pub(super) fn solve(
     p: f64,
     t: f64,
     bulk: &Composition,
+    math: crate::scalar_math::ScalarMath,
 ) -> Result<Solution, String> {
     let mut columns: Vec<_> = (0..N)
         .map(|i| Column {
@@ -303,7 +304,7 @@ pub(super) fn solve(
         .collect();
 
     let mut phases = Vec::new();
-    for state in data.state(p, t)? {
+    for state in data.state(p, t, math)? {
         if state.phase.code == "liq" && t < 500.0 {
             continue;
         }

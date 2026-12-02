@@ -5,7 +5,9 @@ use crate::export::{PARAMETERS, parse_scenario, run_json, scenario_fields};
 use crate::json::{Value, parse};
 use crate::packs::{self, Pack};
 use crate::science::{Scenario, simulate};
-use crate::{aluminosilicate, metabasite, metamorphic, metapelite, petrology, sulfate, whole_rock};
+use crate::{
+    aluminosilicate, metabasite, metamorphic, metapelite, petrology, sulfate, timescale, whole_rock,
+};
 use std::io::{self, BufRead, Write};
 use std::sync::OnceLock;
 
@@ -27,6 +29,28 @@ fn schema(properties: Value) -> Value {
     ])
 }
 
+fn pack_schema(fields: impl IntoIterator<Item = (&'static str, Value)>, keys: &[&str]) -> Value {
+    let properties = Value::object(
+        [
+            ("pack_id", Value::object([("type", "string".into())])),
+            ("version", Value::object([("type", "string".into())])),
+        ]
+        .into_iter()
+        .chain(fields),
+    );
+    let required = ["pack_id", "version"]
+        .into_iter()
+        .chain(keys.iter().copied())
+        .map(Value::from)
+        .collect();
+    Value::object([
+        ("type", "object".into()),
+        ("properties", properties),
+        ("additionalProperties", Value::Bool(false)),
+        ("required", Value::Array(required)),
+    ])
+}
+
 fn tool_list() -> Value {
     let numeric =
         |doc: &str| Value::object([("type", "number".into()), ("description", doc.into())]);
@@ -37,6 +61,81 @@ fn tool_list() -> Value {
     Value::object([("tools", Value::Array(vec![
         tool("list_sources", "List offline scientific layers with publisher links and scope.", schema(Value::object([]))),
         tool("list_atlas_packs", "List the locally registered offline packs and their layer provenance.", schema(Value::object([]))),
+        tool("list_atlas_catalog", "List curated offline packs, their survey or terrain coverage and their source and acquisition links.", schema(Value::object([]))),
+        tool("list_geology_sources", "List public geology and mission data catalogs with coverage, record levels, metadata and import options.", schema(Value::object([]))),
+        tool("researcher_inventory", "Search the frozen Earth and planetary researcher inventory by name, subfield, identifier or rank:N.", schema(Value::object([
+            ("query", Value::object([("type", "string".into())])),
+        ]))),
+        tool("literature_dataset_inventory", "Search publisher-listed dataset DOIs, names, creators, terms and the verified model-use status.", schema(Value::object([
+            ("query", Value::object([("type", "string".into())])),
+        ]))),
+        tool("read_toluca_assays", "Read the cited PANGAEA whole-rock assay rows and original units.", schema(Value::object([
+            ("sample_id", Value::object([("type", "string".into())])),
+        ]))),
+        tool("run_toluca_assay_mixing", "Simulate conservative mixing of two published Toluca whole-rock assays using a fraction between zero and one for the second specimen.", experiment_args(example_schema(crate::toluca_mixing::FORMAT, "reference_toluca_assay_mixing", &[("first_sample", "string"), ("second_sample", "string"), ("mass_fractions_of_second", "array")], &[]))),
+        tool("read_subsurface_section", "Project installed Earth boreholes along a finite section. Returns source records, reported index lengths or logged runs, and content digests.", pack_schema([
+            ("layer", Value::object([("type", "string".into())])),
+            ("start_latitude", numeric("Start latitude in degrees.")),
+            ("start_longitude", numeric("Start east longitude in degrees.")),
+            ("end_latitude", numeric("End latitude in degrees.")),
+            ("end_longitude", numeric("End east longitude in degrees.")),
+            ("max_offset_m", numeric("Maximum absolute cross-track distance in metres.")),
+        ], &["layer", "start_latitude", "start_longitude", "end_latitude", "end_longitude", "max_offset_m"])),
+        tool("read_atlas_feature", "Read the stored source attributes of one vector feature by original numeric ID.", pack_schema([
+            ("layer", Value::object([("type", "string".into())])),
+            ("feature_id", Value::object([("type", "integer".into())])),
+        ], &["layer", "feature_id"])),
+        tool("read_paper_evidence", "Replay a saved project against installed packs and return the pinned study, local area records, citations, equations and scientific tables.", schema(Value::object([
+            ("project", Value::object([("type", "object".into())])),
+            ("radius_km", numeric("Search radius for area point records in kilometres. The default is 25, with a supported range from 0.1 to 500.")),
+        ]))),
+        tool("read_study_observations", "Inspect local source records by layer at a map anchor. Includes proximity, original units, uncertainty and coverage gaps.", schema(Value::object([
+            ("body", Value::object([("type", "string".into())])),
+            ("site", Value::object([
+                ("type", "object".into()),
+                ("properties", Value::object([
+                    ("latitude", numeric("Latitude in degrees.")),
+                    ("longitude", numeric("East longitude in degrees.")),
+                ])),
+                ("required", Value::Array(vec!["latitude".into(), "longitude".into()])),
+                ("additionalProperties", Value::Bool(false)),
+            ])),
+            ("radius_km", numeric("Point search radius in kilometres. Defaults to 25.")),
+        ]))),
+        tool("preview_study_run", "Prepare the observed input mapping and one water assumption for a saved coupled transect. Returns a plan and its approval digest.", schema(Value::object([
+            ("project", Value::object([("type", "object".into())])),
+            ("water_g_per_100g_dry", numeric("Proposed retained water in grams per 100 grams of dry oxides.")),
+        ]))),
+        tool("execute_study_run", "Run one coupled transect sensitivity only after the user approves the exact preview digest. Returns both projects and the cited comparison.", schema(Value::object([
+            ("project", Value::object([("type", "object".into())])),
+            ("plan", Value::object([("type", "object".into())])),
+            ("approved_plan_sha256", Value::object([("type", "string".into())])),
+        ]))),
+        tool("replay_study_run", "Reopen a saved study receipt against its pinned packs and recompute the comparison.", schema(Value::object([
+            ("receipt", Value::object([("type", "object".into())])),
+        ]))),
+        tool("reconstruct_plate_points", "Reconstruct present-day Earth coordinates with explicit plate IDs and ages in Ma. Returns the frame, model digest and rotation chain for each point.", pack_schema([
+            ("points", Value::object([
+                ("type", "array".into()),
+                ("items", Value::object([
+                    ("type", "object".into()),
+                    ("properties", Value::object([
+                        ("latitude", numeric("Present-day latitude in degrees.")),
+                        ("longitude", numeric("Present-day east longitude in degrees.")),
+                        ("age_ma", numeric("Millions of years before present.")),
+                        ("plate_id", Value::object([("type", "integer".into())])),
+                    ])),
+                    ("required", Value::Array(["latitude", "longitude", "age_ma", "plate_id"].into_iter().map(Value::from).collect())),
+                ])),
+            ])),
+        ], &["points"])),
+        tool("read_plate_topology", "Read a pinned whole-Ma Earth topology. Returns typed boundary and deformation-network counts and optional geometry.", pack_schema([
+            ("age_ma", Value::object([("type", "integer".into())])),
+            ("include_geometry", Value::object([("type", "boolean".into())])),
+        ], &["age_ma"])),
+        tool("earth_timescale", "Read the versioned Earth geological timescale or find the published intervals for an age.", schema(Value::object([
+            ("age_ma", numeric("Optional age in millions of years before present. Omit it to get the full chart.")),
+        ]))),
         tool("inspect_atlas_packs", "Read exact polygon attributes, nearby line or point records, and numerical grid samples from installed packs.", schema(Value::object([
             ("body", Value::object([("type", "string".into()), ("description", "Name of the atlas body.".into())])),
             ("latitude", numeric("Geographic or planetocentric latitude in degrees.")),
@@ -62,15 +161,20 @@ fn tool_list() -> Value {
         tool("reference_metamorphic_path", "Return the mapped Leven Schist Formation path at Glen Roy with a measured modal sample and editable tectonic inputs.", schema(Value::object([]))),
         tool("reference_whole_rock_path", "Return the Glen Roy whole-rock XRF scenario with an editable tectonic pressure–temperature path.", schema(Value::object([]))),
         tool("reference_metapelite_path", "Return an editable whole-rock assay and P–T path with water and iron oxidation controls.", schema(Value::object([]))),
-        tool("reference_metabasite_path", "Return the Acebuches amphibolite experimental pressure and temperature waypoints.", schema(Value::object([]))),
+        tool("reference_metabasite_path", "Return the Acebuches reference or the 16LZWX2 held-out experimental capsule waypoints.", schema(Value::object([
+            ("bulk_reference", Value::object([
+                ("type", "string".into()),
+                ("description", "Either acebuches-amphibolite (default) or eastern-himalaya-16lzwx2.".into()),
+            ])),
+        ]))),
         tool("simulate_calcite", "Integrate a buffered calcite trajectory at 25 degrees Celsius. Uses a fixed pH and ionic strength and returns molal concentrations.", schema(Value::Object(params))),
         tool("run_calcite_experiment", "Compare local water–calcite runs with temperature and optional version-pinned Earth atlas evidence.", experiment_args(experiment_input_schema())),
         tool("run_sulfate_experiment", "Solve aqueous sulfate equilibrium with gypsum, anhydrite, barite and celestite.", experiment_args(example_schema(sulfate::FORMAT, "reference_sulfate_experiment", &[("waters", "array"), ("cases", "array")], &[]))),
         tool("run_trace_petrology_experiment", "Compare batch melting, fractional melting and Rayleigh crystallization using trace chemistry and mineral/melt coefficients.", experiment_args(example_schema(petrology::FORMAT, "reference_trace_petrology_experiment", &[("body", "string"), ("starting_material", "object"), ("partition_data", "array"), ("cases", "array")], &[]))),
         tool("run_metamorphic_path", "Calculate the stable Al₂SiO₅ minerals along a tectonic pressure–temperature path for a mapped formation and measured mineral pool.", experiment_args(example_schema(metamorphic::FORMAT, "reference_metamorphic_path", &[("site", "object"), ("formation", "object"), ("material", "object"), ("tectonics", "object")], &[("steps_per_segment", "integer")]))),
         tool("run_whole_rock_path", "Evaluate stable phase assemblages and mass fractions along a tectonic path for the pinned Glen Roy bulk. Results distinguish reference points, interpolated amounts and mixed-assemblage boundaries.", experiment_args(example_schema(whole_rock::FORMAT, "reference_whole_rock_path", &[("site", "object"), ("formation", "object"), ("bulk_reference", "string"), ("tectonics", "object")], &[("steps_per_segment", "integer")]))),
-        tool("run_metapelite_path", "Minimize Gibbs energy offline for a supplied whole-rock assay, retained water and bulk ferric fraction along pressure–temperature or tectonic knots. Returns modes, oxide balances and numerical diagnostics.", experiment_args(example_schema(metapelite::FORMAT, "reference_metapelite_path", &[("bulk", "object"), ("conditions", "object")], &[("path", "object"), ("tectonics", "object"), ("formation", "object"), ("steps_per_segment", "integer")]))),
-        tool("run_metabasite_path", "Evaluate calibrated amphibole, clinopyroxene and melt fractions along a P–T path for the Acebuches bulk. Returns modes, phase chemistry and reference support.", experiment_args(example_schema(metabasite::FORMAT, "reference_metabasite_path", &[("bulk_reference", "string"), ("path", "object")], &[("steps_per_segment", "integer")]))),
+        tool("run_metapelite_path", "Minimize Gibbs energy offline along pressure–temperature or tectonic knots. Defaults to metapelite-gibbs-minimization/v2. Specify equilibrium_model to choose v1 for archived comparisons.", experiment_args(example_schema(metapelite::FORMAT, "reference_metapelite_path", &[("bulk", "object"), ("conditions", "object")], &[("path", "object"), ("tectonics", "object"), ("formation", "object"), ("steps_per_segment", "integer"), (metapelite::METHOD_FIELD, "string")]))),
+        tool("run_metabasite_path", "Evaluate a pinned amphibolite bulk along a P–T path. Returns phases, mass and volume amounts, chemistry, computational support and matching experimental observations where available.", experiment_args(example_schema(metabasite::FORMAT, "reference_metabasite_path", &[("bulk_reference", "string"), ("path", "object")], &[("steps_per_segment", "integer")]))),
         tool("inspect_calcite", "Read published unit cell vectors in angstroms and symmetry-expanded atom positions.", schema(Value::object([]))),
     ]))])
 }
@@ -154,6 +258,14 @@ pub fn sources() -> Value {
                 "GLiM",
                 "https://doi.org/10.1594/PANGAEA.788537",
                 "Dominant global Earth surface lithology at 0.5 degrees.",
+            ),
+            source(
+                "International Commission on Stratigraphy",
+                "https://stratigraphy.org/chart/",
+                &format!(
+                    "International Chronostratigraphic Chart {}. Versioned Earth age intervals and published boundary uncertainty.",
+                    timescale::chart().edition()
+                ),
             ),
             source(
                 data::BOUNDARY_CREDIT,
@@ -296,10 +408,108 @@ fn value_xyz(value: crate::geometry::Vec3) -> Value {
 fn invoke(name: &str, args: &Value) -> Result<Value, String> {
     match name {
         "list_sources" => Ok(sources()),
+        "list_atlas_catalog" => Ok(Value::object([("packs", packs::catalog::metadata())])),
+        "list_geology_sources" => Ok(Value::object([(
+            "sources",
+            packs::catalog::database_metadata(),
+        )])),
+        "researcher_inventory" => Ok(Value::object([(
+            "researchers",
+            packs::literature::researchers(args.get("query").and_then(Value::text)),
+        )])),
+        "literature_dataset_inventory" => Ok(Value::object([(
+            "datasets",
+            packs::literature::datasets(args.get("query").and_then(Value::text)),
+        )])),
+        "read_toluca_assays" => {
+            crate::toluca_mixing::report(args.get("sample_id").and_then(Value::text))
+        }
+        "run_toluca_assay_mixing" => {
+            let request = args
+                .get("experiment")
+                .cloned()
+                .unwrap_or_else(|| crate::toluca_mixing::preset("AN160", "RAM452"));
+            crate::toluca_mixing::run(&request)
+        }
+        "earth_timescale" => {
+            let age = args
+                .get("age_ma")
+                .map(|_| experiment::number(args, "age_ma"))
+                .transpose()?;
+            timescale::chart().report(age)
+        }
         "list_atlas_packs" => Ok(Value::object([(
             "packs",
             Value::Array(atlas_packs()?.iter().map(Pack::metadata).collect()),
         )])),
+        "read_subsurface_section" => {
+            let pack = requested_pack(args, "Earth borehole pack")?;
+            let layer = experiment::label(args, "layer")?;
+            Ok(packs::subsurface::Section::read(pack, layer, args)?.report())
+        }
+        "read_atlas_feature" => {
+            let pack = requested_pack(args, "atlas pack")?;
+            let id = experiment::number(args, "feature_id")?;
+            if id.fract() != 0.0 || !(0.0..=f64::from(u32::MAX)).contains(&id) {
+                return Err("feature_id must be an unsigned 32-bit integer.".into());
+            }
+            pack.feature(experiment::label(args, "layer")?, id as u32)
+        }
+        "read_paper_evidence" => {
+            let saved = experiment::field(args, "project")?;
+            let packs = atlas_packs()?.iter().collect::<Vec<_>>();
+            let radius = args
+                .get("radius_km")
+                .map(|_| experiment::number(args, "radius_km"))
+                .transpose()?
+                .unwrap_or(crate::project::paper_evidence::DEFAULT_RADIUS_KM);
+            crate::project::paper_evidence::build(saved, &packs, radius)
+        }
+        "read_study_observations"
+        | "preview_study_run"
+        | "execute_study_run"
+        | "replay_study_run" => {
+            use crate::project::study;
+            let packs = atlas_packs()?.iter().collect::<Vec<_>>();
+            match name {
+                "read_study_observations" => study::read(args, &packs),
+                "preview_study_run" => study::approval_preview(
+                    experiment::field(args, "project")?,
+                    experiment::number(args, "water_g_per_100g_dry")?,
+                    &packs,
+                ),
+                "execute_study_run" => study::execute(
+                    experiment::field(args, "project")?,
+                    experiment::field(args, "plan")?,
+                    experiment::label(args, "approved_plan_sha256")?,
+                    &packs,
+                ),
+                _ => study::replay(experiment::field(args, "receipt")?, &packs),
+            }
+        }
+        "reconstruct_plate_points" => {
+            let pack = requested_pack(args, "Earth plate pack")?;
+            let request = Value::object([
+                ("format", packs::plate_model::REQUEST_FORMAT.into()),
+                (
+                    "points",
+                    args.get("points").ok_or("Provide plate points.")?.clone(),
+                ),
+            ]);
+            pack.reconstruction_model()?
+                .reconstruct(&request, pack.content_pin())
+        }
+        "read_plate_topology" => {
+            let pack = requested_pack(args, "Earth plate pack")?;
+            let age = packs::plate_model::integer(args, "age_ma")?;
+            let geometry = match args.get("include_geometry") {
+                None => false,
+                Some(Value::Bool(geometry)) => *geometry,
+                _ => return Err("include_geometry must be a boolean.".into()),
+            };
+            pack.reconstruction_model()?
+                .topology_report(age, geometry, pack.content_pin())
+        }
         "inspect_atlas_packs" => {
             let body = body_arg(args)?;
             let latitude = args
@@ -331,7 +541,13 @@ fn invoke(name: &str, args: &Value) -> Result<Value, String> {
         "reference_metamorphic_path" => parse(metamorphic::EXAMPLE),
         "reference_whole_rock_path" => parse(whole_rock::EXAMPLE),
         "reference_metapelite_path" => parse(metapelite::EXAMPLE),
-        "reference_metabasite_path" => parse(metabasite::EXAMPLE),
+        "reference_metabasite_path" => {
+            let bulk = args
+                .get("bulk_reference")
+                .map(|_| experiment::label(args, "bulk_reference"))
+                .transpose()?;
+            parse(metabasite::reference(bulk)?)
+        }
         "run_calcite_experiment" => invoke_experiment(args, experiment::run_calcite),
         "run_sulfate_experiment" => invoke_experiment(args, sulfate::run),
         "run_trace_petrology_experiment" => invoke_experiment(args, petrology::run),
@@ -469,6 +685,25 @@ pub(crate) fn atlas_packs() -> Result<&'static [Pack], String> {
         })
         .as_deref()
         .map_err(Clone::clone)
+}
+
+fn requested_pack(args: &Value, kind: &str) -> Result<&'static Pack, String> {
+    let (id, version) = (
+        experiment::label(args, "pack_id")?,
+        experiment::label(args, "version")?,
+    );
+    let mut candidates = atlas_packs()?
+        .iter()
+        .filter(|pack| pack.id == id && pack.version == version);
+    let pack = candidates
+        .next()
+        .ok_or_else(|| format!("Register {kind} {id} version {version}."))?;
+    if candidates.next().is_some() {
+        return Err(format!(
+            "More than one pack matches {id} version {version}."
+        ));
+    }
+    Ok(pack)
 }
 
 fn body_arg(args: &Value) -> Result<Body, String> {

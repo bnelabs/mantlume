@@ -3,15 +3,19 @@
 Open Mantlume to see Earth. The other bodies appear in the body selector, and each body has its own applicable map layers.
 
 1. Drag the globe and scroll or use the zoom controls. A click reads the coordinates and bundled map class at that position. Use **Find a place** for a catalogued name, or **Go to coordinates** for an arbitrary latitude and east longitude.
-2. Enable only the layers needed for your question. On Earth, **Plate motion tracks** animates two GPlates reference locations from 0 to 120 Ma. **Geologic units** lets you inspect mapped units on the Moon and Mars.
+2. Enable the layers needed for your question. On Earth, **Plate motion tracks** animates two GPlates reference points from 0 to 120 Ma. Install the optional EarthByte pack to explore resolved topology from 0 to 410 Ma with the **Plate reconstruction** layer. **Geologic units** opens mapped units on the Moon and Mars. [EarthByte pack](Plate-Reconstruction.md)
 3. Open **Simulation** and select **Edit inputs** to enter a carbonate-water scenario. Play the trajectory or use the slider. Positive net dissolution adds dissolved calcium and inorganic carbon. Negative values represent precipitation.
 4. Open **Crystals** to orbit the calcite unit cell or see the carbonate group's geometry. A labeled sketch clarifies atomic identities and coordination.
 
 Use **1**, **2**, **3** and **4** to switch workspaces. **F** opens place search, **0** resets the view, and **Space** starts or pauses the current timeline.
 
-To add publisher geology, import an extracted atlas-pack folder or its manifest. Use **Offline layers** to select source layers and click the map for exact source records. [Pack downloads and loading](Atlas-Packs.md)
+In the local candidate, **Study** or **S** opens the map-led workspace. Import a saved coupled project to review the bound assay, regional observations and modeled section. [Study workspace](Study-Workspace.md)
+
+To add publisher geology, import an extracted atlas-pack folder or its manifest. **Data sources** offers curated packs, direct queries of selected public records, reviewed literature, and dated sample table imports. Use **Manage layers** to choose which installed datasets appear and click the map for exact source records. **Explore planetary imagery** opens close views on the Moon, Mars, Venus, Mercury, Ceres, Vesta and Io. [Pack downloads and loading](Atlas-Packs.md) · [Dates and public databases](Literature-Sources.md)
 
 Use **Simulation → Compare scenarios** or press **C** in the Simulation workspace. Edit and run several cases, carry your current calcite water measurements into the comparison, or choose a built-in example. The same requests work in the CLI and through a connected MCP harness. [Scenario experiments](Scenario-Experiments.md)
+
+Open **Simulation → Amphibolite benchmark** to compare measured and modeled capsule melt with the reported experimental uncertainty. [Experimental conditions and error report](Metabasite.md#independent-16lzwx2-garnet-amphibolite-benchmark)
 
 Choose **Metamorphic pressure–temperature path** and run the Glen Roy example. Read the numbered path on the diagram and compare the stable phases at each waypoint. **Show site in Atlas** centers the globe on the field locality and attaches the run inputs to that point for the session. [Glen Roy inputs and interpretation](Scenario-Experiments.md#formation-bound-metamorphic-path)
 

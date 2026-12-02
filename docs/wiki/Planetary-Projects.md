@@ -1,5 +1,21 @@
 # Apollo 15 and Curiosity projects
 
+## Jezero and Nili Planum
+
+The Jezero pack preserves 1,304 map-unit polygons, 2,496 contacts, 382 linear features and 285 surface features from Sun and Stack's USGS Scientific Investigations Map 3464 at 1:75,000. Each layer retains its original attributes. The recipe converts the original Mars 2000 transverse Mercator features directly to east-positive longitude and latitude. Use **Manage layers** to view the geometry over the orbiter mosaic. The GIS readme reports offsets of about 100–200 m relative to imagery controlled for Mars 2020. [USGS map, GIS archive and readme](https://pubs.usgs.gov/sim/3464/)
+
+Extract `Nili.gdb` from the published `sim3464_database.zip` into the source directory. The archive was last modified 2020-12-03 and is 349,336,873 bytes. Run the GIS preparation tool and verify the new folder before installing it through **Browse atlas packs → Jezero and Nili Planum**.
+
+```sh
+python tools/prepare_atlas.py SOURCE_DIR OUTPUT_DIR tools/recipes/mars-jezero-nili-75k.json
+mantlume atlas verify OUTPUT_DIR --preset mars-jezero-nili-75k
+mantlume atlas inspect OUTPUT_DIR 18.4447 77.4508
+```
+
+**Explore planetary imagery → Mars · Jezero · Perseverance** opens a close view in the 25 cm HiRISE orthomosaic. The geology and the image retain their distinct registrations. **Explore planetary imagery** also opens the 50 cm lunar mosaics around Apollo 15 and 17. [Planetary imagery sources](Data.md#planetary-site-imagery)
+
+## Offline Apollo and Curiosity workflows
+
 Extract the two version 1.0.0 regional packs, register them under **Offline layers**, and use **Import** to open either saved project. Mantlume rechecks the mapped unit and assay, samples the pinned elevation layer at the stated position, and repeats the simulation. The native window centers on the assay. The **Open linked simulation** control gives access to the calculation inputs. [Mantlume 0.2.1 downloads](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1)
 
 | Project | Geological context | Elevation at the assay map location | Chemistry |

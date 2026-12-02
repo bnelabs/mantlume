@@ -1,0 +1,64 @@
+/* DATA DESCRIPTION:
+Citation:	Expedition 313 Scientists (2010): Correlation of seismic sequence boundaries to core surfaces, IODP Hole 313-M0027A [dataset]. PANGAEA, https://doi.org/10.1594/PANGAEA.761245
+Related to:	Mountain, Gregory S; Proust, Jean-Noël; McInroy, Dave; Cotterill, Carol; Expedition 313 Scientists (2010): Proceedings of the Integrated Ocean Drilling Program. Tokyo (Integrated Ocean Drilling Program Management International, Inc.), 313, 885 pp, https://doi.org/10.2204/iodp.proc.313.2010
+Project(s):	Integrated Ocean Drilling Program / International Ocean Discovery Program (IODP) (URI: https://www.iodp.org/)
+Coverage:	LATITUDE: 39.634101 * LONGITUDE: -73.621691
+	DATE/TIME START: 2009-05-01T19:00:00 * DATE/TIME END: 2009-05-01T19:00:00
+	MINIMUM ELEVATION: -33.5 m * MAXIMUM ELEVATION: -33.5 m
+Event(s):	313-M0027A (MAT-1A) * LATITUDE: 39.634101 * LONGITUDE: -73.621691 * DATE/TIME: 2009-05-01T19:00:00 * ELEVATION: -33.5 m * IGSN: https://doi.org/10.58100/IBCR0313RHOV001 * PENETRATION: 631.01 m * RECOVERY: 471.59 m * LOCATION: New Jersey Shallow Shelf * CAMPAIGN: Exp313 (New Jersey Shallow Shelf) * BASIS: Kayd * COMMENT: Drilling Depth Method (DRF): measured by pipe; Drilling Depth Method (DSF): tag sea floor; Core Depth Method (CSF): let overlap if long; Core Depth Method (CCSF): let overlap if long
+Comment:	Notes: GTS = geologic timescale. GTS 2008 = Ogg et al. (2008). Predicted age for BKSA95 (Cande and Kent, 1995) from Monteverde et al. (2008) and Miller et al. (1998). Seismic sequence boundaries from Monteverde et al. (2008), Miller et al. (1998), and Sheridan et al. (2000). Predicted depths based on seismic velocity function. Predicted depth and ages for seismic sequence boundaries MIC3a to o1 from Monteverde et al. (2008) for the pre-Pleistocene and Sheridan et al. (2000) for the Pleistocene. Two predicted depths in two way travel time (TWT) and depth (mbsf) are given, the first from Monteverde et al. (2008) and the second from Mountain et al. (2009). Actual depth and actual core are the best fit to surfaces or other contacts noted in the cores. Preliminary age is derived from "Chronology." MIC = marine isotope chron, MFS = maximum flooding surface, SB = sequence boundary GTS2008 (Ogg et al., 2008), TS = transgressive surface, FS = flooding surface, EOT = Eocene-Oligocene transition. NR = none recovered. USF = upper shoreface, SOT = shoreface-offshore transition.
+Parameter(s):	Age, minimum/young (Age young) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: GTS 2008 (Ma)
+	Age, maximum/old (Age old) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: GTS 2008 (Ma)
+	Age, minimum/young (Age young) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Predicted age BKSA95 (Ma)
+	Age, maximum/old (Age old) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Predicted age BKSA95 (Ma)
+	Boundary description (Bound descr) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Seismic sequence boundaries
+	Two-way traveltime [s] (TWT) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Monteverde (2008) seismic picks
+	Depth comment (Depth comm) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Monteverde (2008) seismic picks (mbsf)
+	Depth comment (Depth comm) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Predicted depth (mbsf), Monteverde (2008) seismic range
+	Depth comment (Depth comm) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Predicted depth (mbsf) Seismic
+	Core (Core) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Predicted core
+	Depth comment (Depth comm) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Actual depth (mbsf)
+	Core (Core) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Actual core, section. interval (cm)
+	Comment (Comment) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html)
+	Age, minimum/young (Age young) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Age derived from age-depth plot (Ma), BKSA95
+	Age, maximum/old (Age old) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Age derived from age-depth plot (Ma), BKSA95
+	Age, minimum/young (Age young) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Age derived from age-depth plot (Ma), GTS 2004
+	Age, maximum/old (Age old) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: Age derived from age-depth plot (Ma), GTS 2004
+	Error (Error) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: from (Ma)
+	Error (Error) * PI: Expedition 313 Scientists (https://www.pangaea.de/ddi?request=iodp-msp/NJSS_staff&title=Expedition+313+Scientists&format=html) * COMMENT: to (Ma)
+License:	Creative Commons Attribution 3.0 Unported (CC-BY-3.0) (URI: https://creativecommons.org/licenses/by/3.0/)
+Size:	331 data points
+*/
+Age young (GTS 2008 (Ma))	Age old (GTS 2008 (Ma))	Age young (Predicted age BKSA95 (Ma))	Age old (Predicted age BKSA95 (Ma))	Bound descr (Seismic sequence boundaries)	TWT [s] (Monteverde (2008) seismic picks)	Depth comm (Monteverde (2008) seismic pic...)	Depth comm (Predicted depth (mbsf), Monte...)	Depth comm (Predicted depth (mbsf) Seismic)	Core (Predicted core)	Depth comm (Actual depth (mbsf))	Core (Actual core, section. interva...)	Comment	Age young (Age derived from age-depth pl...)	Age old (Age derived from age-depth pl...)	Age young (Age derived from age-depth pl...)	Age old (Age derived from age-depth pl...)	Error (from (Ma))	Error (to (Ma))
+		0.035		MIC3a			12	12	5H	10.41	5H-1, 11	Base coarsening up	<0.09					
+		0.055		MIC3c				24	13H	26.38	Base of 14H	Gravel	0.125	0.25				
+		0.07		MIC4			24	36	22R	31.90	19H-1, 56	Based on core	LO Pleistocene?~1 Ma MIC30					
+11.58		11.5		m1	0.118	95	91-95	89-91	47H-48H	96	Top of ?50H-1	Based on log	No data					
+12.85		12.8		m2			91-94	NR										
+13.66		13.6		m3			NR	105-109	Not cored	115	Not cored	Based on log	No data					
+14.11		?14.1		m4	0.178	143	140-143	138-142	53H-54H	~140	Not cored		No data					
+				m4.1							66X-2	Based on core	?13.5		?13.6			
+14.8	15.8	14.8	15.8	m4.5	0.256	210	208-211	210-215	72H-73X	218.39	75X-2, 68	Granulated sand/silty clay	?14.2	14.8	?14.0	15		
+				m5								Merged with m4.5						
+16	16.5	16	16.5	m5.2	0.276	227	226-228	225-230	80R-81R	225	80R-1, 10	Pebbly lag, gamma core minimum; mcd shift	?15.6	16	?15.6	16	14.5	15.5
+				?Unnamed						231.46	Top of 82R-1	Pebbly lag	?15.6	16	<15.6		14.5	15.5
+17.2		17.2		m5.3	0.291	240	239-242	235-240	83R-84R	237.17	83R-2, 127	Sand/tight clay	~16.0		15.7		15.0	15.7
+				MFS/SB						253.21	89R-1, 40							
+				TS						255.16	89R-2, 85							
+				SB ?m5.32		259	258-260			256.19	90R-1, 33	Lag, USF over offshore	~16.3		~16.3		15.8	16.3
+17.6	17.7	17.8	18.2	m5.4	0.338	282	281-284	278-282	97R-98R	271.21	95R-1, 10	SOT over offshore	~17.3		~17.3		16.3	17.8
+				?Unnamed						295.01	102R-2, 105	Erosion surface	~17.8		~17.6		17.2	18.2
+19.2		19.5		m5.45	0.390	329	328-331	325-330	112R-113R	331.90	114R-2, 133.5	Sharp contact; SOT over offshore	~18.3		~18.1		17.3	16.5
+19.3		19.7		m5.47	0.403	342	340-343	335-340	116R-117R	336.06	116R-1, 90	Erosion surface, top glauconite	~18.4		~18.2		17.5	18.5
+19.7		20.1		m5.5				NR										
+				?FS							Top of 121R-1							
+19.8		20.2		m5.6	0.403	347	346-349	345-350	121R-122R	355.53	125R-1, 140	Cemented zone	?20.0	19	19.6	18.7	20.0	18.5
+19.9		20.4		m5.7	0.423	360	359-362	350-360	123R-126R	>361.28	Below 127R-2, 22	Core gap, gamma log kick	?20.0	19	19.6	18.7	20.0	18.5
+				mFS				450-460	158R-160R	465.00	162R	Benthic foraminifers: shallowing						
+20.9	21.4	21.5	22	m5.8	0.546	478	476-480	470-480	164R-166R	487.66/488.87/489.39	Top of 169R-CC/170R-CC, 2/top of 172R	Indurated zone	21.1		20.5		20.5	21.5
+				m6	0.569	501	499-503	475-80	166R-167R	494.87	174R-1, 111	Either base indurated or facies changes/gamma peak pull up; v model hi	22		21.3		21.0	23.0
+		23.5	24	o.5	0.608	540	540-545	540-545	191R-192R	539.51	Top of ?192R	No core surface	24.5		23.8		24.0	27.5
+33.2	34.2	33	34	o1	0.654	587	585-590	585-590	207R-208R	585.48	209R-1, 22	Core pick	29		29.0		28.5	30.0
+				Surface in core						?596.3	?212R-2, 39	Core pick	30.2		30.3		29.0	31.0
+										617.00	?219R-1, 124	Core pick	?					
+				Surface EOT						625.83	223R-1, 93	Core pick	32.8		33.0		32.2	32.8

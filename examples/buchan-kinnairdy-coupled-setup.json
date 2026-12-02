@@ -1,0 +1,63 @@
+{
+  "format": "mantlume-project-setup/1",
+  "title": "West Buchan · Kinnairdy–Maunderlea transect",
+  "body": "Earth",
+  "formation": {
+    "pack": "earth-uk-bgs-625k", "version": "1.0.0",
+    "layer": "bedrock-units", "feature_id": 10489, "unit_code": "SOHI"
+  },
+  "assay": {
+    "pack": "earth-uk-buchan-observations", "version": "1.0.0",
+    "layer": "whole-rock", "feature_id": 23, "sample_id": "43945"
+  },
+  "experiment": {
+    "format": "mantlume-coupled-transect/1",
+    "transect": {
+      "name": "West Buchan · Kinnairdy–Maunderlea",
+      "source": "Pattison and Goldsmith (2022), Fig. 1b and Table S1, https://doi.org/10.6084/m9.figshare.16515396.v1. The map positions use the centres of the reported 100 m British National Grid cells.",
+      "stations": [
+        {"field_id": "43945", "position": {"latitude": 57.5370917, "longitude": -2.6505504}},
+        {"field_id": "07-Bu-12A", "position": {"latitude": 57.5388881, "longitude": -2.6505824}},
+        {"field_id": "43943", "position": {"latitude": 57.5397862, "longitude": -2.6505985}},
+        {"field_id": "07-Bu-13", "position": {"latitude": 57.5958922, "longitude": -2.5646067}}
+      ]
+    },
+    "evidence": [
+      {
+        "pack": "earth-uk-buchan-observations", "version": "1.0.0", "layer": "206pb-238u",
+        "purpose": "West Buchan field context with nearby 07-Bu-12A grain analyses. The authors' combined western and northwestern Buchan monazite result is 467.2 ± 2.1 Ma (Figure S5h), a regional timing constraint."
+      }
+    ],
+    "conditions": {
+      "h2o_g_per_100g_dry": 1.5,
+      "fe3_fraction": 0.22689014604105995,
+      "source": "Water is assumed. Ferric Fe is estimated by difference from 6.72 wt% measured FeO and 9.66 wt% total Fe as Fe2O3. Pattison and Goldsmith Table S3 and Supplementary Document S1 §1.1 discuss the limitations of the Hudson ferrous assay."
+    },
+    "burial_history": {
+      "initial_age_ma": 475.2,
+      "source": "Prescribed depths and times use the regional 467.2 ± 2.1 Ma monazite intercept (https://doi.org/10.1144/jgs2021-040, Fig. S5h) and the c. 460 Ma regional tectonism and cooling (https://doi.org/10.1144/gsjgs.152.2.0383). Neither constrains a specimen-specific path.",
+      "maximum_thermal_step_myr": 0.125,
+      "maximum_equilibrium_step_myr": 0.5,
+      "knots": [
+        {"name": "Start of modeled burial segment", "elapsed_myr": 0, "depth_km": 11.2},
+        {"name": "Maximum overburden", "elapsed_myr": 5.5, "depth_km": 14},
+        {"name": "End of thermal residence", "elapsed_myr": 8, "depth_km": 14},
+        {"name": "End of modeled exhumation segment", "elapsed_myr": 15.2, "depth_km": 11.1}
+      ]
+    },
+    "overburden": {
+      "source": "Assumed densities and depth chosen within the 0.35–0.40 GPa field estimate for western Buchan staurolite–andalusite schists (Pattison and Goldsmith, Fig. 16c).",
+      "layers": [{"base_km": 10, "density_kg_m3": 2700}, {"base_km": 24, "density_kg_m3": 2800}]
+    },
+    "thermal_column": {
+      "source": "Scenario geometry, heat production and boundary chosen to sample the study's approximate 550 °C regional staurolite–andalusite conditions. Same conduction and advection equations as the Whetstone Lake scenario, https://doi.org/10.1093/petrology/25.4.894.",
+      "depth_km": 24, "cells": 96, "conductivity_w_m_k": 2.65, "volumetric_heat_capacity_j_m3_k": 2800000,
+      "surface_temperature_c": 15, "base_temperature_c": 925, "surface_heat_production_uw_m3": 0.7,
+      "heat_production_scale_km": 9
+    },
+    "extraction": {
+      "source": "Scenario escape coefficients for equilibrated free fluid and liquid. Sample permeability, retained water and local drainage rates are unreported.",
+      "fluid_rate_per_myr": 0.045, "melt_rate_per_myr": 0.18
+    }
+  }
+}

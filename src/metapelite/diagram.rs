@@ -1,8 +1,9 @@
 //! Sampled pressure–temperature sections at fixed water and oxidation.
 
-use super::{Bulk, MODEL, Point, RESULT_FORMAT, solve_points};
+use super::{Bulk, Point, RESULT_FORMAT, model, parse_model, solve_points};
 use crate::experiment::{field, label, number};
 use crate::json::Value;
+use crate::scalar_math::ScalarMath;
 
 const METHOD: &str = "metapelite-rectangular-sampling/v1";
 pub(crate) const PRESSURE_NODES: usize = 11;
@@ -13,6 +14,7 @@ const THRESHOLD_MARGIN_WT_PERCENT: f64 = 0.02;
 #[derive(Clone)]
 pub(crate) struct Diagram {
     request: Value,
+    math: ScalarMath,
     pub(crate) assay_id: String,
     pub(crate) pressure_gpa: [f64; PRESSURE_NODES],
     pub(crate) temperature_c: [f64; TEMPERATURE_NODES],
@@ -269,6 +271,7 @@ impl Diagram {
         }
         Ok(Self {
             request: field(result, "request")?.clone(),
+            math: parse_model(label(result, "model")?)?,
             assay_id: label(field(result, "bulk")?, "id")?.to_owned(),
             pressure_gpa,
             temperature_c,
@@ -299,25 +302,30 @@ impl Diagram {
                 })
             })
             .collect();
-        let nodes = solve_points(super::Calibration::get()?, &bulk.fractions, &points)?
-            .into_iter()
-            .map(|result| match result {
-                Ok(solution) => Node {
-                    phases: solution
-                        .phases
-                        .into_iter()
-                        .map(|phase| (phase.code, phase.fraction * 100.0))
-                        .collect(),
-                    search_limit: solution.refinement_limit,
-                    error: None,
-                },
-                Err(error) => Node {
-                    phases: vec![],
-                    search_limit: false,
-                    error: Some(error),
-                },
-            })
-            .collect();
+        let nodes = solve_points(
+            super::Calibration::get()?,
+            &bulk.fractions,
+            &points,
+            self.math,
+        )?
+        .into_iter()
+        .map(|result| match result {
+            Ok(solution) => Node {
+                phases: solution
+                    .phases
+                    .into_iter()
+                    .map(|phase| (phase.code, phase.fraction * 100.0))
+                    .collect(),
+                search_limit: solution.refinement_limit,
+                error: None,
+            },
+            Err(error) => Node {
+                phases: vec![],
+                search_limit: false,
+                error: Some(error),
+            },
+        })
+        .collect();
         Ok(Section { nodes })
     }
 
@@ -329,7 +337,7 @@ impl Diagram {
         Ok(Value::object([
             ("format", "mantlume-metapelite-diagram-result/1".into()),
             ("method", METHOD.into()),
-            ("model", MODEL.into()),
+            ("model", model(self.math).into()),
             ("app_version", env!("CARGO_PKG_VERSION").into()),
             ("thermodynamics", calibration.provenance.clone()),
             ("path_request", self.request.clone()),

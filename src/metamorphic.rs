@@ -202,6 +202,7 @@ struct Segment<'a> {
     knots: &'a [Knot<'a>],
     start_c: f64,
     thermal: Option<&'a Thermal>,
+    math: crate::scalar_math::ScalarMath,
 }
 
 impl Segment<'_> {
@@ -221,7 +222,7 @@ impl Segment<'_> {
             * (self.knots[1].depth_km - self.knots[0].depth_km)
             * fraction;
         let duration = fraction * self.duration() / thermal.relaxation_myr;
-        let relaxation = -(-duration).exp_m1();
+        let relaxation = -self.math.exp_m1(-duration);
         let ramp = if duration < 1e-4 {
             duration * (0.5 - duration / 6.0 + duration * duration / 24.0)
         } else {
@@ -241,7 +242,8 @@ impl Segment<'_> {
                 / self.duration();
             let decay_at_extreme = -slope / (initial_rate - slope);
             if (0.0..1.0).contains(&decay_at_extreme) && decay_at_extreme > 0.0 {
-                let fraction = -thermal.relaxation_myr * decay_at_extreme.ln() / self.duration();
+                let fraction =
+                    -thermal.relaxation_myr * self.math.ln(decay_at_extreme) / self.duration();
                 if fraction < 1.0 {
                     extreme = self.temperature_at(fraction);
                 }
@@ -282,6 +284,13 @@ impl PathFrame<'_> {
 }
 
 pub(crate) fn trajectory(request: &Value) -> Result<(Vec<PathFrame<'_>>, &'static str), String> {
+    trajectory_with_math(request, crate::scalar_math::ScalarMath::Legacy)
+}
+
+pub(crate) fn trajectory_with_math(
+    request: &Value,
+    math: crate::scalar_math::ScalarMath,
+) -> Result<(Vec<PathFrame<'_>>, &'static str), String> {
     let path = Path::parse(field(request, "tectonics")?)?;
     let steps = request.get("steps_per_segment").map_or(Ok(24.0), |_| {
         bounded(request, "steps_per_segment", 4.0, 64.0)
@@ -300,6 +309,7 @@ pub(crate) fn trajectory(request: &Value) -> Result<(Vec<PathFrame<'_>>, &'stati
             knots,
             start_c,
             thermal: path.thermal.as_ref(),
+            math,
         };
         segment.check_temperature()?;
         let first_step = usize::from(index > 0);

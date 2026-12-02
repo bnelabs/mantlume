@@ -1,13 +1,22 @@
 //! Formation, assay and simulation provenance for a restorable offline project.
 
+pub(crate) mod paper_evidence;
+pub(crate) mod study;
+pub(crate) mod transect_csv;
+mod upgrade;
+pub(crate) use upgrade::upgrade_model;
+
 use crate::data::Body;
 use crate::experiment::{self, Reference, feature_id, field, fields, label};
 use crate::json::Value;
 use crate::packs::{Dataset, Kind, Pack};
+use crate::scalar_math::ScalarMath;
 use crate::{mars_norm, metapelite, petrology};
+use std::collections::BTreeMap;
 use std::path::Path;
 
-pub(crate) const FORMAT: &str = "mantlume-project/1";
+const LEGACY_FORMAT: &str = "mantlume-project/1";
+const FORMAT: &str = "mantlume-project/2";
 pub(crate) const SETUP_FORMAT: &str = "mantlume-project-setup/1";
 const ASSAY_FORMAT: &str = "mantlume-assay/1";
 const FILE_LIMIT: u64 = 64_000_000;
@@ -217,7 +226,7 @@ fn with_selected_assay(
     Ok(Value::Object(request))
 }
 
-pub(crate) fn create(setup: &Value, installed: &[&Pack]) -> Result<Value, String> {
+fn setup_body(setup: &Value) -> Result<Body, String> {
     fields(
         setup,
         "project setup",
@@ -236,10 +245,20 @@ pub(crate) fn create(setup: &Value, installed: &[&Pack]) -> Result<Value, String
     }
     label(setup, "title")?;
     let name = label(setup, "body")?;
-    let body = Body::ALL
+    Body::ALL
         .into_iter()
         .find(|body| body.name().eq_ignore_ascii_case(name))
-        .ok_or_else(|| format!("Unknown atlas body {name}."))?;
+        .ok_or_else(|| format!("Unknown atlas body {name}."))
+}
+
+struct Bindings {
+    request: Value,
+    formation: Value,
+    assay: Value,
+    terrain: Option<Value>,
+}
+
+fn bind(setup: &Value, body: Body, installed: &[&Pack]) -> Result<Bindings, String> {
     let unit = field(setup, "formation")?;
     let (site, assay_record) = bind_assay(field(setup, "assay")?, body, installed)?;
     let coordinate = experiment::locate(&site)?;
@@ -269,40 +288,169 @@ pub(crate) fn create(setup: &Value, installed: &[&Pack]) -> Result<Value, String
             ]))
         })
         .transpose()?;
-    let result = experiment::run(&request, installed.iter().copied())?;
-    let mut document = Value::object([
-        ("format", FORMAT.into()),
-        ("setup", setup.clone()),
-        ("formation", formation),
-        ("assay", assay_record),
-        ("simulation", result),
-    ]);
-    if let (Some(terrain), Value::Object(document)) = (terrain, &mut document) {
-        document.insert("terrain".into(), terrain);
-    }
-    Ok(document)
+    Ok(Bindings {
+        request,
+        formation,
+        assay: assay_record,
+        terrain,
+    })
 }
 
-fn matches_simulation(expected: &Value, actual: &Value) -> bool {
-    match (expected, actual) {
-        (Value::Number(a), Value::Number(b)) => {
-            (a - b).abs() <= SIMULATION_TOLERANCE * (1.0 + a.abs().max(b.abs()))
+impl Bindings {
+    fn document(self, setup: &Value, result: Value, pins: Option<Value>) -> Value {
+        let format = if pins.is_some() {
+            FORMAT
+        } else {
+            LEGACY_FORMAT
+        };
+        let mut document = BTreeMap::from([
+            ("format".into(), format.into()),
+            ("setup".into(), setup.clone()),
+            ("formation".into(), self.formation),
+            ("assay".into(), self.assay),
+            ("simulation".into(), result),
+        ]);
+        if let Some(terrain) = self.terrain {
+            document.insert("terrain".into(), terrain);
         }
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| matches_simulation(a, b))
+        if let Some(pins) = pins {
+            document.insert("pack_pins".into(), pins);
         }
-        (Value::Object(a), Value::Object(b)) => {
-            a.len() == b.len()
-                && a.iter().all(|(key, value)| {
-                    b.get(key)
-                        .is_some_and(|other| matches_simulation(value, other))
-                })
-        }
-        _ => expected == actual,
+        Value::Object(document)
     }
+}
+
+fn pack_pins(setup: &Value, body: Body, installed: &[&Pack]) -> Result<Value, String> {
+    let evidence = experiment::observation_references(field(setup, "experiment")?)?;
+    let selections = [
+        Some(field(setup, "assay")?),
+        Some(field(setup, "formation")?),
+        setup.get("terrain"),
+    ];
+    let mut packs = BTreeMap::new();
+    for selection in selections.into_iter().flatten().chain(evidence) {
+        let reference = Reference::resolve(selection, installed, body)?;
+        let pack = reference.pack;
+        packs.insert((pack.id.as_str(), pack.version.as_str()), pack);
+    }
+    Ok(Value::Array(
+        packs
+            .into_values()
+            .map(|pack| pack.content_pin().clone())
+            .collect(),
+    ))
+}
+
+pub(crate) fn create(setup: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    let template = field(setup, "experiment")?;
+    if metapelite::uses_model(label(template, "format")?) {
+        let math = metapelite::select_model(template, None)?;
+        return create_pinned(&with_method(setup, math)?, installed);
+    }
+    create_pinned(setup, installed)
+}
+
+fn with_method(setup: &Value, math: ScalarMath) -> Result<Value, String> {
+    let Value::Object(mut setup) = setup.clone() else {
+        return Err("Supply a project setup object.".into());
+    };
+    let Some(Value::Object(experiment)) = setup.get_mut("experiment") else {
+        return Err("Supply a simulation request object.".into());
+    };
+    experiment.insert(
+        metapelite::METHOD_FIELD.into(),
+        metapelite::model(math).into(),
+    );
+    Ok(Value::Object(setup))
+}
+
+fn create_pinned(setup: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    let body = setup_body(setup)?;
+    let bindings = bind(setup, body, installed)?;
+    let pins = pack_pins(setup, body, installed)?;
+    let result = experiment::run(&bindings.request, installed.iter().copied())?;
+    Ok(bindings.document(setup, result, Some(pins)))
+}
+
+fn object_difference(
+    expected: &BTreeMap<String, Value>,
+    actual: &BTreeMap<String, Value>,
+    tolerance: f64,
+    ignored: &[&str],
+) -> Option<String> {
+    let keys = expected
+        .keys()
+        .chain(actual.keys().filter(|key| !expected.contains_key(*key)));
+    for key in keys.filter(|key| !ignored.contains(&key.as_str())) {
+        if let Some(path) = difference(expected.get(key), actual.get(key), tolerance) {
+            return Some(format!(
+                "/{}{path}",
+                key.replace('~', "~0").replace('/', "~1")
+            ));
+        }
+    }
+    None
+}
+
+fn difference(expected: Option<&Value>, actual: Option<&Value>, tolerance: f64) -> Option<String> {
+    match (expected, actual) {
+        (Some(Value::Number(a)), Some(Value::Number(b)))
+            if (a - b).abs() <= tolerance * (1.0 + a.abs().max(b.abs())) =>
+        {
+            None
+        }
+        (Some(Value::Array(a)), Some(Value::Array(b))) => {
+            (0..a.len().max(b.len())).find_map(|index| {
+                difference(a.get(index), b.get(index), tolerance)
+                    .map(|path| format!("/{index}{path}"))
+            })
+        }
+        (Some(Value::Object(a)), Some(Value::Object(b))) => object_difference(a, b, tolerance, &[]),
+        _ if expected == actual => None,
+        _ => Some(String::new()),
+    }
+}
+
+fn verify_pack_pins(expected: &Value, actual: &Value) -> Result<(), String> {
+    let (Value::Array(expected), Value::Array(actual)) = (expected, actual) else {
+        return Err("The saved project needs a pack_pins array.".into());
+    };
+    if expected.len() != actual.len() {
+        return Err(
+            "The pack_pins array must cover every pack referenced by the project setup.".into(),
+        );
+    }
+    for (expected, actual) in expected.iter().zip(actual) {
+        if let Some(path) = difference(Some(expected), Some(actual), 0.0) {
+            let id = label(actual, "id")?;
+            let version = label(actual, "version")?;
+            return Err(format!(
+                "Pack {id} version {version} differs from the saved content pin at {path}."
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn reopen(saved: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    replay(saved, installed, false)
+}
+
+pub(crate) fn migrate(saved: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    replay(saved, installed, true)
+}
+
+fn saved_math(request: &Value, result: &Value) -> Result<Option<ScalarMath>, String> {
+    let key = match label(request, "format")? {
+        metapelite::FORMAT => "model",
+        metapelite::coupled::FORMAT => metapelite::METHOD_FIELD,
+        _ => return Ok(None),
+    };
+    let model = label(result, key)?;
+    metapelite::parse_model(model).map(Some)
+}
+
+fn replay(saved: &Value, installed: &[&Pack], migrate: bool) -> Result<Value, String> {
     fields(
         saved,
         "saved project",
@@ -313,38 +461,75 @@ pub(crate) fn reopen(saved: &Value, installed: &[&Pack]) -> Result<Value, String
             "assay",
             "terrain",
             "simulation",
+            "pack_pins",
         ],
     )?;
-    if label(saved, "format")? != FORMAT {
-        return Err(format!("Use a saved {FORMAT} file."));
+    let expected_pins = match label(saved, "format")? {
+        LEGACY_FORMAT if saved.get("pack_pins").is_none() => None,
+        LEGACY_FORMAT => return Err(format!("Use {FORMAT} for a project with pack_pins.")),
+        FORMAT => Some(field(saved, "pack_pins")?),
+        format => {
+            return Err(format!(
+                "Unsupported project format {format}. Supported editions are {LEGACY_FORMAT} and {FORMAT}."
+            ));
+        }
+    };
+    let setup = field(saved, "setup")?;
+    let body = setup_body(setup)?;
+    let pins = (expected_pins.is_some() || migrate)
+        .then(|| pack_pins(setup, body, installed))
+        .transpose()?;
+    if let (Some(expected), Some(actual)) = (expected_pins, &pins) {
+        verify_pack_pins(expected, actual)?;
     }
-    let actual = create(field(saved, "setup")?, installed)?;
-    if saved.get("terrain") != actual.get("terrain") {
-        return Err("The pinned terrain sample differs from the saved project.".into());
-    }
-    for (key, message) in [
-        (
-            "formation",
-            "The pinned survey record differs from the saved project.",
-        ),
-        (
-            "assay",
-            "The pinned assay record differs from the saved project.",
-        ),
+    let bindings = bind(setup, body, installed)?;
+    for (key, record, name) in [
+        ("terrain", bindings.terrain.as_ref(), "terrain sample"),
+        ("formation", Some(&bindings.formation), "survey record"),
+        ("assay", Some(&bindings.assay), "assay record"),
     ] {
-        if field(saved, key)? != field(&actual, key)? {
-            return Err(message.into());
+        if let Some(path) = difference(saved.get(key), record, 0.0) {
+            return Err(format!(
+                "The pinned {name} differs from the saved project at /{key}{path}."
+            ));
         }
     }
-    let result = |project: &Value| {
-        let Value::Object(mut result) = field(project, "simulation")?.clone() else {
-            return Err("Provide a saved simulation result.".to_owned());
-        };
-        result.remove("app_version");
-        Ok(Value::Object(result))
+    let saved_result = field(saved, "simulation")?;
+    let Value::Object(expected) = saved_result else {
+        return Err("Provide a saved simulation result.".into());
     };
-    if !matches_simulation(&result(saved)?, &result(&actual)?) {
-        return Err("The simulation differs from the saved project. Check its recorded model and app version.".into());
+    let math = saved_math(&bindings.request, saved_result)?;
+    let result = experiment::replay_with_math(&bindings.request, installed.iter().copied(), math)?;
+    let Value::Object(actual) = &result else {
+        return Err("Expected a replayed simulation result.".into());
+    };
+    for key in [
+        "format",
+        "model",
+        "equilibrium_model",
+        "thermal_method",
+        "volume_method",
+        "phase_volume_method",
+        "algorithm",
+    ] {
+        if expected.get(key) != actual.get(key) {
+            return Err(format!(
+                "The simulation contract differs at /simulation/{key}. Use the recorded model and algorithm versions."
+            ));
+        }
     }
-    Ok(actual)
+    for key in ["observations", "evidence"] {
+        if let Some(path) = difference(expected.get(key), actual.get(key), SIMULATION_TOLERANCE) {
+            return Err(format!(
+                "The pinned experiment evidence differs from the saved project at /simulation/{key}{path}."
+            ));
+        }
+    }
+    if let Some(path) = object_difference(expected, actual, SIMULATION_TOLERANCE, &["app_version"])
+    {
+        return Err(format!(
+            "The simulation differs from the saved project at /simulation{path}."
+        ));
+    }
+    Ok(bindings.document(setup, result, pins))
 }

@@ -57,7 +57,9 @@ For a given free sulfate molality, each metal is either exhausted in the dissolv
 
 ## Plate trajectories and spatial interpretation
 
-The reconstruction uses two control points queried from GPlates' `ZAHIROVIC2022` model, every 20 Ma from 0 through 120 Ma. Great-circle interpolation fills the intervals. The result shows modeled point motion against a present-day background. A plate polygon, past coastline or time-varying lithology requires time-aware source geometry and its rotation hierarchy. [GPlates model inventory](https://gwsdoc.gplates.org/models/)
+Without the optional model pack, the globe can show two control points queried from GPlates' `ZAHIROVIC2022` model, every 20 Ma from 0 through 120 Ma. Great-circle interpolation fills the intervals. The result shows illustrative point motion against a present-day background. [GPlates model inventory](https://gwsdoc.gplates.org/models/)
+
+A 2026-12-02 comparison with the public GPlates service matched all 14 bundled published points. At intervening 10 Ma reference ages, the largest great-circle differences were about 157 km for the Cape Town track at 70 Ma and 121 km for the Sydney track at 10 Ma. The optional EarthByte 3.0 pack supplies versioned finite poles, topology with source IDs from present to 410 Ma, and a numerical comparison against PyGPlates. [GPlates point query](https://gwsdoc.gplates.org/reconstruction/reconstruct-points/) · [Offline plate reconstruction](Plate-Reconstruction.md)
 
 ## Formation-bound metamorphic path
 
@@ -107,6 +109,12 @@ Validation compared 80 direct MAGEMin equilibria for the published Glen Roy mean
 
 The [Whetstone Lake field comparison](Whetstone-Lake.md) runs separate XRF and thin-section-derived bulk compositions against published specimen observations.
 
+### Model versions for reproducible calculations
+
+New requests default to `metapelite-gibbs-minimization/v2`. The phase activity logarithms use binary64 range reduction and the 13 odd terms of the logarithm series through degree 25. The tectonic thermal relaxation and linked column use reduced degree-16 Taylor evaluations for the exponential, with a small-argument series for its difference from one. Both use fixed evaluation order and a two-part value of log(2). These calculations keep the same phase library, physical inputs, and search and replay tolerances as v1. The coupled and thermal methods identify the v2 arithmetic in their output. The volume derivative retains its original formula identifier. [Logarithm series](https://dlmf.nist.gov/4.6.E4) · [Exponential series](https://dlmf.nist.gov/4.2.E19) · [Rust system floating-point functions](https://doc.rust-lang.org/std/primitive.f64.html#method.ln)
+
+For v2 project evidence, nearest-point and nearest-line queries evaluate the latitude cosine with a degree-20 series over ±90° and use the square root of the summed planar squares. The geographic approximation and search radius are the same. This fixes the arithmetic used for proximity metadata in the replay document. Legacy v1 uses system floating-point functions, whose final digits can vary with the math library. Numerical branches in the phase search can magnify those differences. An explicit model upgrade recalculates the project and provides a digest-based comparison. The existing 80 independent MAGEMin controls pass the phase agreement and mass-balance checks with v2. [Numerical and migration verification](Compatibility.md#cross-platform-scientific-replay)
+
 ### Sampled pressure–temperature diagrams
 
 `metapelite-rectangular-sampling/v1` evaluates an 11-pressure by 17-temperature grid around the path. It extends 0.12 GPa and 45 °C past the path extrema where the calibration permits. Independent calculations use the path water and ferric fraction, water varied by ±1 g per 100 g dry, and ferric fraction varied by ±0.05 at fixed total Fe. The sweep values are clipped to the allowed input bounds and duplicated endpoints are omitted.
@@ -117,7 +125,7 @@ The calibration workflow runs separately from the Rust app. Build `tools/sample_
 
 ## Metabasite equilibrium
 
-The calibrated Acebuches amphibolite grid stores 385 reference equilibria with amphibole, augitic clinopyroxene and silicate melt as permitted by pressure and temperature. The comparison records published phase appearance, mineral compositions and melt amounts with their discrepancies. [Model domain and capsule verification](Metabasite.md)
+The calibrated Acebuches amphibolite grid stores 385 reference equilibria with amphibole, augitic clinopyroxene and silicate melt as permitted by pressure and temperature. The independent 16LZWX2 grid adds 41 equilibria at 1.50 GPa and records held-out comparisons of phase appearance, chemistry and melt. The 16LZWX2 pressure is above the solution model's published calibration range. [Model domain and capsule verification](Metabasite.md)
 
 ## Coupled burial and phase extraction
 

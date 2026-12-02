@@ -1,0 +1,369 @@
+{
+  "format": "mantlume-release-data-sources/1",
+  "snapshot": "0.9.0-alpha.6",
+  "review_date": "2026-12-02",
+  "sources": [
+    {
+      "id": "mantlume-icon",
+      "citation": "Original Mantlume app artwork",
+      "terms": "Project artwork",
+      "status": "project-artwork",
+      "distribution_notes": "Generated for Mantlume. The package derives the macOS icon sizes from this source PNG.",
+      "references": [],
+      "files_sha256": {
+        "assets/mantlume-icon.png": "e90cc3d0dfd3292bee7ce3e351357b478ba0fb78658e3b8c7e8de97c2de22246"
+      }
+    },
+    {
+      "id": "ics-2026-06",
+      "citation": "International Commission on Stratigraphy, International Chronostratigraphic Chart, edition 2026/06",
+      "terms": "CC BY 4.0",
+      "status": "confirmed",
+      "distribution_notes": "English units, numeric boundaries, notes and colors converted from pinned RDF to the atlas timeline.",
+      "references": [
+        "https://github.com/i-c-stratigraphy/chart/tree/6c565a046be6b2e8e9a9a7c59251e8c4991bd1af",
+        "https://creativecommons.org/licenses/by/4.0/"
+      ],
+      "files_sha256": {
+        "assets/earth-timescale-ics-2026-06.json": "172ea47095da672006239d2adaa9d929da23551599193c57c8de7dfe90f02074"
+      }
+    },
+    {
+      "id": "iodp-313-pangaea",
+      "citation": "Expedition 313 Scientists (2010), New Jersey Shallow Shelf core summaries and correlations of seismic sequence boundaries to core surfaces, PANGAEA",
+      "terms": "CC BY 3.0",
+      "status": "confirmed",
+      "distribution_notes": "Six unmodified publisher TSV exports. Mantlume derives run bottoms from reported top and drilled length and plots only single unqualified boundary depths. Original recorded depth notation and cells remain inspectable.",
+      "references": [
+        "https://doi.org/10.1594/PANGAEA.753971",
+        "https://doi.org/10.1594/PANGAEA.753972",
+        "https://doi.org/10.1594/PANGAEA.753973",
+        "https://doi.org/10.1594/PANGAEA.757360",
+        "https://doi.org/10.1594/PANGAEA.761245",
+        "https://doi.org/10.1594/PANGAEA.761248",
+        "https://creativecommons.org/licenses/by/3.0/"
+      ],
+      "files_sha256": {
+        "assets/iodp313/753971.tab": "57dd79f856765119bfeff20c55a34dab01c747c76b4cfbd9466f7fb9e455c4a5",
+        "assets/iodp313/753972.tab": "08ecff25eb50d2f348d36d2ee75b1f5baf81eeff9b0eb488ccdf736dc6d81be9",
+        "assets/iodp313/753973.tab": "777b96e23d31867e7b00416236ecb4f69b2dc1c382d4f16d3e8af72ae3c8c790",
+        "assets/iodp313/757360.tab": "ab3cb7c32fbc654d0665c440d3c119ed47cafa9791fd502f6ee93430bec7f120",
+        "assets/iodp313/761245.tab": "4397b7c5daa78ba8ba93e1d576c27a29aabba715ff2d40fefb861deb24894776",
+        "assets/iodp313/761248.tab": "862e11d91d43bf0fb8726f4dfab937aa3664e03629a5d00a9b9d5c869b59d351"
+      }
+    },
+    {
+      "id": "earth-blue-marble",
+      "citation": "NASA Earth Observatory, Blue Marble Next Generation July 2004, including GEBCO_08 relief displays",
+      "terms": "NASA media guidelines and credited source terms",
+      "status": "publisher-terms",
+      "distribution_notes": "Carry the NASA and GEBCO_08 product credit in the world overview and release materials.",
+      "references": [
+        "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
+        "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      ],
+      "files_sha256": {
+        "assets/earth.jpg": "85a24885616097b5e06532b7d8e30fa5d749a782e70ea55971dd8539a0899206",
+        "assets/topography.jpg": "97828a87bcb6549a527232455e478c5f9e4556f761b37d620a46446da17593ab",
+        "assets/bathymetry.jpg": "d2e5de09ccd154fdde4f8c45473f311b12230b0d998a19b0cdc042833f0e963e"
+      }
+    },
+    {
+      "id": "lro-viking-magellan-galileo",
+      "citation": "NASA SVS LRO CGI Moon Kit, NASA/JPL/USGS Viking and Magellan textures, and USGS/JPL Io B",
+      "terms": "Product-specific NASA, USGS and partner terms",
+      "status": "publisher-terms",
+      "distribution_notes": "Preserve the credit of each source mosaic and the transformations documented in the data inventory.",
+      "references": [
+        "https://svs.gsfc.nasa.gov/4720/",
+        "https://science.nasa.gov/3d-resources/mars/",
+        "https://science.nasa.gov/3d-resources/venus/",
+        "https://science.nasa.gov/3d-resources/jupiter-io-b/"
+      ],
+      "files_sha256": {
+        "assets/moon.jpg": "341cb2dc64aac4b5427be56b219321d726c9e884cacb11f3e253765ea20ef394",
+        "assets/mars.jpg": "12ec6bf02ebd42a246edc778cb2ce8c595b4d9f0892badf0bfff8abb2303c780",
+        "assets/venus.jpg": "e395bced59e95339efbdd002d4a0bbbf81fe323a6694f3a4039120560c80e789",
+        "assets/io.jpg": "71c574f74555552fa4bec70931e954c6139d3489df825c9edf40213d49cba132"
+      }
+    },
+    {
+      "id": "trek-mdis-dawn",
+      "citation": "USGS MESSENGER MDIS and NASA/DLR Dawn FC HAMO products via NASA Trek",
+      "terms": "Product-specific mission and partner terms",
+      "status": "review",
+      "distribution_notes": "The native overviews are stitched derivatives. Confirm the precise credits and reuse terms of the two Dawn products with the contributing provider.",
+      "references": [
+        "https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=mercury",
+        "https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=ceres",
+        "https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=vesta",
+        "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      ],
+      "files_sha256": {
+        "assets/mercury.jpg": "fad24fd209c6996c1e09910400d47e7a589c090c26f06564e6e9121f0183a155",
+        "assets/ceres.jpg": "03a41d782c7af2792152efa56b13365a3e3b2640d2b7e9db432c5784abcbd84d",
+        "assets/vesta.jpg": "13031bfed7aebb9602275d61d1650dc0b99cc60f9431a00d2dd03610c095ec6d"
+      }
+    },
+    {
+      "id": "glim-2012",
+      "citation": "Hartmann and Moosdorf, Global Lithological Map, 0.5-degree dominant-class grid",
+      "terms": "CC BY 3.0",
+      "status": "confirmed",
+      "distribution_notes": "Credit the original authors and identify the compact local class array as an adaptation.",
+      "references": [
+        "https://doi.org/10.1594/PANGAEA.788537",
+        "https://epic.awi.de/id/eprint/31092/"
+      ],
+      "files_sha256": {
+        "assets/glim.bin": "01225f0c88b7b42a9898169a58d16953e1355ce458bb545356a28fe4d9cf12f8"
+      }
+    },
+    {
+      "id": "bird-pb2002",
+      "citation": "Peter Bird PB2002 via Hugo Ahlenius and csterling's data conversion",
+      "terms": "ODC Attribution 1.0 from the referenced distribution",
+      "status": "confirmed",
+      "distribution_notes": "Carry the attribution and source licence of the converted line collection.",
+      "references": [
+        "https://doi.org/10.1029/2001GC000252",
+        "https://github.com/fraxen/tectonicplates",
+        "https://opendatacommons.org/licenses/by/1-0/"
+      ],
+      "files_sha256": {
+        "assets/plate-boundaries.txt": "f464a72786efda20e7b981d57d0a9b8b88b264d0d59e1151515d448d0ebbf222"
+      }
+    },
+    {
+      "id": "gplates-control-tracks",
+      "citation": "GPlates public ZAHIROVIC2022 reconstruction tool, two point tracks",
+      "terms": "Cited model results",
+      "status": "publisher-terms",
+      "distribution_notes": "The coarse reference tracks remain associated with the source model and query. The separately versioned EarthByte pack uses its own explicit data licence.",
+      "references": [
+        "https://gwsdoc.gplates.org/models/",
+        "https://gwsdoc.gplates.org/reconstruction/reconstruct-points/"
+      ],
+      "files_sha256": {
+        "assets/plate-history.csv": "1745653162c2a8152b6cb99de0901604f465df486fc3a90f1c9737ed044069aa"
+      }
+    },
+    {
+      "id": "earth-observation-catalogs",
+      "citation": "USGS ComCat calendar-2025 events and NOAA NCEI Significant Volcanic Eruptions",
+      "terms": "U.S. federal source guidance and source-specific credits",
+      "status": "publisher-terms",
+      "distribution_notes": "Keep event IDs, coverage and attribution with the selected observations.",
+      "references": [
+        "https://earthquake.usgs.gov/fdsnws/event/1/",
+        "https://www.ncei.noaa.gov/products/natural-hazards/volcanoes",
+        "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+      ],
+      "files_sha256": {
+        "assets/earthquakes.csv": "e2b00c9782056cabf4496de00e6fdedb7b432cf1fcba7abe5e725eaad8c1bc9a",
+        "assets/volcanoes.tsv": "5d9be15e63e1bf13782715b322e53561fd45d03e6779e5205c707841ba6e3378"
+      }
+    },
+    {
+      "id": "planetary-gis-and-names",
+      "citation": "USGS Unified Geologic Map of the Moon v2, USGS SIM 3292, and IAU nomenclature via the USGS Gazetteer",
+      "terms": "USGS source guidance and product-specific credits",
+      "status": "publisher-terms",
+      "distribution_notes": "Retain publisher and author credit for grid conversions, structures and place names.",
+      "references": [
+        "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon_GIS_v2/",
+        "https://doi.org/10.3133/sim3292",
+        "https://planetarynames.wr.usgs.gov/GIS_Downloads"
+      ],
+      "files_sha256": {
+        "assets/moon-geology.bin": "2497c4424cc919ad6343ba35f645c265338157850507d876a966c4762daddf16",
+        "assets/moon-units.tsv": "d7c91413894f8656ba28902b663b80edff59653c25dd7d3309d99d792e741f57",
+        "assets/moon-structures.txt": "aab8af2102db79bd9f4d0ab7b342664f303c5a6eff5a10c1e083161c8ca73922",
+        "assets/mars-geology.bin": "b61ff20f6cda85a4c64c59703386f143614a48ca2f314598fd564c57713f4195",
+        "assets/mars-units.tsv": "81a775b5e51670555edcbb04a57a5ca7f655859d0f0955754f0aa2fc102d00cf",
+        "assets/planetary-names.tsv": "bcd19022801fea5ae547d973b2f478b041a69a2b3ca0c71471ad82f325feb22d"
+      }
+    },
+    {
+      "id": "cod-calcite",
+      "citation": "Crystallography Open Database 9009668, Sitepu, O’Connor and Li (2005)",
+      "terms": "CC0 for the COD data",
+      "status": "confirmed",
+      "distribution_notes": "Reference the original crystallographic structure deposition.",
+      "references": [
+        "https://www.crystallography.net/cod/9009668.html",
+        "https://www.crystallography.net/cod/"
+      ],
+      "files_sha256": {
+        "assets/calcite.cif": "c34f7d18a4f64e8dd6640ea526b0550c67766d7e03656d131604786f56021bed"
+      }
+    },
+    {
+      "id": "glen-roy-field",
+      "citation": "British Geological Survey Leven Schist Formation feature and University of Glasgow observations",
+      "terms": "BGS product attribution and cited numerical observations",
+      "status": "publisher-terms",
+      "distribution_notes": "Carry BGS and author credits for the stored formation and named field controls.",
+      "references": [
+        "https://www.bgs.ac.uk/technologies/web-map-services-wms/web-map-services-geology-50k/",
+        "https://doi.org/10.1111/jmg.12467"
+      ],
+      "files_sha256": {
+        "assets/glen-roy-metamorphic.json": "2ea4eae59ecc6ba61bb6a7cb0a4e20c7c6fc5cdf04a540cf5bb559bbde6afaa4"
+      }
+    },
+    {
+      "id": "equilibrium-reference-grids",
+      "citation": "MAGEMin 2.1.0 numerical phase-equilibrium grids and cited assay inputs for Glen Roy, Acebuches and 16LZWX2",
+      "terms": "MAGEMin preparation software is GPL-3.0, individual datasets have their own terms",
+      "status": "review",
+      "distribution_notes": "Check the calculated grids and fixed-bulk manifests against the applicable source data terms. Record author attribution for each measured material.",
+      "references": [
+        "https://github.com/ComputationalThermodynamics/MAGEMin/tree/129845602aa559731b6b0146e4581bd0e75a2642",
+        "https://doi.org/10.1144/gsjgs.139.1.0071",
+        "https://doi.org/10.1029/2019JB018392"
+      ],
+      "files_sha256": {
+        "assets/acebuches-metabasite.json": "7e6c67725ad44dfe6cab0826d04544cf274fc0456fc9480c34cecbea64ee82b5",
+        "assets/acebuches-metabasite.mtp": "e6d17e92275c44a9539ac858d72f0ac9059aa945015180d5305d5924576077dd",
+        "assets/glen-roy-whole-rock.json": "2f4975f99d0cab5c10210fea6088b1652b61ecf7aaafaab0552274583b3efebf",
+        "assets/glen-roy-whole-rock.mtp": "9ab2d33108b2eba97fb7ba3fa3d60b8e717e4b9b570ade3f2e188bc352906f88",
+        "assets/16lzwx2-metabasite.json": "0f17c7908be7a010140ef6627f2158c988a9b84eec734b589a716e0068c4fefb",
+        "assets/16lzwx2-metabasite.mtp": "b36f0e905211ebd8cca3e92d4bf9a6d2a3ff1e98a9abdb2d2bf1e1b341c18531"
+      }
+    },
+    {
+      "id": "metapelite-calibration",
+      "citation": "MAGEMin 2.1.0 mp (Holland and Powell tc_ds62 and cited activity models)",
+      "terms": "MAGEMin preparation software is GPL-3.0, calibration data have source-specific terms",
+      "status": "review",
+      "distribution_notes": "The public-release review concerns both fitted Chebyshev values and source-derived phase coefficients, sites and constraints.",
+      "references": [
+        "https://raw.githubusercontent.com/ComputationalThermodynamics/MAGEMin/129845602aa559731b6b0146e4581bd0e75a2642/LICENSE",
+        "https://doi.org/10.1111/j.1525-1314.2010.00923.x",
+        "https://doi.org/10.1111/jmg.12095"
+      ],
+      "files_sha256": {
+        "assets/metapelite-thermo-v1.json": "271122434055ef97033feb0649b0a2700bd2f9dfc28dd3e55615d58068c5fd27"
+      }
+    },
+    {
+      "id": "wang-16lzwx2-observations",
+      "citation": "Wang et al. (2019), measured capsule observations, Tables 1–4",
+      "terms": "Cited numerical transcription from the publisher article",
+      "status": "review",
+      "distribution_notes": "Record the reuse basis for the transcribed observations independently of the preparation-tool licence.",
+      "references": [
+        "https://doi.org/10.1029/2019JB018392"
+      ],
+      "files_sha256": {
+        "tests/fixtures/16lzwx2-wang.json": "9cfc8f325531f5ec291442f1d159cd69316c99814df37253b880c1f7f1e6f662"
+      }
+    },
+    {
+      "id": "openalex-literature-screen-2026-12",
+      "citation": "OpenAlex 500-author Earth and planetary bibliography, DataCite DOI relationships, Wu et al. v2.1 archive crosswalk and curated publisher products, 2026-12-02",
+      "terms": "OpenAlex CC0 data and original data attribution for observations",
+      "status": "confirmed",
+      "distribution_notes": "Bibliographic facts, source IDs and exact publisher dataset relationships. DataCite rights fields describe individual dataset records. Archive data are released separately with their source terms.",
+      "references": [
+        "https://help.openalex.org/data/licenses/",
+        "https://openalex.org/subfields/1907",
+        "https://doi.org/10.5281/zenodo.8303076",
+        "https://doi.org/10.17189/1519460",
+        "https://support.datacite.org/docs/queries",
+        "https://support.datacite.org/docs/contributing-citations-and-references"
+      ],
+      "files_sha256": {
+        "assets/geology-literature-screen-2026-12.json": "b3ad474c5eff06a7979ab1ca3461ad8023f1631c556864c25582b8fef596d447"
+      }
+    },
+    {
+      "id": "keskin-erzurum-kars-1994",
+      "citation": "Keskin, Mehmet (1994), Genesis of collision-related volcanism on the Erzurum-Kars Plateau, northeastern Turkey, Durham University, Appendix A, p. 359",
+      "terms": "Original thesis copyright retained by the author",
+      "status": "review",
+      "distribution_notes": "Numeric observations and factual specimen labels transcribed and attributed. The app asset includes no scans of the original thesis. Confirm the terms before public distribution.",
+      "references": [
+        "https://etheses.durham.ac.uk/id/eprint/5883/",
+        "https://doi.org/10.1016/S0377-0273(98)00063-8"
+      ],
+      "files_sha256": {
+        "assets/keskin-erzurum-kars-1994.json": "12331d9051341f08c7e9b33fd7977773cc2a52685f45b4f9c5f23087ea552a8b"
+      }
+    },
+    {
+      "id": "live-publisher-records-and-gale-tiles",
+      "citation": "Geoscience Australia 2021, NASA PDS Search API and the NASA / University of Arizona Curiosity HiRISE mosaic via Mars Trek",
+      "terms": "Each provider and original publication supplies its own terms",
+      "status": "publisher-terms",
+      "distribution_notes": "The app bundles endpoint presets. Live metadata, user downloads and imagery remain with the user and carry their original attribution.",
+      "references": [
+        "https://www.ga.gov.au/scientific-topics/disciplines/geochronology",
+        "https://nasa-pds.github.io/pds-api/guides/search/endpoints.html",
+        "https://trek.nasa.gov/tiles/Mars/EQ/curiosity_hirise_mosaic/1.0.0/WMTSCapabilities.xml"
+      ],
+      "files_sha256": {}
+    },
+    {
+      "id": "pangaea-toluca-ea1",
+      "citation": "Cai, LaGatta, Goldstein, Langmuir, Gómez-Tuena, Martín-del Pozzo and Carrasco-Núñez (2016), Nevado de Toluca Supplement EA1, PANGAEA",
+      "terms": "CC BY 3.0",
+      "status": "confirmed",
+      "distribution_notes": "Original publisher TSV. Conservative mass mixing uses common measured major oxide and trace element concentrations. The original isotope fields, notes and specimen IDs remain attached.",
+      "references": [
+        "https://doi.org/10.1594/PANGAEA.857521",
+        "https://doi.org/10.1016/j.chemgeo.2014.04.002",
+        "https://creativecommons.org/licenses/by/3.0/"
+      ],
+      "files_sha256": {
+        "assets/pangaea/857521.tab": "c5d3a09fbcd3ae22503a22a083909315fc23a8ed23670d69d3e8b5f28f966311"
+      }
+    }
+  ],
+  "optional_pack_notes": [
+    {
+      "id": "earth-literature-zircon-ages",
+      "version": "1.1.0",
+      "status": "confirmed",
+      "terms": "CC BY 4.0, original study attribution and v2.1 archive retained on 21,789 isotope-date records",
+      "source": "https://doi.org/10.5281/zenodo.8303076",
+      "archive_sha256": "a23bce86ad652cd264f38197aeac4e4dde7f5179dad0ed28785242d94bddb916"
+    },
+    {
+      "id": "earth-zahirovic-2022",
+      "version": "1.0.0",
+      "status": "confirmed",
+      "terms": "CC BY 4.0, EarthByte 3.0 attribution and changes described in the pack",
+      "source": "https://doi.org/10.5281/zenodo.14188878"
+    },
+    {
+      "id": "earth-ontario-grenville",
+      "version": "1.0.0",
+      "status": "restricted-use",
+      "terms": "GSC Open File 9169 non-commercial reproduction terms for the map, with separate specimen citations",
+      "source": "https://publications.gc.ca/collections/collection_2024/rncan-nrcan/m183-2/M183-2-9169-eng.pdf#page=2"
+    },
+    {
+      "id": "earth-uk-bgs-625k",
+      "version": "1.0.0",
+      "status": "confirmed",
+      "terms": "UK Open Government Licence and BGS attribution",
+      "source": "https://www.bgs.ac.uk/datasets/bgs-geology-625k/"
+    },
+    {
+      "id": "earth-uk-buchan-observations",
+      "version": "1.0.0",
+      "status": "confirmed",
+      "terms": "CC BY 4.0 supplemental observations, with coordinate transformation documented",
+      "source": "https://doi.org/10.6084/m9.figshare.16515396.v1"
+    },
+    {
+      "id": "earth-turkiye-lake-van-ages",
+      "version": "1.0.0",
+      "status": "local-preparation",
+      "terms": "Prepare candidate records locally from numerical observations in the corrected paper. Keep publisher material under its source terms.",
+      "source": "https://doi.org/10.1134/S1028334X10110309"
+    }
+  ]
+}

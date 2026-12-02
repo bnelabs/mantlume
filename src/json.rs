@@ -46,7 +46,6 @@ impl Value {
         out
     }
 
-    #[cfg(target_os = "macos")]
     pub fn encode_pretty(&self) -> String {
         fn line(out: &mut String, depth: usize) {
             out.push('\n');

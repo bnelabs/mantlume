@@ -1,4 +1,4 @@
-//! Closed-system metabasite equilibria for the calibrated Acebuches bulk.
+//! Closed-system metabasite equilibria and a held-out capsule comparison.
 
 use crate::data::Body;
 use crate::experiment::{field, fields, label, number, observations};
@@ -9,9 +9,22 @@ use std::sync::OnceLock;
 
 pub(crate) const FORMAT: &str = "mantlume-metabasite-path/1";
 pub(crate) const RESULT_FORMAT: &str = "mantlume-metabasite-path-result/1";
+use crate::reference_data::{
+    ACEBUCHES_MANIFEST, ACEBUCHES_TABLE, CAPSULE_MANIFEST, CAPSULE_OBSERVATIONS, CAPSULE_TABLE,
+};
+
 pub(crate) const EXAMPLE: &str = include_str!("../examples/acebuches-metabasite-path.json");
-const MANIFEST: &str = include_str!("../assets/acebuches-metabasite.json");
-const TABLE: &[u8] = include_bytes!("../assets/acebuches-metabasite.mtp");
+pub(crate) const HELD_OUT_EXAMPLE: &str = include_str!("../examples/16lzwx2-metabasite-path.json");
+pub(crate) const HELD_OUT_ID: &str = "eastern-himalaya-16lzwx2";
+const ACEBUCHES_ID: &str = "acebuches-amphibolite";
+
+pub(crate) fn reference(bulk: Option<&str>) -> Result<&'static str, String> {
+    match bulk.unwrap_or(ACEBUCHES_ID) {
+        ACEBUCHES_ID => Ok(EXAMPLE),
+        HELD_OUT_ID => Ok(HELD_OUT_EXAMPLE),
+        _ => Err(format!("Choose {ACEBUCHES_ID} or {HELD_OUT_ID}.")),
+    }
+}
 
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
     fields(
@@ -29,14 +42,31 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     if label(request, "format")? != FORMAT {
         return Err(format!("Use experiment format {FORMAT}."));
     }
-    static GRID: OnceLock<Result<Grid, String>> = OnceLock::new();
-    let grid = GRID
-        .get_or_init(|| Grid::read(MANIFEST, TABLE))
-        .as_ref()
-        .map_err(Clone::clone)?;
-    if label(request, "bulk_reference")? != label(&grid.manifest, "id")? {
-        return Err("Choose the pinned Acebuches amphibolite reference bulk.".into());
-    }
+    static ACEBUCHES: OnceLock<Result<Grid, String>> = OnceLock::new();
+    static HELD_OUT: OnceLock<Result<Grid, String>> = OnceLock::new();
+    let bulk = label(request, "bulk_reference")?;
+    reference(Some(bulk))?;
+    let held_out = bulk == HELD_OUT_ID;
+    let (grid, model) = if held_out {
+        (
+            HELD_OUT.get_or_init(|| Grid::read(&CAPSULE_MANIFEST.text()?, &CAPSULE_TABLE.read()?)),
+            "16lzwx2-fixed-bulk-magemin-grid/v1",
+        )
+    } else {
+        (
+            ACEBUCHES
+                .get_or_init(|| Grid::read(&ACEBUCHES_MANIFEST.text()?, &ACEBUCHES_TABLE.read()?)),
+            "acebuches-fixed-bulk-magemin-grid/v1",
+        )
+    };
+    let grid = grid.as_ref().map_err(Clone::clone)?;
+    let benchmark = held_out
+        .then(|| crate::json::parse(&CAPSULE_OBSERVATIONS.text()?))
+        .transpose()?;
+    let capsules = match benchmark.as_ref().and_then(|evidence| evidence.get("runs")) {
+        Some(Value::Array(runs)) => runs.as_slice(),
+        _ => &[],
+    };
     let path = crate::metapelite::direct_path(request, field(request, "path")?)?;
     let mut boundary_frames = 0;
     let mut frames = Vec::with_capacity(path.len());
@@ -68,12 +98,43 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             unreachable!("path frame object");
         };
         output.insert("melt_vol_percent".into(), melt_volume);
+        if let Some(capsule) = capsules.iter().find(|capsule| {
+            number(capsule, "pressure_gpa").is_ok_and(|value| (value - pressure).abs() < 1e-9)
+                && number(capsule, "temperature_c")
+                    .is_ok_and(|value| (value - temperature).abs() < 1e-8)
+        }) {
+            output.insert("experimental_capsule".into(), capsule.clone());
+        }
+        if held_out {
+            let condensed_melt = match output.get("phases") {
+                Some(Value::Array(phases)) => {
+                    let mut condensed = 0.0;
+                    let mut melt = 0.0;
+                    for phase in phases {
+                        let weight = number(phase, "wt_percent")?;
+                        match phase.get("code").and_then(Value::text) {
+                            Some("H2O") => continue,
+                            Some("liq") => melt += weight,
+                            _ => {}
+                        }
+                        condensed += weight;
+                    }
+                    if condensed > 0.0 {
+                        (100.0 * melt / condensed).into()
+                    } else {
+                        Value::Null
+                    }
+                }
+                _ => Value::Null,
+            };
+            output.insert("condensed_melt_wt_percent".into(), condensed_melt);
+        }
         frames.push(frame);
     }
-    Ok(Value::object([
+    let mut result = Value::object([
         ("format", RESULT_FORMAT.into()),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
-        ("model", "acebuches-fixed-bulk-magemin-grid/v1".into()),
+        ("model", model.into()),
         ("bulk", grid.manifest.clone()),
         ("request", request.clone()),
         (
@@ -86,7 +147,12 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             "prescribed pressure and temperature knots".into(),
         ),
         ("frames", Value::Array(frames)),
-    ]))
+    ]);
+    if let (Some(Value::Object(mut evidence)), Value::Object(fields)) = (benchmark, &mut result) {
+        evidence.remove("runs");
+        fields.insert("experimental_reference".into(), Value::Object(evidence));
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -94,6 +160,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires local reference inputs"]
     fn acebuches_replays_near_solidus_compositions_and_melt() {
         let request = crate::json::parse(EXAMPLE).unwrap();
         let result = run(&request, &[]).unwrap();
@@ -117,5 +184,44 @@ mod tests {
             .unwrap();
             assert!((17.0..21.0).contains(&calcium));
         }
+    }
+
+    #[test]
+    #[ignore = "requires local reference inputs"]
+    fn held_out_capsules_match_observations_only_at_tested_conditions() {
+        let mut request = crate::json::parse(HELD_OUT_EXAMPLE).unwrap();
+        let result = run(&request, &[]).unwrap();
+        let frames =
+            crate::experiment::list(field(&result, "frames").unwrap(), "frames", 4, 4).unwrap();
+        for (frame, (id, expected_melt)) in frames.iter().zip([
+            ("R159", 7.9155),
+            ("R161", 9.8079),
+            ("R2054", 12.5016),
+            ("R2055", 22.8790),
+        ]) {
+            assert_eq!(
+                label(field(frame, "experimental_capsule").unwrap(), "id"),
+                Ok(id)
+            );
+            assert_eq!(label(frame, "equilibrium"), Ok("reference-node"));
+            assert!(number(frame, "max_bulk_balance_residual_wt_percent").unwrap() < 1e-6);
+            let melt = number(frame, "condensed_melt_wt_percent").unwrap();
+            assert!((melt - expected_melt).abs() < 0.0001);
+        }
+        let Value::Object(fields) = &mut request else {
+            unreachable!();
+        };
+        fields.insert("steps_per_segment".into(), 2.0.into());
+        let result = run(&request, &[]).unwrap();
+        let frames =
+            crate::experiment::list(field(&result, "frames").unwrap(), "frames", 7, 7).unwrap();
+        assert!(frames[1].get("experimental_capsule").is_none());
+        let wrong_pressure =
+            HELD_OUT_EXAMPLE.replacen("\"pressure_gpa\": 1.5", "\"pressure_gpa\": 1.49", 1);
+        assert!(
+            run(&crate::json::parse(&wrong_pressure).unwrap(), &[])
+                .unwrap_err()
+                .contains("outside this bulk grid")
+        );
     }
 }

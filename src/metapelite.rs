@@ -7,11 +7,12 @@ mod thermo;
 
 use crate::data::{self, Body};
 use crate::experiment::{
-    field, fields, label, list, locate, mapped_formation, number, observations,
+    field, fields, label, list, locate, mapped_formation, number, observations_with_math,
 };
 use crate::json::Value;
 use crate::metamorphic;
 use crate::packs::Pack;
+use crate::scalar_math::ScalarMath;
 use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
 use std::io::Read;
@@ -21,13 +22,50 @@ use thermo::{Calibration, Composition, MOLAR_MASS, OXIDES, OXYGEN};
 pub(crate) const FORMAT: &str = "mantlume-metapelite-path/1";
 pub(crate) const RESULT_FORMAT: &str = "mantlume-metapelite-path-result/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/metapelite-path.json");
-const MODEL: &str = "metapelite-gibbs-minimization/v1";
+const LEGACY_MODEL: &str = "metapelite-gibbs-minimization/v1";
+const PORTABLE_MODEL: &str = "metapelite-gibbs-minimization/v2";
 const VOLUME_METHOD: &str = "metapelite-gibbs-pressure-derivative/v1";
+pub(crate) const METHOD_FIELD: &str = "equilibrium_model";
 const FE: usize = 4;
 const WATER: usize = 10;
 const FE2O3_MOLAR_MASS: f64 = 159.687;
 const MODELED_DRY_OXIDES: [&str; 8] = ["SiO2", "Al2O3", "CaO", "MgO", "K2O", "Na2O", "TiO2", "MnO"];
 const IRON_REPORTING: [&str; 4] = ["FeO", "Fe2O3", "FeO_total", "Fe2O3_total"];
+
+pub(crate) fn parse_model(id: &str) -> Result<ScalarMath, String> {
+    match id {
+        LEGACY_MODEL => Ok(ScalarMath::Legacy),
+        PORTABLE_MODEL => Ok(ScalarMath::Portable),
+        _ => Err(format!("Unknown metapelite equilibrium model {id}.")),
+    }
+}
+
+pub(crate) fn model(math: ScalarMath) -> &'static str {
+    match math {
+        ScalarMath::Legacy => LEGACY_MODEL,
+        ScalarMath::Portable => PORTABLE_MODEL,
+    }
+}
+
+pub(crate) fn uses_model(format: &str) -> bool {
+    matches!(format, FORMAT | coupled::FORMAT)
+}
+
+pub(crate) fn select_model(
+    request: &Value,
+    recorded: Option<ScalarMath>,
+) -> Result<ScalarMath, String> {
+    let specified = request
+        .get(METHOD_FIELD)
+        .map(|_| label(request, METHOD_FIELD).and_then(parse_model))
+        .transpose()?;
+    if let (Some(specified), Some(recorded)) = (specified, recorded)
+        && specified != recorded
+    {
+        return Err("The experiment's equilibrium_model differs from the saved result.".into());
+    }
+    Ok(specified.or(recorded).unwrap_or(ScalarMath::Portable))
+}
 
 fn range(input: &Value, key: &str, low: f64, high: f64) -> Result<f64, String> {
     let value = number(input, key)?;
@@ -245,6 +283,7 @@ fn solve_points(
     calibration: &Calibration,
     fractions: &Composition,
     points: &[Point],
+    math: ScalarMath,
 ) -> Result<Vec<Result<solver::Solution, String>>, String> {
     let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
     std::thread::scope(|scope| {
@@ -260,6 +299,7 @@ fn solve_points(
                                 point.pressure_gpa,
                                 point.temperature_c,
                                 fractions,
+                                math,
                             )
                         })
                         .collect::<Vec<_>>()
@@ -340,6 +380,14 @@ fn report_phases(phases: Vec<solver::Amount>) -> Value {
 }
 
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    run_version(request, installed, select_model(request, None)?)
+}
+
+pub(crate) fn run_version(
+    request: &Value,
+    installed: &[&Pack],
+    math: ScalarMath,
+) -> Result<Value, String> {
     fields(
         request,
         "metapelite path",
@@ -353,6 +401,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             "site",
             "formation",
             "evidence",
+            METHOD_FIELD,
         ],
     )?;
     if label(request, "format")? != FORMAT {
@@ -372,14 +421,14 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
         )?,
         None => Value::Null,
     };
-    let context = observations(request, installed, Body::Earth)?;
+    let context = observations_with_math(request, installed, Body::Earth, math)?;
     let (path, temperature_model) = match (request.get("path"), request.get("tectonics")) {
         (Some(path), None) => (
             direct_path(request, path)?,
             "prescribed pressure and temperature knots",
         ),
         (None, Some(_)) => {
-            let (frames, model) = metamorphic::trajectory(request)?;
+            let (frames, model) = metamorphic::trajectory_with_math(request, math)?;
             (
                 frames.iter().map(|f| Value::object(f.fields())).collect(),
                 model,
@@ -397,7 +446,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
         .iter()
         .map(Point::read)
         .collect::<Result<Vec<_>, _>>()?;
-    let results = solve_points(calibration, &bulk.fractions, &points)?;
+    let results = solve_points(calibration, &bulk.fractions, &points, math)?;
     let mut frames = Vec::with_capacity(path.len());
     let mut warnings = 0usize;
     let mut changes = Vec::new();
@@ -462,7 +511,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     }
     Ok(Value::object([
         ("format", RESULT_FORMAT.into()),
-        ("model", MODEL.into()),
+        ("model", model(math).into()),
         ("volume_method", VOLUME_METHOD.into()),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
         ("thermodynamics", calibration.provenance.clone()),
@@ -608,6 +657,7 @@ mod tests {
     use crate::json::parse;
 
     #[test]
+    #[ignore = "requires local reference inputs"]
     fn benchmark_paths_reproduce_reference_phase_families_and_close_the_bulk() {
         fn family(name: &str) -> &str {
             match name {
@@ -640,7 +690,8 @@ mod tests {
             for point in points {
                 let p = number(point, "pressure_gpa").unwrap();
                 let t = number(point, "temperature_c").unwrap();
-                let actual = solver::solve(thermo, p, t, &bulk.fractions).unwrap();
+                let actual =
+                    solver::solve(thermo, p, t, &bulk.fractions, ScalarMath::Portable).unwrap();
                 assert!(!actual.refinement_limit, "{p} GPa, {t} °C");
                 assert!(actual.balance_residual < solver::BALANCE_TOLERANCE);
                 let Value::Object(weights) = field(point, "phase_wt_percent").unwrap() else {
@@ -706,15 +757,17 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires local reference inputs"]
     fn solver_handles_a_reduced_oxide_basis_and_rejects_extrapolation() {
         let thermo = Calibration::get().unwrap();
         let mut silica = Composition::default();
         silica[0] = 1.0;
-        let equilibrated = solver::solve(thermo, 0.5, 610.0, &silica).unwrap();
+        let equilibrated =
+            solver::solve(thermo, 0.5, 610.0, &silica, ScalarMath::Portable).unwrap();
         assert_eq!(equilibrated.phases.len(), 1);
         assert_eq!(equilibrated.phases[0].code, "q");
         assert_eq!(equilibrated.phases[0].fraction, 1.0);
-        assert!(solver::solve(thermo, 1.1, 620.0, &silica).is_err());
-        assert!(solver::solve(thermo, 0.4, 735.0, &silica).is_err());
+        assert!(solver::solve(thermo, 1.1, 620.0, &silica, ScalarMath::Portable).is_err());
+        assert!(solver::solve(thermo, 0.4, 735.0, &silica, ScalarMath::Portable).is_err());
     }
 }

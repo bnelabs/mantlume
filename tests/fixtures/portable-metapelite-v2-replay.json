@@ -1,0 +1,77 @@
+{
+  "format": "mantlume-portable-metapelite-controls/1",
+  "version": "metapelite-gibbs-minimization/v2",
+  "document_digest": "UTF-8 compact sorted-key JSON after omitting simulation.app_version",
+  "cases": [
+    {
+      "name": "v0.2.0-whetstone-g2-project",
+      "source_project_sha256": "ccaae362537c111167f0d2e15ba49b9ceb42fc268bd506efc165277ebee13dab",
+      "portable_document_sha256_without_app_version": "046726cd4d10febfc7a1e39c85b832ed61df4423cefabd1b264e8cd8c4f1a568",
+      "assemblage_changed_steps": 0,
+      "compared_steps": 5,
+      "maximum_phase_difference_wt_percentage_points": 0.0004438121525944805,
+      "maximum_pressure_difference_gpa": 0,
+      "maximum_temperature_difference_c": 0
+    },
+    {
+      "name": "v0.5.0-whetstone-g2-project",
+      "source_project_sha256": "7f573714c8740ab6231f70263481cfa39c40a451de6bf7dc1b3df064373806c7",
+      "portable_document_sha256_without_app_version": "bbca9074f34dd43860eecb5d78f14e25243f39271a9143e2213641722192e7b4",
+      "assemblage_changed_steps": 0,
+      "compared_steps": 56,
+      "final_fluid_difference_kg_per_initial_kg": -2.3660011844173212e-07,
+      "final_melt_difference_kg_per_initial_kg": 0,
+      "maximum_phase_difference_wt_percentage_points": 0.08922363776091657,
+      "maximum_pressure_difference_gpa": 0,
+      "maximum_temperature_difference_c": 0
+    },
+    {
+      "name": "v0.5.0-whetstone-g2-warm-boundary-project",
+      "source_project_sha256": "1bf30b911103e90315f045dcd13ffae8828b49e5950946f8a4e5165fcecd737f",
+      "portable_document_sha256_without_app_version": "d0c5682211dec1a992737f845c80d49d2450712e2b5237c14dd1d46bb5594848",
+      "assemblage_changed_steps": 1,
+      "compared_steps": 56,
+      "final_fluid_difference_kg_per_initial_kg": -1.2948389133196625e-06,
+      "final_melt_difference_kg_per_initial_kg": 1.6587365413434085e-05,
+      "maximum_phase_difference_wt_percentage_points": 0.06518953405156179,
+      "maximum_pressure_difference_gpa": 0,
+      "maximum_temperature_difference_c": 0,
+      "assemblage_changes": [
+        {
+          "step_index": 55,
+          "v1": [
+            "bi",
+            "hemilm",
+            "ilm",
+            "pl",
+            "q",
+            "sill",
+            "st"
+          ],
+          "v2": [
+            "bi",
+            "g",
+            "hemilm",
+            "ilm",
+            "pl",
+            "q",
+            "sill",
+            "st"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "west-buchan",
+      "source_project_sha256": "4c1ad6290c28fb20a6d2f80262abfbc3c0fd5f784f5b27c6bd4674db13cb234c",
+      "portable_document_sha256_without_app_version": "e32ab6f26adb535f51ae54d064ec2ec827154d60895399b4cb6d0fdf397de510",
+      "assemblage_changed_steps": 0,
+      "compared_steps": 32,
+      "final_fluid_difference_kg_per_initial_kg": 0,
+      "final_melt_difference_kg_per_initial_kg": 0,
+      "maximum_phase_difference_wt_percentage_points": 0.16470467425669,
+      "maximum_pressure_difference_gpa": 0,
+      "maximum_temperature_difference_c": 0
+    }
+  ]
+}

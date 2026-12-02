@@ -1,6 +1,50 @@
 # Mantlume roadmap
 
-Mantlume uses [Semantic Versioning](https://semver.org/). The 0.x series allows evolving contracts. Changes in models, data snapshots, supported formats and migrations are recorded with each release.
+Mantlume's next stage is an offline research workbench for taking a measured specimen from a source map through a repeatable calculation and into a figure or another scientific tool. Earth is the primary research workflow. The Apollo 15 and Gale projects test the same source and replay contracts on the Moon and Mars.
+
+Mantlume uses [Semantic Versioning](https://semver.org/). The 0.x series allows evolving contracts. Changes in models, data snapshots, supported formats and migrations are recorded with each release. The release bands below describe sequencing and acceptance evidence.
+
+The released projects establish offline replay with pinned maps, assays and model inputs. They also identify concrete calibration targets. The coupled Whetstone reference predicts 4.98 vol% staurolite at peak temperature against 26.20 ± 3 vol% measured. The Acebuches grid reproduces low-degree melting near 850–900 °C and underpredicts melt at 950 °C by about 18 volume percentage points. Both cases can anchor future regression checks while independent observations test broader use. [Whetstone reference](docs/wiki/Coupled-Transect.md#results) · [Acebuches capsules](docs/wiki/Metabasite.md#capsule-comparisons-at-060-gpa)
+
+## Next releases
+
+| Release | Milestone | Acceptance evidence |
+| --- | --- | --- |
+| **0.6.x** | Offline replay and scientific exports | Begin with a replay-verified Whetstone trajectory CSV. Add phase and component tables with explicit units and join keys. Pin pack contents and model versions, and identify the specific source or computation when replay fails. Exercise supported project editions using published Earth, Apollo and Gale examples. Test missing packs, changed source records and modified results alongside successful replay. |
+| **0.7.x** | Linked scientific views and terrain sections | Inspect a calculated pressure–temperature path, phase amounts and extraction history at the same time step in the native app. Link the calculation to its measured assay on the map and expose selected values through accessibility controls. Sample a terrain profile from native-resolution tiles and mark the datum, gaps and coverage. Add subsurface sections where depth observations support them. Export the profile with coordinates and distances and match control samples to the source grid. |
+| **0.8.x** | Independent scientific validation | Test metabasite equilibria against at least one independently sourced bulk and experimental series. Publish phase-appearance, composition and melt-fraction errors on held-out experiments, including the Acebuches high-temperature discrepancy. Test an additional Earth transect with independent pressure–temperature and timing constraints. Report field agreement, mass closure and sensitivity to water, oxidation, timing and extraction. Bound each model by the conditions its evidence supports. |
+| **0.9.x** | Reconstruction and research beta | Compare plate topology and rotations with a pinned GPlates baseline before using reconstructed positions in scientific projects. Test a full offline workflow on each supported host class, including the native UI where available. Publish the supported project versions, migration examples and CLI/MCP compatibility tests. Expand regional packs where independent survey, terrain and assay controls support the intended use. |
+| **1.0.0** | Stable research release | Publish supported project, CLI and MCP contracts with a compatibility policy, a maintained benchmark suite, independently reproducible release checks and versioned data manifests. Record the repository license and data redistribution terms. Demonstrate end-to-end replay from a released bundle on a second supported host. |
+
+The first increment in **0.6.x** adds verified exports through `mantlume project export-transect`. The trajectory, phase and component CSV tables share a step index and carry the solver status. Phase amounts describe the parcel before extraction. Component inventories record the masses retained and removed through each step. The reference and warmer Whetstone projects exercise fluid-only and fluid-plus-melt extraction. [Project and CSV contract](docs/wiki/Projects.md#export-a-coupled-trajectory) · [Whetstone inputs and verification](docs/wiki/Coupled-Transect.md)
+
+New **0.6.x** projects pin the manifest and declared layers of each referenced pack by SHA-256. Released project files stay readable in their original edition and can migrate after replay verifies the saved records and results. Replay errors locate the source or calculated field that differs. [Replay editions and migration](docs/wiki/Projects.md#reopen-and-verify)
+
+The local **0.9.0-alpha.6** candidate adds a 500-researcher inventory and DOI-linked datasets, expands the cited zircon pack to 16 studies, and runs a bounded mixing calculation with the original CC BY Toluca assay table. The manuscript editor binds editable blocks to verified project and study-area evidence and exports Word and PDF with Harvard author–date citations. [Inventories and model use](docs/wiki/Literature-Sources.md) · [Editable manuscript](docs/wiki/Research-Papers.md)
+
+The next unreleased Earth increment adds queryable survey polygons, grouped fossil records and borehole index sections. The Grand Canyon, Dorset and Westminster controls reopen as source-preserving atlas layers. The follow-on presets cover USGS fault traces, Kinnairdy thin sections, National ASTER spectral displays and GEOROC petrology files. Apollo 15 and Curiosity remain shared offline replay controls. [Earth publisher presets](docs/wiki/Literature-Sources.md#earth-survey-fossil-and-engineering-presets) · [Verification fixture](tests/fixtures/disciplinary-source-controls.json)
+
+The local **0.9.0-alpha.5** candidate adds an offline New Jersey shelf section based on three Expedition 313 boreholes. It plots measured core-run recovery and separately identified interpreted boundary depths, with an accessible source inspector and an export of every original record. The optional Mantlume Paper companion uses CraftLibs to render editable academic drafts from a replay-verified project. [Subsurface sections](docs/wiki/Atlas-Packs.md#subsurface-sections) · [Research paper workflow](docs/wiki/Research-Papers.md)
+
+The pinned EarthByte 3.0 reconstruction provides an offline topology globe, CLI and MCP point transforms, and a comparison against PyGPlates 1.0.0. The release verifier runs the source, project and benchmark controls against one executable. The local **0.9.0-alpha.4** candidate records the new portable metapelite and thermal model versions, with a command to verify an archived calculation and save a recalculated, content-pinned file. Mantlume software now has Apache 2.0 terms. File-level data redistribution review and independent replay of a published candidate remain acceptance gates. [Software license](LICENSE) · [Compatibility and verification](docs/wiki/Compatibility.md) · [Reconstruction and benchmark](docs/wiki/Plate-Reconstruction.md)
+
+The local **0.9.0-alpha.3** candidate adds in-app public data acquisition at six verified collection, observation, and analysis levels, the frozen literature screen, and detailed online HiRISE imagery at Gale. Australian state selections can be saved and replayed as offline point layers. [Public datasets and cited observations](docs/wiki/Literature-Sources.md) · [Online atlas imagery](docs/wiki/Data.md#planetary-site-imagery)
+
+Independent metabasite validation compares the 16LZWX2 garnet amphibolite to four published capsules at 1.50 GPa. The model predicts melt below the observed melting bracket and underpredicts melt across the three held-out melting runs. The verification includes errors in phase amounts and oxide composition, numerical closure and input sensitivity. [Independent comparison](docs/wiki/Metabasite.md#independent-16lzwx2-garnet-amphibolite-benchmark)
+
+The second Earth transect binds Kinnairdy pelite 43945 to the BGS Southern Highland Group polygon and pins the nearby monazite observations. The regional pressure–temperature and age evidence supports a bounded sensitivity case, with measured sillimanite missing from the model peak. Offline verification repeats the saved project and audits three step-indexed exports, component closure and sensitivity to water, oxidation, residence time and fluid escape. [West Buchan field comparison](docs/wiki/Buchan-Transect.md)
+
+The local Study workspace now connects the selected map feature, cited source records, explicit evidence roles, an approved water sensitivity and deterministic export. The next increment expands the set of typed mappings and studies. AI can help select evidence, propose joins, preview input mappings and explain results through the same project and MCP tools. A verified study distinguishes measurements that drive the solver, explicit assumptions, observations reserved for validation and context layers. Start with West Buchan, then test a fossil and stratigraphic correlation workflow and a measured geophysics section using the same source identities and replay rules. [Research workflows](docs/wiki/Research-Workflows.md) · [Agent tools](docs/wiki/Agent-Integration.md)
+
+### Later investigations
+
+Evaluate browser delivery after the project contract and scientific references stabilize. A read-only project viewer can test whether the same coordinates, units, source records and calculated values are available across interfaces. Decide on any additional runtime separately.
+
+Evaluate optional scientific emulators after versioned sweeps and held-out benchmarks exist. Use splits by specimen or experiment series where applicable, publish uncertainty and out-of-domain behavior, and compare held-out predictions with the reference model and independent measurements.
+
+Expand crystal and molecule formats with verified structures and round-trip checks. Add compressed scientific playback export once the native views have source-to-render controls. Track these visualization and interoperability investigations by their own acceptance tests and runtime needs.
+
+## Published milestones
 
 | Release | Milestone | Acceptance evidence |
 | --- | --- | --- |
@@ -15,11 +59,7 @@ Mantlume uses [Semantic Versioning](https://semver.org/). The 0.x series allows 
 | **0.2.0** | Earth formations, measured assays and project replay | Link mapped units to selectable georeferenced assays with sample ID, analytical units, uncertainty, survey scale and source. Expand detailed survey coverage and document gaps. Recover the pinned survey record, assay and result offline on a second supported machine. |
 | **0.2.1** | Regional Moon and Mars geology, terrain and mission data | Apollo 15 and Curiosity projects replay with registered assay locations and native 5 m and 1 m terrain. [Product provenance, benchmark results and coverage gaps](docs/wiki/Planetary-Projects.md). |
 | **0.3.0** | Calibrated metabasite equilibria | Acebuches amphibolite grid with amphibole, clinopyroxene and melt. [Published capsule benchmarks and tested domain](docs/wiki/Metabasite.md). |
-| **0.3.x** | Plate reconstruction | Reconstruct topology and rotations against an independently pinned GPlates baseline. |
-| **0.4.0** | Scientific visualization and interoperability | Integrate terrain tiles and depth-aware cross-sections where measurements support them. Add more verified CIF structures, molecule formats and compressed spatial animation export. Validate model-to-view correspondence and accessibility on supported platforms. |
 | **0.5.0** | Coupled burial, heat transport and extraction | The Whetstone Lake layer 3 projects bind the JFW-26 assay and Flinton Group survey record to a transient thermal column and equilibrate the remaining rock after each phase removal. Two analytical heat controls, time-step refinements and component balances accompany the release. [Coupled transect and validation](docs/wiki/Coupled-Transect.md). |
-| **0.6.0** | Validated scientific emulators | Export versioned case sweeps, train optional surrogate models with reproducible splits, and report error and uncertainty against held-out valid simulations and independent observations. Make the domain and unsupported predictions inspectable. |
-| **1.0.0** | Stable research release | Publish maintained project and MCP contracts, data manifests, platform tests and reviewable scientific benchmarks. Evaluate a browser target and dependency changes independently. |
 
 ## Publication and data priorities
 
