@@ -6,8 +6,6 @@ Palikoi (PAH-li-koy) takes its name from the twin gods of Sicily's volcanic spri
 
 [Windows and Linux CLI/MCP preview](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.7) · [Latest stable macOS release](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0)
 
-**An offline geochemistry and planetary atlas workbench in Rust.**
-
 Explore Earth, the Moon and Mars in geological context. Start from a mapped specimen and measured chemistry, then replay its mineral evolution with the survey and assay records intact. Palikoi runs as a native macOS app with a matching CLI and local MCP tools.
 
 ![Palikoi’s local macOS preview, with the Earth atlas and Etna source record](docs/preview.jpg)
@@ -35,7 +33,7 @@ The downloadable build targets Apple Silicon on macOS 13 and later. The archive 
 ```sh
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/palikoi.XXXXXX")
 CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
-"$build_dir/release/mantlume"
+"$build_dir/release/palikoi"
 ```
 
 The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO provide the native window, drawing and image decoding. Core atlas data, the solver and exports run offline. The browser architecture is deferred.
