@@ -9,7 +9,7 @@ use std::io::Write as _;
 use std::path::Path;
 
 const FORMAT: &str = "mantlume-paper-evidence/1";
-const METHODS: &str = "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/Methods.md";
+const METHODS: &str = "https://github.com/bnelabs/telludeck/blob/main/docs/wiki/Methods.md";
 pub(crate) const DEFAULT_RADIUS_KM: f64 = 25.0;
 
 fn citation(key: &str, text: &str, url: &str, terms: Value) -> Value {
@@ -80,7 +80,7 @@ fn model(format: &str) -> Result<(&'static str, &'static str, Vec<Value>), Strin
                 equation(
                     "Component mass balance",
                     r"m_{0,j}=m_{r,j}(t)+m_{f,j}(t)+m_{m,j}(t)+r_j(t)",
-                    "Each component j is counted per kg of initial modeled bulk. Mantlume preserves the retained mass, cumulative escaped fluid, cumulative escaped melt and closure residual.",
+                    "Each component j is counted per kg of initial modeled bulk. TelluDeck preserves the retained mass, cumulative escaped fluid, cumulative escaped melt and closure residual.",
                 ),
             ],
         )),
@@ -297,7 +297,7 @@ pub(crate) fn build(saved: &Value, installed: &[&Pack], radius_km: f64) -> Resul
     }
     references.push(citation(
         "methods",
-        "Mantlume model methods and numerical contracts",
+        "TelluDeck model methods and numerical contracts",
         METHODS,
         Value::Null,
     ));
@@ -343,7 +343,7 @@ pub(crate) fn build(saved: &Value, installed: &[&Pack], radius_km: f64) -> Resul
         ("format", FORMAT.into()),
         (
             "generator",
-            format!("Mantlume {}", env!("CARGO_PKG_VERSION")).into(),
+            format!("TelluDeck {}", env!("CARGO_PKG_VERSION")).into(),
         ),
         (
             "source_project_canonical_sha256",

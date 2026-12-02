@@ -1,6 +1,6 @@
 # Quick start
 
-Open Mantlume to see Earth. The other bodies appear in the body selector, and each body has its own applicable map layers.
+Open TelluDeck to see Earth. The other bodies appear in the body selector, and each body has its own applicable map layers.
 
 1. Drag the globe and scroll or use the zoom controls. A click reads the coordinates and bundled map class at that position. Use **Find a place** for a catalogued name, or **Go to coordinates** for an arbitrary latitude and east longitude.
 2. Enable the layers needed for your question. On Earth, **Plate motion tracks** animates two GPlates reference points from 0 to 120 Ma. Install the optional EarthByte pack to explore resolved topology from 0 to 410 Ma with the **Plate reconstruction** layer. **Geologic units** opens mapped units on the Moon and Mars. [EarthByte pack](Plate-Reconstruction.md)

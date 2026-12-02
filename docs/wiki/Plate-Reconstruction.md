@@ -4,7 +4,7 @@ Open **Data sources → Browse atlas packs → EarthByte · Global plate reconst
 
 ## Product and scientific scope
 
-The source is the EarthByte global plate model associated with Zahirovic et al. (2022), dataset release **3.0**. Mantlume uses its optimized mantle reference frame, anchored at plate **0**. The catalog quotes the publisher's 0–410 Ma coverage. The publication and the dataset identify the inputs and discuss uncertainties in the mantle reference frame. The derived model pack uses the publisher's CC BY 4.0 data terms. [Paper](https://doi.org/10.1002/gdj3.146) · [Versioned data release](https://doi.org/10.5281/zenodo.14188878) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+The source is the EarthByte global plate model associated with Zahirovic et al. (2022), dataset release **3.0**. TelluDeck uses its optimized mantle reference frame, anchored at plate **0**. The catalog quotes the publisher's 0–410 Ma coverage. The publication and the dataset identify the inputs and discuss uncertainties in the mantle reference frame. The derived model pack uses the publisher's CC BY 4.0 data terms. [Paper](https://doi.org/10.1002/gdj3.146) · [Versioned data release](https://doi.org/10.5281/zenodo.14188878) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 | Input | Treatment |
 | --- | --- |
@@ -13,7 +13,7 @@ The source is the EarthByte global plate model associated with Zahirovic et al. 
 | Published present-day static polygons | Independently select the plates for the four verification coordinates. CLI and MCP requests use an explicit plate ID. |
 | ICS 2026/06 time chart | Supplies the geologic period and stage labels at the chosen frame. [Chart integration](Geological-Timescale.md) |
 
-Mantlume applies native spherical quaternion interpolation between finite poles and composes the resulting rotations along the moving-to-fixed plate chain. For nearly coincident pole rotations it reproduces the younger-pole behavior measured in PyGPlates 1.0.0. Preparation records which sequence matches the reference tree at each of 485 age cuts and in the open intervals between them. The cuts include plate handoffs and competing pole intervals. Output includes the chain, source sequence numbers, the enclosing pole ages and the original point fields. A missing path is returned as `no_rotation_path`. The Rust runtime uses the prepared files offline. [PyGPlates finite rotation reference](https://www.gplates.org/docs/pygplates/generated/pygplates.FiniteRotation.html)
+TelluDeck applies native spherical quaternion interpolation between finite poles and composes the resulting rotations along the moving-to-fixed plate chain. For nearly coincident pole rotations it reproduces the younger-pole behavior measured in PyGPlates 1.0.0. Preparation records which sequence matches the reference tree at each of 485 age cuts and in the open intervals between them. The cuts include plate handoffs and competing pole intervals. Output includes the chain, source sequence numbers, the enclosing pole ages and the original point fields. A missing path is returned as `no_rotation_path`. The Rust runtime uses the prepared files offline. [PyGPlates finite rotation reference](https://www.gplates.org/docs/pygplates/generated/pygplates.FiniteRotation.html)
 
 Topology slices are precomputed with a one-million-year interval. Point queries support fractional Ma via the finite rotations. The globe displays oceanic and continental plate boundaries on a reference sphere. Geological coastlines, rock units, deformation of individual samples and paleoelevation each require their own observations and reconstruction method. Keep source capture coordinates for specimen joins in scientific projects. Use modeled positions for model-dependent hypotheses. [PyGPlates topologies](https://www.gplates.org/docs/pygplates/generated/pygplates.resolve_topologies.html)
 
@@ -23,9 +23,9 @@ Download `PlateMotionModel_and_GeometryFiles.zip` from the dataset's versioned r
 
 ```sh
 python3 -B tools/prepare_plate_reconstruction.py /path/to/PlateMotionModel_and_GeometryFiles.zip /tmp/earth-zahirovic-2022
-mantlume atlas verify /tmp/earth-zahirovic-2022 --preset earth-zahirovic-2022
-mantlume atlas reconstruct /tmp/earth-zahirovic-2022 examples/plate-reconstruction-points.json
-mantlume atlas plate-topology /tmp/earth-zahirovic-2022 120 --geometry
+telludeck atlas verify /tmp/earth-zahirovic-2022 --preset earth-zahirovic-2022
+telludeck atlas reconstruct /tmp/earth-zahirovic-2022 examples/plate-reconstruction-points.json
+telludeck atlas plate-topology /tmp/earth-zahirovic-2022 120 --geometry
 python3 -B tools/validate_plate_reconstruction.py /path/to/mantlume /path/to/PlateMotionModel_and_GeometryFiles.zip /tmp/earth-zahirovic-2022 /tmp/plate-validation.json
 ```
 

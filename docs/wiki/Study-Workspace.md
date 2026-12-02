@@ -25,16 +25,16 @@ In **Evidence**, choose **Export** to save a pinned observation report. **Import
 Use a JSON location with `body`, `site` containing `latitude` and east-positive `longitude`, and optionally `radius_km`. The default is 25 km. The evidence report describes the exact spatial rule for each record. Point distances use the atlas sphere, local trace distances are proposed, and mapped polygons use containment. Grid cells report outside-footprint and missing-cell status separately. A proximity relation never establishes specimen equivalence.
 
 ```sh
-mantlume study read LOCATION.json EVIDENCE.json
-mantlume study preview BUCHAN.json 0.75 PREVIEW.json
-mantlume study execute BUCHAN.json PREVIEW.json APPROVED_SHA256 RECEIPT.json
-mantlume study replay RECEIPT.json
-mantlume study replay EVIDENCE.json
+telludeck study read LOCATION.json EVIDENCE.json
+telludeck study preview BUCHAN.json 0.75 PREVIEW.json
+telludeck study execute BUCHAN.json PREVIEW.json APPROVED_SHA256 RECEIPT.json
+telludeck study replay RECEIPT.json
+telludeck study replay EVIDENCE.json
 ```
 
 Use the value of `plan_sha256` from the reviewed preview. Evidence and receipts use the installed pack editions and full file digests. The matching MCP tools are `read_study_observations`, `preview_study_run`, `execute_study_run`, and `replay_study_run`. [Agent tool contracts](Agent-Integration.md)
 
-The optional Mantlume Paper companion exposes **Ask local model**. Enter an explicit loopback endpoint and model ID, then inspect the precise data to share and approve sending it. The context contains the study location, a bounded set of active record summaries, the selected frame and already-calculated peak metrics. The model returns advisory text and citations drawn from the supplied record IDs. An optional water suggestion opens a fresh deterministic preview for approval. The solver, replay and export are available with the companion disconnected.
+The optional TelluDeck Paper companion exposes **Ask local model**. Enter an explicit loopback endpoint and model ID, then inspect the precise data to share and approve sending it. The context contains the study location, a bounded set of active record summaries, the selected frame and already-calculated peak metrics. The model returns advisory text and citations drawn from the supplied record IDs. An optional water suggestion opens a fresh deterministic preview for approval. The solver, replay and export are available with the companion disconnected.
 
 ## Verification
 

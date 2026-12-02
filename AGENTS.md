@@ -1,4 +1,4 @@
-# Working on Mantlume
+# Working on TelluDeck
 
 - Read README.md, ROADMAP.md and the relevant page in docs/wiki before changing model assumptions or source data.
 - Keep the first milestone dependency-free at the Rust crate level. macOS system frameworks provide native presentation. Discuss any additional runtime before adding it.

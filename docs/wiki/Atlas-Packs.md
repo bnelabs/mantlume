@@ -1,15 +1,15 @@
 # Offline atlas packs
 
-Download the application and the packs for the areas you work on. The app and each data archive are versioned independently. Keep the extracted folders anywhere readable by the application. [Current app and Ontario pack](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Additional Earth survey packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1) · [Apollo 15 and Curiosity](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1)
+Download the application and the packs for the areas you work on. The app and each data archive are versioned independently. Keep the extracted folders anywhere readable by the application. [Current app and Ontario pack](https://github.com/bnelabs/telludeck/releases/tag/v0.5.0) · [Additional Earth survey packs](https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.1) · [Apollo 15 and Curiosity](https://github.com/bnelabs/telludeck/releases/tag/v0.2.1)
 
 1. Extract each `.tar.gz` archive. Keep `manifest.json` and its layers together. The two optional Australian packs expand to about 2.5 GiB together.
-2. Open Mantlume, choose **Import**, and select the extracted pack directory or its manifest.
+2. Open TelluDeck, choose **Import**, and select the extracted pack directory or its manifest.
 3. Choose **Offline layers** to enable geological units, contacts, faults or other overlays. The map shows the active source layers as you zoom. Click a coordinate and open **Offline source records** to see the original attributes and their source metadata.
-4. Reopen Mantlume with the packs in the same folders. The app saves their locations in a small settings file. An imported pack opens entirely from local files.
+4. Reopen TelluDeck with the packs in the same folders. The app saves their locations in a small settings file. An imported pack opens entirely from local files.
 
-The development build calls this control **Data sources**. **Browse atlas packs** shows the publisher, scale, coverage, and download page when available. Select an extracted pack from the chosen entry to verify its identity and focus the map. **Add local pack** accepts a valid Mantlume pack folder or manifest. **Manage layers** toggles or detaches installed layers. **Browse public databases** lists record levels, available metadata and acquisition links. **Import a dated sample table** creates a new local pack from a cited CSV or TSV. [Dated sample format and literature sources](Literature-Sources.md)
+The development build calls this control **Data sources**. **Browse atlas packs** shows the publisher, scale, coverage, and download page when available. Select an extracted pack from the chosen entry to verify its identity and focus the map. **Add local pack** accepts a valid TelluDeck pack folder or manifest. **Manage layers** toggles or detaches installed layers. **Browse public databases** lists record levels, available metadata and acquisition links. **Import a dated sample table** creates a new local pack from a cited CSV or TSV. [Dated sample format and literature sources](Literature-Sources.md)
 
-The interface uses display colors chosen by Mantlume. At world zoom it simplifies the drawing to keep navigation responsive. The inspector uses the retained source-resolution geometry, including polygon holes and multipart features. Where several mapped units overlap, the detailed record retains the matches. Nearby contact and point matches are approximate angular distances within 0.08°. They describe proximity to source geometry.
+The interface uses display colors chosen by TelluDeck. At world zoom it simplifies the drawing to keep navigation responsive. The inspector uses the retained source-resolution geometry, including polygon holes and multipart features. Where several mapped units overlap, the detailed record retains the matches. Nearby contact and point matches are approximate angular distances within 0.08°. They describe proximity to source geometry.
 
 ## Source packs
 
@@ -42,13 +42,13 @@ A regional north-up elevation grid can declare outer pixel edges as `bounds_east
 ## Command line and MCP
 
 ```sh
-mantlume atlas catalog
-mantlume atlas sources
-mantlume atlas verify /path/to/earth-switzerland-swisstopo-500k --preset earth-switzerland-swisstopo-500k
-mantlume atlas verify /path/to/earth-global-geology-gsc
-mantlume atlas inspect /path/to/earth-global-geology-gsc 37.748 14.999
-mantlume atlas feature /path/to/earth-global-geology-gsc bedrock-domains 7880
-mantlume atlas list
+telludeck atlas catalog
+telludeck atlas sources
+telludeck atlas verify /path/to/earth-switzerland-swisstopo-500k --preset earth-switzerland-swisstopo-500k
+telludeck atlas verify /path/to/earth-global-geology-gsc
+telludeck atlas inspect /path/to/earth-global-geology-gsc 37.748 14.999
+telludeck atlas feature /path/to/earth-global-geology-gsc bedrock-domains 7880
+telludeck atlas list
 ```
 
 `verify` checks the manifest, reads every layer and reports provenance, feature counts and how many records carry geometry. `--preset` also checks the pack's ID and body against the chosen catalog entry. `inspect` returns the available source records for a latitude and east longitude in degrees. `feature` retrieves a record by layer and original feature ID, including source rows that carry attributes without geometry. Use `MANTLUME_ATLAS_PACKS` with a colon-separated set of pack paths to override the saved atlas configuration in both the app and local MCP server. In the development build, an empty value selects zero packs. The server's `list_atlas_packs` and `inspect_atlas_packs` tools read those registered files. `list_atlas_catalog` describes the curated packages independently of what is installed.
@@ -60,7 +60,7 @@ An Earth plate model pack has a dedicated manifest section for the reference fra
 In the development build, choose **Data sources → Terrain section** and select an installed elevation grid. Enter geographic or planetocentric latitude and east-positive longitude for both endpoints. The section shows elevation in metres, the publisher's datum, and the count of samples with values, missing cells, and out-of-footprint locations. **Save CSV** exports the profile. The same command-line workflow is available offline.
 
 ```sh
-mantlume atlas profile /path/to/moon-apollo15-hadley lroc-apollo15-dtm 26.13048 3.56367 26.13048 3.65000 161 apollo-15-profile.csv
+telludeck atlas profile /path/to/moon-apollo15-hadley lroc-apollo15-dtm 26.13048 3.56367 26.13048 3.65000 161 apollo-15-profile.csv
 ```
 
 Each `mantlume-terrain-profile-csv/1` row gives the source pack and layer, their manifest and layer SHA-256 digests, native scale, vertical datum, sample coordinates and distance in metres. Positions are equally spaced along the shorter great-circle arc, including both endpoints. Horizontal distances use a sphere with the NASA volumetric mean radius of the selected body. The altitude is the value of the containing native cell. `grid_row` increases southward and `grid_column` increases eastward, both from zero. An `observed` row has a value. A `no-data` row keeps the missing source cell's indices and leaves elevation empty. An `outside-grid` row leaves the indices and elevation empty. The section draws a gap for each missing run. [Planetary reference radii](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) · [Regional terrain provenance](Planetary-Projects.md)
@@ -72,9 +72,9 @@ The Whetstone Lake burial history is a simulated parcel path. A geographic subsu
 Add the bundled **United States · New Jersey shelf boreholes** in **Data sources → Browse atlas packs**. Then open **Data sources → Subsurface section**. The default section runs from M0027A to M0029A, 21.946 km along the shorter great-circle arc. M0028A projects 13.096 km along and 7.0 m to the right. Choose a borehole and enter a depth, or click a plotted column. The inspector exposes the original DOI, data row and publisher values. **Seismic boundary records** also lists qualified depths and ranges. **Show borehole on map** selects its original coordinate.
 
 ```sh
-mantlume atlas install-iodp313 NEW_FOLDER
-mantlume atlas subsurface NEW_FOLDER borehole-logs 39.634101 -73.621691 39.519508 -73.413208 1000
-mantlume atlas subsurface NEW_FOLDER borehole-logs 39.634101 -73.621691 39.519508 -73.413208 1000 SECTION.csv
+telludeck atlas install-iodp313 NEW_FOLDER
+telludeck atlas subsurface NEW_FOLDER borehole-logs 39.634101 -73.621691 39.519508 -73.413208 1000
+telludeck atlas subsurface NEW_FOLDER borehole-logs 39.634101 -73.621691 39.519508 -73.413208 1000 SECTION.csv
 ```
 
 The section places in-range boreholes on the arc with a 6,371 km mean Earth radius. Positive cross-track distance is to the right from start to finish. The input offset is a nonnegative limit in metres. Depth increases below the local seafloor at each borehole. The source core tops use CSF-A. Run bottoms are top plus reported drilled length, rounded to centimetres. Recovery is the publisher's percentage for the complete run. A partially recovered run supplies the amount recovered. Its vertical distribution inside the run is unknown. Overlapping runs, zero recovery, recovery over 100%, and gaps are preserved.
@@ -91,14 +91,14 @@ Content-pinned projects record the SHA-256 of the exact manifest bytes and every
 
 Imported disciplinary layers can declare `publisher_response` with the adjacent original `publisher-response.json` or `publisher-response.csv`, its SHA-256, and the request or file URL. Pack opening checks the original's digest. JSON field names and geometry IDs stay linked to their provider records. The same feature can be reopened by numeric ID through the CLI and MCP.
 
-The release tool consumes original publisher files using GIS libraries during preparation. The Rust app reads the prepared packs directly. The recipes identify the precise inputs and table joins. In the Mars world map, 601 unit vertices slightly beyond the inverse Robinson projection's outer boundary were corrected to the rim. The largest adjustment was about 1.84 km in the source projection. Use the original GIS for work in that projection. [Preparation tool](https://github.com/bnelabs/mantlume/blob/main/tools/prepare_atlas.py) · [Source recipes](https://github.com/bnelabs/mantlume/tree/main/tools/recipes)
+The release tool consumes original publisher files using GIS libraries during preparation. The Rust app reads the prepared packs directly. The recipes identify the precise inputs and table joins. In the Mars world map, 601 unit vertices slightly beyond the inverse Robinson projection's outer boundary were corrected to the rim. The largest adjustment was about 1.84 km in the source projection. Use the original GIS for work in that projection. [Preparation tool](https://github.com/bnelabs/telludeck/blob/main/tools/prepare_atlas.py) · [Source recipes](https://github.com/bnelabs/telludeck/tree/main/tools/recipes)
 
-The earlier global release verified 42 layers at 17 geological controls and checked 10 terrain locations. The additional 12 survey layers have matching publisher feature counts. Exact lookups matched the three regional archives at 13 controls, and offshore queries preserved missing geology. [Global release and verification](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1) · [Regional release and verification](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2)
+The earlier global release verified 42 layers at 17 geological controls and checked 10 terrain locations. The additional 12 survey layers have matching publisher feature counts. Exact lookups matched the three regional archives at 13 controls, and offshore queries preserved missing geology. [Global release and verification](https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.1) · [Regional release and verification](https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.2)
 
 ### Sources
 
 - Earth uses the current Natural Resources Canada distribution of Chorlton, L.B. (2007), *Generalized geology of the world*, Open File 5529. The publishing repository identifies the Open Government Licence – Canada. The archived CD text remains in the source material. [Source record](https://doi.org/10.4095/223767) · [Current rights metadata](https://ostr-backend-prod.azure.cloud.nrcan-rncan.gc.ca/server/api/core/items/9b769ab3-5525-4f3f-984d-493dafbcbf0d) · [Licence](https://open.canada.ca/en/open-government-licence-canada/)
-- The Australian layers adapt Raymond, O.L., Liu, S., Gallagher, R., Zhang, W. and Highet, L.M. (2012), *Surface Geology of Australia, 1:1 million scale, 2012 edition*, © Commonwealth of Australia (Geoscience Australia). The packs reproject and repackage the source with a Mantlume display palette. [Original data](https://doi.org/10.26186/74619) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- The Australian layers adapt Raymond, O.L., Liu, S., Gallagher, R., Zhang, W. and Highet, L.M. (2012), *Surface Geology of Australia, 1:1 million scale, 2012 edition*, © Commonwealth of Australia (Geoscience Australia). The packs reproject and repackage the source with a TelluDeck display palette. [Original data](https://doi.org/10.26186/74619) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - The Ireland pack contains Irish Public Sector Data (Geological Survey Ireland) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. [Original GIS and licence](https://data.gov.ie/dataset/bedrock-geology-1100000-ireland-roi-itm)
 - The United Kingdom pack contains British Geological Survey materials © UKRI from the BGS Geology 625K Shapefile distribution, adapted under the Open Government Licence. [Original GIS and terms](https://www.bgs.ac.uk/datasets/bgs-geology-625k/)
 - The Hawaiʻi pack uses Sherrod, D.R., Sinton, J.M., Watkins, S.E. and Brunt, K.M. (2007), *Geologic Map of the State of Hawaiʻi*, USGS Open-File Report 2007–1089. The later SIM 3143 edition remains a coverage upgrade. [Original GIS](https://pubs.usgs.gov/of/2007/1089/) · [Later publication](https://pubs.usgs.gov/publication/sim3143)
@@ -110,13 +110,13 @@ The earlier global release verified 42 layers at 17 geological controls and chec
 
 ### Switzerland national geology
 
-GeoMaps 500 adapts the German vector edition of the *Geological Map of Switzerland 1:500,000* (2005, archive `GK500-V-4.zip`). The survey polygons include areas just beyond the national boundary, including surrounding lake and cross-border coverage where the publisher mapped it. Mantlume retains the source feature IDs, unit labels, lithology, the `PERIODE`, `EPOCHE` and `STUFE` labels, certainty on mapped discontinuities, and original attributes. It transforms LV95 (`EPSG:2056`) horizontal coordinates to east-positive geographic degrees. ©swisstopo. [Publisher product](https://www.swisstopo.admin.ch/en/geomaps-500-vector) · [Original vector archive](https://cms.geo.admin.ch/ogd/geology/gk500-vector/products/GK500-V-4.zip) · [Open Government Data terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)
+GeoMaps 500 adapts the German vector edition of the *Geological Map of Switzerland 1:500,000* (2005, archive `GK500-V-4.zip`). The survey polygons include areas just beyond the national boundary, including surrounding lake and cross-border coverage where the publisher mapped it. TelluDeck retains the source feature IDs, unit labels, lithology, the `PERIODE`, `EPOCHE` and `STUFE` labels, certainty on mapped discontinuities, and original attributes. It transforms LV95 (`EPSG:2056`) horizontal coordinates to east-positive geographic degrees. ©swisstopo. [Publisher product](https://www.swisstopo.admin.ch/en/geomaps-500-vector) · [Original vector archive](https://cms.geo.admin.ch/ogd/geology/gk500-vector/products/GK500-V-4.zip) · [Open Government Data terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)
 
 Verify the upstream ZIP SHA-256 `d38de25a79606441c8550538ecdef0f48aa4fe43f43bd74764851e8739b6e075`. Extract it and run the existing GIS preparation tool. Use the extracted output through the Switzerland entry in the source catalog.
 
 ```sh
 python3 tools/prepare_atlas.py /path/to/extracted-source /tmp/earth-switzerland-swisstopo-500k tools/recipes/switzerland-500k.json
-mantlume atlas inspect /tmp/earth-switzerland-swisstopo-500k 46.9480 7.4474
+telludeck atlas inspect /tmp/earth-switzerland-swisstopo-500k 46.9480 7.4474
 ```
 
 ### Buchan metamorphic specimens
@@ -127,24 +127,24 @@ Retrieve the published spreadsheet and the British National Grid transformation 
 
 ```sh
 python3 -B tools/prepare_buchan_atlas.py TABLES.xlsx uk_os_OSTN15_NTv2_OSGBtoETRS.tif /tmp/earth-uk-buchan-observations
-mantlume atlas verify /tmp/earth-uk-buchan-observations --preset earth-uk-buchan-observations
-mantlume atlas feature /tmp/earth-uk-buchan-observations whole-rock 23
+telludeck atlas verify /tmp/earth-uk-buchan-observations --preset earth-uk-buchan-observations
+telludeck atlas feature /tmp/earth-uk-buchan-observations whole-rock 23
 ```
 
 ### North Lake Van dated specimens
 
 The local preparation recipe extracts the numerical observations from the corrected 2010 publication by Lebedev, Sharkov, Keskin and Oyan. Its table on pages 1550–1551 provides reported WGS84 locations, sample IDs, ages and 2σ uncertainty for 45 specimens with ages from 0.29 to 14.9 Ma. The pack includes the published potassium and radiogenic argon amounts with their 1σ uncertainties. The paper reports the reference frame and leaves positional accuracy unspecified. The article and figures remain under their publishers' and authors' rights. [Original study](https://doi.org/10.1134/S1028334X1008009X) · [Corrected publisher PDF](https://link.springer.com/content/pdf/10.1134%2FS1028334X10110309.pdf)
 
-Prepare the pack locally with PyMuPDF and the GIS preparation environment. The extractor checks the corrected publisher PDF's SHA-256 before reading. In Mantlume, choose **Data sources → Browse atlas packs → Türkiye · North Lake Van** and open the prepared folder. Select a map point or use **Dated specimens** to find a record by age. The inspector supplies the source measurement and **Offline source records** opens the full attributed record. [Timeline and uncertainty](Geological-Timescale.md#compare-a-measured-age-with-the-chart)
+Prepare the pack locally with PyMuPDF and the GIS preparation environment. The extractor checks the corrected publisher PDF's SHA-256 before reading. In TelluDeck, choose **Data sources → Browse atlas packs → Türkiye · North Lake Van** and open the prepared folder. Select a map point or use **Dated specimens** to find a record by age. The inspector supplies the source measurement and **Offline source records** opens the full attributed record. [Timeline and uncertainty](Geological-Timescale.md#compare-a-measured-age-with-the-chart)
 
 ```sh
 mkdir -p /tmp/mantlume-lake-van-source
 python3 tools/prepare_lake_van_ages.py /path/to/corrected.pdf /tmp/mantlume-lake-van-source/lake-van-ages.geojson
 python3 tools/prepare_atlas.py /tmp/mantlume-lake-van-source /tmp/earth-turkiye-lake-van-ages tools/recipes/turkiye-lake-van-ages.json
-mantlume atlas verify /tmp/earth-turkiye-lake-van-ages --preset earth-turkiye-lake-van-ages
-mantlume atlas feature /tmp/earth-turkiye-lake-van-ages volcanic-groundmass-ages 8112
+telludeck atlas verify /tmp/earth-turkiye-lake-van-ages --preset earth-turkiye-lake-van-ages
+telludeck atlas feature /tmp/earth-turkiye-lake-van-ages volcanic-groundmass-ages 8112
 ```
 
 For additional Earth sources, an optional `mantlume-geochronology/1` point layer uses one point per feature and supplies `sample_id`, `method`, and `material` text plus numeric `age_ma` and `uncertainty_2sigma_ma` in the original attributes. Preserve other reported analytical fields and the source at their published precision.
 
-To prepare your own data source, use a recipe with the layer geometry kind, input path and publisher metadata. `prepare_atlas.py` reads sources supported by Fiona and transforms them using the input CRS. Fill in the source, license, coverage and native scale from the publisher. Test the resulting pack with `mantlume atlas verify` and verify a known coordinate before adding it to the app.
+To prepare your own data source, use a recipe with the layer geometry kind, input path and publisher metadata. `prepare_atlas.py` reads sources supported by Fiona and transforms them using the input CRS. Fill in the source, license, coverage and native scale from the publisher. Test the resulting pack with `telludeck atlas verify` and verify a known coordinate before adding it to the app.

@@ -2,7 +2,7 @@ name: Package CLI previews
 
 on:
   push:
-    branches: [codex/cli-testing]
+    branches: ['codex/cli-testing']
   workflow_dispatch:
 
 permissions:
@@ -42,8 +42,6 @@ jobs:
         shell: bash
     env:
       TARGET: ${{ matrix.target }}
-      CARGO_TARGET_DIR: ${{ runner.temp }}/cli-build
-      DIST: ${{ runner.temp }}/cli-downloads
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
@@ -52,6 +50,11 @@ jobs:
         with:
           python-version: "3.13.17"
           architecture: ${{ matrix.python_arch }}
+      - name: Set scratch locations
+        run: |
+          scratch="$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then scratch=$(cygpath -m "$scratch"); fi
+          printf 'CARGO_TARGET_DIR=%s/cli-build\nDIST=%s/cli-downloads\n' "$scratch" "$scratch" >> "$GITHUB_ENV"
       - name: Build and test on the native OS and architecture
         run: |
           set -euo pipefail
@@ -63,7 +66,7 @@ jobs:
           read -r product version <<< "$(python -c 'import json,sys; p=json.load(sys.stdin)["packages"][0]; print(p["name"],p["version"])' <<< "$metadata")"
           printf 'PRODUCT=%s\nVERSION=%s\n' "$product" "$version" >> "$GITHUB_ENV"
           # Use a runner-local SemVer tag until the exact commit passes every job.
-          git tag "v$version"
+          if ! git tag --points-at HEAD | grep -Fx "v$version"; then git tag "v$version"; fi
           cargo test --locked --offline --target "$TARGET"
           cargo build --release --locked --offline --target "$TARGET"
       - name: Verify the extracted Windows package offline
@@ -86,7 +89,7 @@ jobs:
           $exe = (Get-ChildItem $directory -Filter "$env:PRODUCT.exe" -Recurse).FullName
           $rule = New-NetFirewallRule -DisplayName GeoWorkbenchOfflineSmoke -Direction Outbound -Action Block -Program $exe
           try {
-            python -B tools/smoke_packaged_core.py $exe $env:VERSION | Tee-Object (Join-Path $env:DIST "smoke.json")
+            python -B tools/smoke_packaged_core.py $exe $env:VERSION --build-info (Join-Path $env:DIST "build-info.json") | Tee-Object (Join-Path $env:DIST "smoke.json")
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           } finally {
             $rule | Remove-NetFirewallRule
@@ -101,7 +104,7 @@ jobs:
           (cd "$DIST" && sha256sum -c SHA256SUMS.txt)
           tar -xzf "$DIST"/*.tar.gz -C "$RUNNER_TEMP"
           extracted=("$RUNNER_TEMP"/"$PRODUCT"-*-linux-*/"$PRODUCT")
-          sudo unshare -n -- "$(command -v python)" -B tools/smoke_packaged_core.py "${extracted[0]}" "$VERSION" | tee "$DIST/smoke.json"
+          sudo unshare -n -- "$(command -v python)" -B tools/smoke_packaged_core.py "${extracted[0]}" "$VERSION" --build-info "$DIST/build-info.json" | tee "$DIST/smoke.json"
       - name: Test Debian package on a fresh Ubuntu host
         if: matrix.platform == 'linux'
         env:

@@ -30,65 +30,65 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 const HELP: &str = "\
-Mantlume — offline geoscience workbench
+TelluDeck — offline geoscience workbench
 
-  mantlume                              Show CLI usage
-  mantlume simulate [--input JSON] [--frames N] [--output FILE]
-  mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
-  mantlume whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
-  mantlume phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
-  mantlume project assays               List local assay selections and their sources
-  mantlume project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
-  mantlume project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
-  mantlume project migrate PROJECT.json PINNED.json  Verify and write a content-pinned project
-  mantlume project upgrade-model PROJECT.json PORTABLE.json
+  telludeck                              Show CLI usage
+  telludeck simulate [--input JSON] [--frames N] [--output FILE]
+  telludeck experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
+  telludeck whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
+  telludeck phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
+  telludeck project assays               List local assay selections and their sources
+  telludeck project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
+  telludeck project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
+  telludeck project migrate PROJECT.json PINNED.json  Verify and write a content-pinned project
+  telludeck project upgrade-model PROJECT.json PORTABLE.json
                                                     Verify and calculate a new portable metapelite project
-  mantlume project export-transect PROJECT.json [--table trajectory|phases|components] [OUTPUT.csv]
+  telludeck project export-transect PROJECT.json [--table trajectory|phases|components] [OUTPUT.csv]
                                          Verify and export a coupled transect table
-  mantlume project export-paper PROJECT.json [EVIDENCE.json] [--radius-km KM]
+  telludeck project export-paper PROJECT.json [EVIDENCE.json] [--radius-km KM]
                                          Verify manuscript evidence and collect local study data
-  mantlume study read LOCATION.json [EVIDENCE.json]
-  mantlume study preview PROJECT.json WATER_G_PER_100G_DRY [PREVIEW.json]
-  mantlume study execute PROJECT.json PREVIEW.json APPROVED_SHA256 [RECEIPT.json]
-  mantlume study replay RECEIPT.json
-  mantlume samples FILE.csv             Validate and list georeferenced sample records
-  mantlume sources                      Show the scientific source catalog
-  mantlume timescale [AGE_MA]            Show the Earth chart or the intervals containing an age
-  mantlume atlas catalog                 List curated offline data sources
-  mantlume atlas verify PACK [--preset ID]   Validate an extracted pack and show its layers
-  mantlume atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
-  mantlume atlas feature PACK LAYER ID   Read the publisher attributes of one feature
-  mantlume atlas profile PACK LAYER START_LAT START_LON END_LAT END_LON SAMPLES [PROFILE.csv]
-  mantlume atlas install-iodp313 NEW_PACK_FOLDER
-  mantlume atlas subsurface PACK LAYER START_LAT START_LON END_LAT END_LON MAX_OFFSET_M [SECTION.csv]
-  mantlume atlas reconstruct PACK POINTS.json           Reconstruct points through a pinned plate model
-  mantlume atlas plate-topology PACK AGE_MA [--geometry]  Read a whole-Ma resolved Earth topology
-  mantlume atlas import-ages INPUT.csv NEW_PACK_FOLDER PACK_ID [csv-dot|semicolon-comma|tsv-dot|…]
-  mantlume atlas sources                 List public geology and mission data catalogs
-  mantlume atlas source-query PRODUCT [REGION [COUNT [OFFSET]]]
+  telludeck study read LOCATION.json [EVIDENCE.json]
+  telludeck study preview PROJECT.json WATER_G_PER_100G_DRY [PREVIEW.json]
+  telludeck study execute PROJECT.json PREVIEW.json APPROVED_SHA256 [RECEIPT.json]
+  telludeck study replay RECEIPT.json
+  telludeck samples FILE.csv             Validate and list georeferenced sample records
+  telludeck sources                      Show the scientific source catalog
+  telludeck timescale [AGE_MA]            Show the Earth chart or the intervals containing an age
+  telludeck atlas catalog                 List curated offline data sources
+  telludeck atlas verify PACK [--preset ID]   Validate an extracted pack and show its layers
+  telludeck atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
+  telludeck atlas feature PACK LAYER ID   Read the publisher attributes of one feature
+  telludeck atlas profile PACK LAYER START_LAT START_LON END_LAT END_LON SAMPLES [PROFILE.csv]
+  telludeck atlas install-iodp313 NEW_PACK_FOLDER
+  telludeck atlas subsurface PACK LAYER START_LAT START_LON END_LAT END_LON MAX_OFFSET_M [SECTION.csv]
+  telludeck atlas reconstruct PACK POINTS.json           Reconstruct points through a pinned plate model
+  telludeck atlas plate-topology PACK AGE_MA [--geometry]  Read a whole-Ma resolved Earth topology
+  telludeck atlas import-ages INPUT.csv NEW_PACK_FOLDER PACK_ID [csv-dot|semicolon-comma|tsv-dot|…]
+  telludeck atlas sources                 List public geology and mission data catalogs
+  telludeck atlas source-query PRODUCT [REGION [COUNT [OFFSET]]]
                                          Show a bounded publisher API request
-  mantlume atlas source-report PRODUCT RESPONSE.json
+  telludeck atlas source-report PRODUCT RESPONSE.json
                                          Verify a saved publisher response and report its digest
-  mantlume atlas import-source PRODUCT RESPONSE.json PACK ID [ROW] [--request REGION COUNT OFFSET]
+  telludeck atlas import-source PRODUCT RESPONSE.json PACK ID [ROW] [--request REGION COUNT OFFSET]
                                          Add selected publisher features to a new offline pack
-  mantlume atlas import-georoc SOURCE.csv PACK ID [FIRST_ROW COUNT]
+  telludeck atlas import-georoc SOURCE.csv PACK ID [FIRST_ROW COUNT]
                                          Import an original GEOROC Anatolia–Iran Belt table page
-  mantlume atlas literature [QUERY]      View the ranked literature screen or match a paper
-  mantlume atlas researchers [QUERY]     Search ranked researcher profiles, including rank:N
-  mantlume atlas literature-datasets [QUERY]  Browse cited datasets by DOI, title, creator, publisher or terms
-  mantlume atlas keskin [SAMPLE_ID]      Read cited Erzurum–Kars observations and geological age context
-  mantlume atlas toluca [SAMPLE_ID]      Read cited Nevado de Toluca whole-rock assays
-  mantlume atlas list                    List packs configured in the local atlas
-  mantlume mcp                          Start the local MCP stdio service
-  mantlume --version
+  telludeck atlas literature [QUERY]      View the ranked literature screen or match a paper
+  telludeck atlas researchers [QUERY]     Search ranked researcher profiles, including rank:N
+  telludeck atlas literature-datasets [QUERY]  Browse cited datasets by DOI, title, creator, publisher or terms
+  telludeck atlas keskin [SAMPLE_ID]      Read cited Erzurum–Kars observations and geological age context
+  telludeck atlas toluca [SAMPLE_ID]      Read cited Nevado de Toluca whole-rock assays
+  telludeck atlas list                    List packs configured in the local atlas
+  telludeck mcp                          Start the local MCP stdio service
+  telludeck --version
 
 Output formats include CSV, XLSX, PDF, JSON, AVI and OBJ.
-Optional reference data: MANTLUME_REFERENCE_DATA.
+Optional reference data: TELLUDECK_REFERENCE_DATA.
 ";
 
 fn main() {
     if let Err(err) = execute(std::env::args_os().skip(1).collect()) {
-        eprintln!("Mantlume: {err}");
+        eprintln!("TelluDeck: {err}");
         std::process::exit(1);
     }
 }
@@ -97,7 +97,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
     let command = arguments.first().and_then(|arg| arg.to_str());
     match command {
         None if arguments.is_empty() => print!("{HELP}"),
-        Some("--version" | "-V") => println!("Mantlume {}", env!("CARGO_PKG_VERSION")),
+        Some("--version" | "-V") => println!("TelluDeck {}", env!("CARGO_PKG_VERSION")),
         Some("--help" | "-h") => print!("{HELP}"),
         Some("sources") => println!("{}", agent::sources().encode()),
         Some("timescale") if arguments.len() <= 2 => {
@@ -130,7 +130,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                         .iter()
                         .find(|preset| preset.id == id)
                         .ok_or_else(|| {
-                            format!("Unknown atlas catalog pack {id}. Run mantlume atlas catalog.")
+                            format!("Unknown atlas catalog pack {id}. Run telludeck atlas catalog.")
                         })?;
                     preset.open(Path::new(&arguments[2]))?.verify()?
                 }
@@ -369,7 +369,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 }
                 _ => {
                     return Err(
-                        "Unknown atlas command or missing arguments. See mantlume --help.".into(),
+                        "Unknown atlas command or missing arguments. See telludeck --help.".into(),
                     );
                 }
             };
@@ -569,7 +569,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 ),
                 _ => {
                     return Err(
-                        "Use study read, preview, execute or replay. See mantlume --help.".into(),
+                        "Use study read, preview, execute or replay. See telludeck --help.".into(),
                     );
                 }
             };
@@ -617,7 +617,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 println!("{}", export::run_json(&run).encode());
             }
         }
-        _ => return Err("Unknown command. Run mantlume --help.".into()),
+        _ => return Err("Unknown command. Run telludeck --help.".into()),
     }
     Ok(())
 }
