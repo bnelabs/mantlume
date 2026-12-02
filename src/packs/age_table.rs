@@ -272,7 +272,7 @@ pub(crate) fn import(
         ("kind", "points".into()),
         ("record_schema", geochronology::EXCHANGE_FORMAT.into()),
         ("source", "Imported age table · citations stored with each observation".into()),
-        ("source_url", first_archive.unwrap_or_else(|| "https://github.com/bnelabs/mantlume".to_owned()).into()),
+        ("source_url", first_archive.unwrap_or_else(|| "https://github.com/bnelabs/palikoi".to_owned()).into()),
         ("source_product", format!("{format} · SHA-256 {digest}").into()),
         ("source_crs", "WGS84 longitude/latitude (EPSG:4326)".into()),
         ("license", "See the original archive and the citations in each row.".into()),

@@ -30,65 +30,65 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 const HELP: &str = "\
-Mantlume — offline geoscience workbench
+Palikoi — offline geoscience workbench
 
-  mantlume                              Show CLI usage
-  mantlume simulate [--input JSON] [--frames N] [--output FILE]
-  mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
-  mantlume whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
-  mantlume phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
-  mantlume project assays               List local assay selections and their sources
-  mantlume project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
-  mantlume project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
-  mantlume project migrate PROJECT.json PINNED.json  Verify and write a content-pinned project
-  mantlume project upgrade-model PROJECT.json PORTABLE.json
+  palikoi                              Show CLI usage
+  palikoi simulate [--input JSON] [--frames N] [--output FILE]
+  palikoi experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
+  palikoi whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
+  palikoi phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
+  palikoi project assays               List local assay selections and their sources
+  palikoi project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
+  palikoi project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
+  palikoi project migrate PROJECT.json PINNED.json  Verify and write a content-pinned project
+  palikoi project upgrade-model PROJECT.json PORTABLE.json
                                                     Verify and calculate a new portable metapelite project
-  mantlume project export-transect PROJECT.json [--table trajectory|phases|components] [OUTPUT.csv]
+  palikoi project export-transect PROJECT.json [--table trajectory|phases|components] [OUTPUT.csv]
                                          Verify and export a coupled transect table
-  mantlume project export-paper PROJECT.json [EVIDENCE.json] [--radius-km KM]
+  palikoi project export-paper PROJECT.json [EVIDENCE.json] [--radius-km KM]
                                          Verify manuscript evidence and collect local study data
-  mantlume study read LOCATION.json [EVIDENCE.json]
-  mantlume study preview PROJECT.json WATER_G_PER_100G_DRY [PREVIEW.json]
-  mantlume study execute PROJECT.json PREVIEW.json APPROVED_SHA256 [RECEIPT.json]
-  mantlume study replay RECEIPT.json
-  mantlume samples FILE.csv             Validate and list georeferenced sample records
-  mantlume sources                      Show the scientific source catalog
-  mantlume timescale [AGE_MA]            Show the Earth chart or the intervals containing an age
-  mantlume atlas catalog                 List curated offline data sources
-  mantlume atlas verify PACK [--preset ID]   Validate an extracted pack and show its layers
-  mantlume atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
-  mantlume atlas feature PACK LAYER ID   Read the publisher attributes of one feature
-  mantlume atlas profile PACK LAYER START_LAT START_LON END_LAT END_LON SAMPLES [PROFILE.csv]
-  mantlume atlas install-iodp313 NEW_PACK_FOLDER
-  mantlume atlas subsurface PACK LAYER START_LAT START_LON END_LAT END_LON MAX_OFFSET_M [SECTION.csv]
-  mantlume atlas reconstruct PACK POINTS.json           Reconstruct points through a pinned plate model
-  mantlume atlas plate-topology PACK AGE_MA [--geometry]  Read a whole-Ma resolved Earth topology
-  mantlume atlas import-ages INPUT.csv NEW_PACK_FOLDER PACK_ID [csv-dot|semicolon-comma|tsv-dot|…]
-  mantlume atlas sources                 List public geology and mission data catalogs
-  mantlume atlas source-query PRODUCT [REGION [COUNT [OFFSET]]]
+  palikoi study read LOCATION.json [EVIDENCE.json]
+  palikoi study preview PROJECT.json WATER_G_PER_100G_DRY [PREVIEW.json]
+  palikoi study execute PROJECT.json PREVIEW.json APPROVED_SHA256 [RECEIPT.json]
+  palikoi study replay RECEIPT.json
+  palikoi samples FILE.csv             Validate and list georeferenced sample records
+  palikoi sources                      Show the scientific source catalog
+  palikoi timescale [AGE_MA]            Show the Earth chart or the intervals containing an age
+  palikoi atlas catalog                 List curated offline data sources
+  palikoi atlas verify PACK [--preset ID]   Validate an extracted pack and show its layers
+  palikoi atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
+  palikoi atlas feature PACK LAYER ID   Read the publisher attributes of one feature
+  palikoi atlas profile PACK LAYER START_LAT START_LON END_LAT END_LON SAMPLES [PROFILE.csv]
+  palikoi atlas install-iodp313 NEW_PACK_FOLDER
+  palikoi atlas subsurface PACK LAYER START_LAT START_LON END_LAT END_LON MAX_OFFSET_M [SECTION.csv]
+  palikoi atlas reconstruct PACK POINTS.json           Reconstruct points through a pinned plate model
+  palikoi atlas plate-topology PACK AGE_MA [--geometry]  Read a whole-Ma resolved Earth topology
+  palikoi atlas import-ages INPUT.csv NEW_PACK_FOLDER PACK_ID [csv-dot|semicolon-comma|tsv-dot|…]
+  palikoi atlas sources                 List public geology and mission data catalogs
+  palikoi atlas source-query PRODUCT [REGION [COUNT [OFFSET]]]
                                          Show a bounded publisher API request
-  mantlume atlas source-report PRODUCT RESPONSE.json
+  palikoi atlas source-report PRODUCT RESPONSE.json
                                          Verify a saved publisher response and report its digest
-  mantlume atlas import-source PRODUCT RESPONSE.json PACK ID [ROW] [--request REGION COUNT OFFSET]
+  palikoi atlas import-source PRODUCT RESPONSE.json PACK ID [ROW] [--request REGION COUNT OFFSET]
                                          Add selected publisher features to a new offline pack
-  mantlume atlas import-georoc SOURCE.csv PACK ID [FIRST_ROW COUNT]
+  palikoi atlas import-georoc SOURCE.csv PACK ID [FIRST_ROW COUNT]
                                          Import an original GEOROC Anatolia–Iran Belt table page
-  mantlume atlas literature [QUERY]      View the ranked literature screen or match a paper
-  mantlume atlas researchers [QUERY]     Search ranked researcher profiles, including rank:N
-  mantlume atlas literature-datasets [QUERY]  Browse cited datasets by DOI, title, creator, publisher or terms
-  mantlume atlas keskin [SAMPLE_ID]      Read cited Erzurum–Kars observations and geological age context
-  mantlume atlas toluca [SAMPLE_ID]      Read cited Nevado de Toluca whole-rock assays
-  mantlume atlas list                    List packs configured in the local atlas
-  mantlume mcp                          Start the local MCP stdio service
-  mantlume --version
+  palikoi atlas literature [QUERY]      View the ranked literature screen or match a paper
+  palikoi atlas researchers [QUERY]     Search ranked researcher profiles, including rank:N
+  palikoi atlas literature-datasets [QUERY]  Browse cited datasets by DOI, title, creator, publisher or terms
+  palikoi atlas keskin [SAMPLE_ID]      Read cited Erzurum–Kars observations and geological age context
+  palikoi atlas toluca [SAMPLE_ID]      Read cited Nevado de Toluca whole-rock assays
+  palikoi atlas list                    List packs configured in the local atlas
+  palikoi mcp                          Start the local MCP stdio service
+  palikoi --version
 
 Output formats include CSV, XLSX, PDF, JSON, AVI and OBJ.
-Optional reference data: MANTLUME_REFERENCE_DATA.
+Optional reference data: PALIKOI_REFERENCE_DATA.
 ";
 
 fn main() {
     if let Err(err) = execute(std::env::args_os().skip(1).collect()) {
-        eprintln!("Mantlume: {err}");
+        eprintln!("Palikoi: {err}");
         std::process::exit(1);
     }
 }
@@ -97,7 +97,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
     let command = arguments.first().and_then(|arg| arg.to_str());
     match command {
         None if arguments.is_empty() => print!("{HELP}"),
-        Some("--version" | "-V") => println!("Mantlume {}", env!("CARGO_PKG_VERSION")),
+        Some("--version" | "-V") => println!("Palikoi {}", env!("CARGO_PKG_VERSION")),
         Some("--help" | "-h") => print!("{HELP}"),
         Some("sources") => println!("{}", agent::sources().encode()),
         Some("timescale") if arguments.len() <= 2 => {
@@ -130,7 +130,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                         .iter()
                         .find(|preset| preset.id == id)
                         .ok_or_else(|| {
-                            format!("Unknown atlas catalog pack {id}. Run mantlume atlas catalog.")
+                            format!("Unknown atlas catalog pack {id}. Run palikoi atlas catalog.")
                         })?;
                     preset.open(Path::new(&arguments[2]))?.verify()?
                 }
@@ -369,7 +369,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 }
                 _ => {
                     return Err(
-                        "Unknown atlas command or missing arguments. See mantlume --help.".into(),
+                        "Unknown atlas command or missing arguments. See palikoi --help.".into(),
                     );
                 }
             };
@@ -569,7 +569,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 ),
                 _ => {
                     return Err(
-                        "Use study read, preview, execute or replay. See mantlume --help.".into(),
+                        "Use study read, preview, execute or replay. See palikoi --help.".into(),
                     );
                 }
             };
@@ -617,7 +617,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 println!("{}", export::run_json(&run).encode());
             }
         }
-        _ => return Err("Unknown command. Run mantlume --help.".into()),
+        _ => return Err("Unknown command. Run palikoi --help.".into()),
     }
     Ok(())
 }

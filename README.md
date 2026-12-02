@@ -1,18 +1,20 @@
-# Mantlume
+# Palikoi
 
 **An offline geoscience workbench for maps, measurements and reproducible simulations.**
 
+Palikoi (PAH-li-koy) takes its name from the twin gods of Sicily’s volcanic springs. The workbench was previously released as Mantlume. [Diodorus Siculus, *Library of History*, 11.89](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Diodorus_Siculus/11D*.html#89)
+
 > To those who lit the way by asking, and those who will ask again.
 
-Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils and sample chemistry. Inspect the source behind a layer, link supported measurements to a calculation, and reopen or export the study with its evidence intact. Mantlume runs as a native macOS app with a matching CLI and local MCP tools for agent-assisted research.
+Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils and sample chemistry. Inspect the source behind a layer, link supported measurements to a calculation, and reopen or export the study with its evidence intact. Palikoi runs as a native macOS app with a matching CLI and local MCP tools for agent-assisted research.
 
-![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
+![Palikoi’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
 [Start on macOS](#start-on-macos) · [Downloads and first launch](docs/wiki/Downloads.md)
 
 ## Windows and Linux testing preview
 
-Mantlume v0.9.0-alpha.7 is a work in progress for CLI and MCP testing on Windows and Linux. See the [download and verification instructions](docs/wiki/Downloads.md) for package options and the [test release](https://github.com/bnelabs/mantlume/releases/tag/v0.9.0-alpha.7) for the host test report. The preview source branch builds the command line and local MCP server.
+Palikoi v0.9.0-alpha.7 is a work in progress for CLI and MCP testing on Windows and Linux. See the [download and verification instructions](docs/wiki/Downloads.md) for package options and the [test release](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.7) for the host test report. The preview source branch builds the command line and local MCP server.
 
 ## What works in v0.5.0
 
@@ -26,11 +28,11 @@ Mantlume v0.9.0-alpha.7 is a work in progress for CLI and MCP testing on Windows
 | Projects | Select a georeferenced assay and a containing survey unit. Save the source records, model inputs and result together, then import the project to verify and repeat the simulation offline. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
+The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.1)
 
 ## Start on macOS
 
-The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Download the stable archive and SHA-256 checksum. Build desktop editions from their own release tags with stable Rust and the macOS SDK. [Releases](https://github.com/bnelabs/mantlume/releases)
+The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Download the stable archive and SHA-256 checksum. Build desktop editions from their own release tags with stable Rust and the macOS SDK. [Releases](https://github.com/bnelabs/palikoi/releases)
 
 The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO provide the native window, drawing and image decoding. The macOS app uses Foundation for optional imagery requests. Core atlas data, the solver and exports run offline. The browser architecture is deferred.
 
@@ -64,4 +66,4 @@ The local candidate adds a **Study** workspace. Start with the pinned West Bucha
 - [Output formats](docs/wiki/Exports.md)
 - [Milestones](ROADMAP.md) and [changelog](CHANGELOG.md)
 
-Mantlume-authored software and documentation are licensed under Apache 2.0, which permits educational and commercial use under the same terms. Bundled and optional third-party data, imagery, calibration materials and libraries retain their respective terms and attribution. [Software license](LICENSE) · [Notices](NOTICE) · [Data and redistribution terms](docs/wiki/Release-Data.md)
+Palikoi-authored software and documentation are licensed under Apache 2.0, which permits educational and commercial use under the same terms. Bundled and optional third-party data, imagery, calibration materials and libraries retain their respective terms and attribution. [Software license](LICENSE) · [Notices](NOTICE) · [Data and redistribution terms](docs/wiki/Release-Data.md)

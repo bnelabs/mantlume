@@ -11,10 +11,10 @@ test "${#first[@]}" = 1
 test "${#second[@]}" = 1
 test -f "${first[0]}"
 test -f "${second[0]}"
-. /etc/os-release
-printf '%s %s\n' "$PRETTY_NAME" "$(uname -m)"
+os_name=$( . /etc/os-release && printf '%s' "$PRETTY_NAME" )
+printf '%s %s\n' "$os_name" "$(uname -m)"
 if command -v "$PRODUCT"; then exit 1; fi
-export MANTLUME_ATLAS_PACKS=''
+export PALIKOI_ATLAS_PACKS=''
 
 verify_installed() {
     local revision=$1
@@ -24,7 +24,7 @@ verify_installed() {
     else
         package_version=$(rpm -q --queryformat '%{VERSION}-%{RELEASE}' "$PRODUCT")
     fi
-    expected_version="${candidate_version%-*}-$revision"
+    local expected_version="${candidate_version%-*}-$revision"
     printf 'Installed %s %s, expecting %s\n' "$PRODUCT" "$package_version" "$expected_version"
     test "$package_version" = "$expected_version"
     local executable
@@ -32,15 +32,20 @@ verify_installed() {
     local expected
     expected=$(sed -nE 's/^ *"standalone_binary_sha256": "([0-9a-f]+)".*/\1/p' "$candidate/build-info.json")
     printf '%s  %s\n' "$expected" "$executable" | sha256sum -c
-    "$PRODUCT" --version | tee /dev/stderr | grep -F -- " $VERSION"
-    if [[ $PRODUCT != mantlume ]]; then
-        test "$(mantlume --version)" = "$("$PRODUCT" --version)"
-    fi
+    local version
+    version=$("$PRODUCT" --version)
+    printf '%s\n' "$version"
+    test "$version" = "${PRODUCT^} $VERSION"
+    test "$(mantlume --version)" = "$version"
     "$PRODUCT" simulate --frames 9 | grep -o '"model":[^,]*'
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize"}' \
+    local replies
+    replies=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize"}' \
         '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
         '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_atlas_packs"}}' \
-        | "$PRODUCT" mcp | tee /dev/stderr | grep -F '"packs":[]'
+        | "$PRODUCT" mcp)
+    printf '%s\n' "$replies"
+    grep -Fq '"packs":[]' <<< "$replies"
+
 }
 
 case "$format" in

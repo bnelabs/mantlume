@@ -493,7 +493,7 @@ fn zip_store(parts: &[(&str, &[u8])]) -> Vec<u8> {
 
 fn pdf(run: &Run) -> Vec<u8> {
     let mut content = String::from("0.05 0.08 0.11 rg 0 700 612 92 re f\n0.94 0.96 1 rg\n");
-    pdf_text(&mut content, 48., 744., 25., "Mantlume");
+    pdf_text(&mut content, 48., 744., 25., "Palikoi");
     pdf_text(&mut content, 48., 722., 12., "Buffered calcite reaction");
     content.push_str("0.08 0.11 0.14 rg\n");
     pdf_text(&mut content, 48., 661., 11., MODEL);
@@ -582,7 +582,7 @@ fn pdf(run: &Run) -> Vec<u8> {
         48.,
         63.,
         10.,
-        &format!("Mantlume {}", env!("CARGO_PKG_VERSION")),
+        &format!("Palikoi {}", env!("CARGO_PKG_VERSION")),
     );
 
     let objects = [
@@ -766,7 +766,7 @@ fn timeline_frame(width: usize, height: usize, run: &Run, progress: f64) -> Rast
 fn crystal_obj(out: &mut impl Write, crystal: &Crystal) -> io::Result<()> {
     writeln!(
         out,
-        "# Mantlume. Coordinates in angstroms.\n# {}",
+        "# Palikoi. Coordinates in angstroms.\n# {}",
         crate::crystal::SOURCE
     )?;
     let octahedron = [

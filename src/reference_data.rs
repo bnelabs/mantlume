@@ -14,10 +14,11 @@ pub(crate) struct Asset {
 
 impl Asset {
     pub(crate) fn read(&self) -> Result<Vec<u8>, String> {
-        let directory = std::env::var_os("MANTLUME_REFERENCE_DATA")
+        let directory = std::env::var_os("PALIKOI_REFERENCE_DATA")
+            .or_else(|| std::env::var_os("MANTLUME_REFERENCE_DATA"))
             .filter(|value| !value.is_empty())
             .ok_or_else(|| format!(
-                "Reference data required for {}. Set MANTLUME_REFERENCE_DATA to the directory containing your licensed copy.",
+                "Reference data required for {}. Set PALIKOI_REFERENCE_DATA to the directory containing your licensed copy.",
                 self.file
             ))?;
         let file = PathBuf::from(directory).join(self.file);
