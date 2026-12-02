@@ -29,31 +29,31 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const HELP: &str = "\
-Mantlume — offline geochemistry workbench
+TelluDeck — offline geochemistry workbench
 
-  mantlume                              Open the macOS workspace
-  mantlume simulate [--input JSON] [--frames N] [--output FILE]
-  mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
-  mantlume whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
-  mantlume phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
-  mantlume project assays               List local assay selections and their sources
-  mantlume project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
-  mantlume project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
-  mantlume samples FILE.csv             Validate and list georeferenced sample records
-  mantlume sources                      Show the bundled scientific source manifest
-  mantlume atlas verify PACK             Validate an extracted pack and show its layers
-  mantlume atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
-  mantlume atlas feature PACK LAYER ID   Read the publisher attributes of one feature
-  mantlume atlas list                    List packs configured in the local atlas
-  mantlume mcp                          Start the local MCP stdio service
-  mantlume --version
+  telludeck                              Open the macOS workspace
+  telludeck simulate [--input JSON] [--frames N] [--output FILE]
+  telludeck experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
+  telludeck whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
+  telludeck phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
+  telludeck project assays               List local assay selections and their sources
+  telludeck project save SETUP.json PROJECT.json    Bind a survey polygon, assay and simulation
+  telludeck project open PROJECT.json [REPLAY.json]   Verify the saved records and recalculate offline
+  telludeck samples FILE.csv             Validate and list georeferenced sample records
+  telludeck sources                      Show the bundled scientific source manifest
+  telludeck atlas verify PACK             Validate an extracted pack and show its layers
+  telludeck atlas inspect PACK LAT LON    Read source features and grid values at a coordinate
+  telludeck atlas feature PACK LAYER ID   Read the publisher attributes of one feature
+  telludeck atlas list                    List packs configured in the local atlas
+  telludeck mcp                          Start the local MCP stdio service
+  telludeck --version
 
 Output formats: CSV, XLSX, PDF, JSON, AVI and OBJ.
 ";
 
 fn main() {
     if let Err(err) = execute(std::env::args_os().skip(1).collect()) {
-        eprintln!("Mantlume: {err}");
+        eprintln!("TelluDeck: {err}");
         std::process::exit(1);
     }
 }
@@ -67,7 +67,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
             #[cfg(not(target_os = "macos"))]
             print!("{HELP}");
         }
-        Some("--version" | "-V") => println!("Mantlume {}", env!("CARGO_PKG_VERSION")),
+        Some("--version" | "-V") => println!("TelluDeck {}", env!("CARGO_PKG_VERSION")),
         Some("--help" | "-h") => print!("{HELP}"),
         Some("sources") => println!("{}", agent::sources().encode()),
         Some("mcp") => agent::serve()?,
@@ -215,7 +215,7 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
                 println!("{}", export::run_json(&run).encode());
             }
         }
-        _ => return Err("Unknown command. Run mantlume --help.".into()),
+        _ => return Err("Unknown command. Run telludeck --help.".into()),
     }
     Ok(())
 }

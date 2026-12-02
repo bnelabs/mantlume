@@ -1,6 +1,6 @@
-# Mantlume wiki
+# TelluDeck wiki
 
-Mantlume connects map context, experimental inputs and reproducible simulations in a native Rust workbench. This wiki documents the published models and the evidence used to check them.
+TelluDeck connects map context, experimental inputs and reproducible simulations in a native Rust workbench. This wiki documents the published models and the evidence used to check them.
 
 | Page | Use it to |
 | --- | --- |

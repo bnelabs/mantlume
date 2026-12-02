@@ -1,9 +1,9 @@
 # Acebuches amphibolite equilibrium
 
-Open **Simulation → Compare scenarios → Acebuches amphibolite equilibrium**. Edit the pressure and temperature knots to sample the bundled fixed-composition grid. The JSON records weight and volume fractions, phase chemistry, component masses and the pressure–temperature points that support each evaluation. The same path runs in the CLI and MCP. [Mantlume 0.3.0 downloads](https://github.com/bnelabs/mantlume/releases/tag/v0.3.0)
+Open **Simulation → Compare scenarios → Acebuches amphibolite equilibrium**. Edit the pressure and temperature knots to sample the bundled fixed-composition grid. The JSON records weight and volume fractions, phase chemistry, component masses and the pressure–temperature points that support each evaluation. The same path runs in the CLI and MCP. [TelluDeck 0.3.0 downloads](https://github.com/bnelabs/mantlume/releases/tag/v0.3.0)
 
 ```sh
-mantlume experiment examples/acebuches-metabasite-path.json /tmp/acebuches-result.json
+telludeck experiment examples/acebuches-metabasite-path.json /tmp/acebuches-result.json
 ```
 
 ## Starting composition and calibration

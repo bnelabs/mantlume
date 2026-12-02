@@ -1,10 +1,14 @@
-# Mantlume
+# TelluDeck
+
+**An offline geoscience workbench for maps, measurements and reproducible simulations.**
+
+TelluDeck (TEL-oo-deck) is the new name for Mantlume. See the [testing branch](https://github.com/bnelabs/mantlume/tree/codex/cli-testing) for the Windows and Linux CLI/MCP preview. The [v0.5.0 macOS release](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) is available under its original name.
 
 **An offline geochemistry and planetary atlas workbench in Rust.**
 
-Explore Earth, the Moon and Mars in geological context. Start from a mapped specimen and measured chemistry, then replay its mineral evolution with the survey and assay records intact. Mantlume runs as a native macOS app with a matching CLI and local MCP tools.
+Explore Earth, the Moon and Mars in geological context. Start from a mapped specimen and measured chemistry, then replay its mineral evolution with the survey and assay records intact. TelluDeck runs as a native macOS app with a matching CLI and local MCP tools.
 
-![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
+![TelluDeck’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
 ## What works in v0.5.0
 
@@ -25,7 +29,7 @@ The base app includes whole-body overview products. Install survey packs for fin
 The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/mantlume/releases)
 
 ```sh
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume.XXXXXX")
+build_dir=$(mktemp -d "${TMPDIR:-/tmp}/telludeck.XXXXXX")
 CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
 "$build_dir/release/mantlume"
 ```

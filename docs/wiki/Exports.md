@@ -14,10 +14,10 @@ The **Export** button offers the formats below for the last computed calcite sce
 ## Reproduce a run
 
 ```sh
-mantlume simulate --input input.json --frames 121 --output results.xlsx
-mantlume simulate --input input.json --frames 121 --output results.pdf
-mantlume simulate --input input.json --frames 121 --output trajectory.avi
-mantlume simulate --input results.json --frames 121 --output repeated.json
+telludeck simulate --input input.json --frames 121 --output results.xlsx
+telludeck simulate --input input.json --frames 121 --output results.pdf
+telludeck simulate --input input.json --frames 121 --output trajectory.avi
+telludeck simulate --input results.json --frames 121 --output repeated.json
 ```
 
 Supply a JSON input object or a previous result JSON containing the `inputs` object. The command makes a new run from the parameters. Use the same build and selected output frame count to reproduce the time samples. Keep original CSV records for sample names and source descriptions.
@@ -35,8 +35,8 @@ Supply a JSON input object or a previous result JSON containing the `inputs` obj
 }
 ```
 
-The OBJ geometry can be exported using `mantlume simulate --output calcite.obj`. The current AVI records the chart and its time cursor. Map and crystal playback exports are planned with the visualization milestone. [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md)
+The OBJ geometry can be exported using `telludeck simulate --output calcite.obj`. The current AVI records the chart and its time cursor. Map and crystal playback exports are planned with the visualization milestone. [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md)
 
 ## Whole-rock JSON
 
-Whole-rock paths contain pressure in GPa, temperature in °C, phase weights in percent of the modeled wet bulk, and solid volume percentages. The embedded `request` replays through `mantlume experiment`. A phase-diagram JSON contains `path_request`, axes, the sampled path and sections for the original and swept compositions. Its nodes are ordered by pressure row and temperature column, starting at the lowest coordinates. Each cell status covers the four adjacent nodes on these axes. Replay its `path_request` through `mantlume phase-diagram`. [Diagram method](Methods.md#sampled-pressuretemperature-diagrams)
+Whole-rock paths contain pressure in GPa, temperature in °C, phase weights in percent of the modeled wet bulk, and solid volume percentages. The embedded `request` replays through `telludeck experiment`. A phase-diagram JSON contains `path_request`, axes, the sampled path and sections for the original and swept compositions. Its nodes are ordered by pressure row and temperature column, starting at the lowest coordinates. Each cell status covers the four adjacent nodes on these axes. Replay its `path_request` through `telludeck phase-diagram`. [Diagram method](Methods.md#sampled-pressuretemperature-diagrams)

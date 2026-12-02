@@ -1,0 +1,167 @@
+name: Package CLI previews
+
+on:
+  push:
+    branches: ['codex/cli-testing']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: "1.99.1"
+
+jobs:
+  native:
+    if: github.ref_name == 'codex/cli-testing'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            platform: windows
+            python_arch: x64
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            platform: windows
+            python_arch: arm64
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            platform: linux
+            python_arch: x64
+            deb_arch: amd64
+          - runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux
+            python_arch: arm64
+            deb_arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: "3.13.17"
+          architecture: ${{ matrix.python_arch }}
+      - name: Set scratch locations
+        run: |
+          scratch="$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then scratch=$(cygpath -m "$scratch"); fi
+          printf 'CARGO_TARGET_DIR=%s/cli-build\nDIST=%s/cli-downloads\n' "$scratch" "$scratch" >> "$GITHUB_ENV"
+      - name: Build and test on the native OS and architecture
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_VERSION-$TARGET" --profile minimal
+          cargo +"$RUST_VERSION-$TARGET" --version
+          rustup run "$RUST_VERSION-$TARGET" rustc -vV
+          export RUSTUP_TOOLCHAIN="$RUST_VERSION-$TARGET"
+          metadata=$(cargo metadata --no-deps --locked --offline --format-version 1)
+          read -r product version <<< "$(python -c 'import json,sys; p=json.load(sys.stdin)["packages"][0]; print(p["name"],p["version"])' <<< "$metadata")"
+          printf 'PRODUCT=%s\nVERSION=%s\n' "$product" "$version" >> "$GITHUB_ENV"
+          # Use a runner-local SemVer tag until the exact commit passes every job.
+          if ! git tag --points-at HEAD | grep -Fx "v$version"; then git tag "v$version"; fi
+          cargo test --locked --offline --target "$TARGET"
+          cargo build --release --locked --offline --target "$TARGET"
+      - name: Verify the extracted Windows package offline
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $expected = if ($env:TARGET.StartsWith('aarch64')) { 'Arm64' } else { 'X64' }
+          $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+          if ($architecture -ne $expected) { throw "Expected $expected Windows, got $architecture" }
+          $binary = Join-Path $env:CARGO_TARGET_DIR "$env:TARGET/release/$env:PRODUCT.exe"
+          python -B tools/package_cli.py $binary $env:TARGET $env:DIST
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $archive = Get-ChildItem $env:DIST -Filter "*.zip"
+          $checks = Get-Content (Join-Path $env:DIST "SHA256SUMS.txt")
+          $hash = (Get-FileHash $archive.FullName).Hash.ToLower()
+          if ($checks -notcontains "$hash  $($archive.Name)") { throw "Archive checksum mismatch" }
+          $directory = Join-Path $env:RUNNER_TEMP "cli-unzipped"
+          Expand-Archive $archive.FullName $directory
+          $exe = (Get-ChildItem $directory -Filter "$env:PRODUCT.exe" -Recurse).FullName
+          $rule = New-NetFirewallRule -DisplayName GeoWorkbenchOfflineSmoke -Direction Outbound -Action Block -Program $exe
+          try {
+            python -B tools/smoke_packaged_core.py $exe $env:VERSION --build-info (Join-Path $env:DIST "build-info.json") | Tee-Object (Join-Path $env:DIST "smoke.json")
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally {
+            $rule | Remove-NetFirewallRule
+          }
+      - name: Build the Linux archive and Debian packages
+        if: matrix.platform == 'linux'
+        run: |
+          set -euo pipefail
+          binary="$CARGO_TARGET_DIR/$TARGET/release/$PRODUCT"
+          python -B tools/package_cli.py "$binary" "$TARGET" "$RUNNER_TEMP/deb-previous" --format deb
+          python -B tools/package_cli.py "$binary" "$TARGET" "$DIST" --format archive --format deb --package-revision 2
+          (cd "$DIST" && sha256sum -c SHA256SUMS.txt)
+          tar -xzf "$DIST"/*.tar.gz -C "$RUNNER_TEMP"
+          extracted=("$RUNNER_TEMP"/"$PRODUCT"-*-linux-*/"$PRODUCT")
+          sudo unshare -n -- "$(command -v python)" -B tools/smoke_packaged_core.py "${extracted[0]}" "$VERSION" --build-info "$DIST/build-info.json" | tee "$DIST/smoke.json"
+      - name: Test Debian package on a fresh Ubuntu host
+        if: matrix.platform == 'linux'
+        env:
+          DEB_ARCH: ${{ matrix.deb_arch }}
+        run: |
+          set -euo pipefail
+          sudo unshare -n -- env PRODUCT="$PRODUCT" NATIVE_ARCH="$DEB_ARCH" VERSION="$VERSION" \
+            bash tools/check_package_lifecycle.sh deb "$RUNNER_TEMP/deb-previous" "$DIST" | tee "$DIST/ubuntu-host.log"
+      - name: Test Ubuntu 24.04 and 26.04 package lifecycle offline
+        if: matrix.platform == 'linux'
+        env:
+          DEB_ARCH: ${{ matrix.deb_arch }}
+        run: |
+          set -euo pipefail
+          for version in 24.04 26.04; do
+            docker pull "ubuntu:$version"
+            docker image inspect --format '{{json .RepoDigests}}' "ubuntu:$version" | tee "$DIST/ubuntu-$version.log"
+            docker run --rm --network none -e "PRODUCT=$PRODUCT" -e "VERSION=$VERSION" -e "NATIVE_ARCH=$DEB_ARCH" \
+              -v "$RUNNER_TEMP/deb-previous:/first:ro" -v "$DIST:/second:ro" \
+              -v "$GITHUB_WORKSPACE/tools/check_package_lifecycle.sh:/check.sh:ro" "ubuntu:$version" \
+              bash /check.sh deb /first /second | tee -a "$DIST/ubuntu-$version.log"
+          done
+      - name: Build Fedora RPM on the native architecture
+        if: matrix.platform == 'linux'
+        run: |
+          set -euo pipefail
+          docker pull quay.io/fedora/fedora:44
+          docker run --rm -e "TARGET=$TARGET" -e "PRODUCT=$PRODUCT" \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP:/stage" quay.io/fedora/fedora:44 \
+            bash -euc '
+              dnf -y install git-core python3 rpm-build binutils
+              git config --global --add safe.directory /src
+              cd /src
+              binary="/stage/cli-build/$TARGET/release/$PRODUCT"
+              python3 -B tools/package_cli.py "$binary" "$TARGET" /stage/fedora-previous --format rpm
+              python3 -B tools/package_cli.py "$binary" "$TARGET" /stage/fedora-candidate --format rpm --package-revision 2
+            '
+          (cd "$RUNNER_TEMP/fedora-candidate" && sha256sum -c SHA256SUMS.txt)
+          cp "$RUNNER_TEMP"/fedora-candidate/*.rpm "$DIST/"
+      - name: Test Fedora 44 and 45 package lifecycle offline
+        if: matrix.platform == 'linux'
+        run: |
+          set -euo pipefail
+          for version in 44 45; do
+            image="quay.io/fedora/fedora:$version"
+            docker pull "$image"
+            docker image inspect --format '{{json .RepoDigests}}' "$image" | tee "$DIST/fedora-$version.log"
+            docker run --rm --network none -e "PRODUCT=$PRODUCT" -e "VERSION=$VERSION" -e "NATIVE_ARCH=$(uname -m)" \
+              -v "$RUNNER_TEMP/fedora-previous:/first:ro" -v "$DIST:/second:ro" \
+              -v "$GITHUB_WORKSPACE/tools/check_package_lifecycle.sh:/check.sh:ro" "$image" \
+              bash /check.sh rpm /first /second | tee -a "$DIST/fedora-$version.log"
+          done
+          (cd "$DIST" && sha256sum *.tar.gz *.deb *.rpm build-info.json > SHA256SUMS.txt)
+      - name: Save the preview and verification report
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cli-preview-${{ matrix.target }}
+          path: ${{ env.DIST }}
+          if-no-files-found: error
