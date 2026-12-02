@@ -8,7 +8,9 @@ Palikoi (PAH-li-koy) takes its name from the twin gods of Sicily’s volcanic sp
 
 Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils and sample chemistry. Inspect the source behind a layer, link supported measurements to a calculation, and reopen or export the study with its evidence intact. Palikoi runs as a native macOS app with a matching CLI and local MCP tools for agent-assisted research.
 
-![Palikoi’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
+![Palikoi’s local macOS preview, with the Earth atlas and Etna source record](docs/preview.jpg)
+
+*Local macOS preview.*
 
 [Start on macOS](#start-on-macos) · [Downloads and first launch](docs/wiki/Downloads.md)
 
