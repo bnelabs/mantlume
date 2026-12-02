@@ -1653,13 +1653,13 @@ fn execute() -> Result<(), String> {
 fn export() -> Result<(), String> {
     let (name, value) = with_state(|state| match state.study.tab {
         Tab::Assistant if state.study.receipt.is_some() => {
-            ("mantlume-study-receipt.json", state.study.receipt.clone())
+            ("palikoi-study-receipt.json", state.study.receipt.clone())
         }
         Tab::Model if selected_project(state).is_some() => {
-            ("mantlume-project.json", selected_project(state).cloned())
+            ("palikoi-project.json", selected_project(state).cloned())
         }
         _ => (
-            "mantlume-study-observations.json",
+            "palikoi-study-observations.json",
             Some(state.study.report.clone()),
         ),
     });

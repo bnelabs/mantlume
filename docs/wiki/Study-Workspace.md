@@ -41,11 +41,11 @@ The optional Palikoi Paper companion exposes **Ask local model**. Enter an expli
 Stage the pinned BGS and West Buchan packs, PBDB Dorset, BRITROCKS S93839 and IHFC control. Run the same binary on the same inputs through the CLI and all three MCP editions. [Full release controls](Compatibility.md)
 
 ```sh
-python3 -B tools/validate_study_workspace.py /path/to/mantlume /path/to/buchan.json NEW_OUTPUT
+python3 -B tools/validate_study_workspace.py /path/to/palikoi /path/to/buchan.json NEW_OUTPUT
 ```
 
 The IHFC preparation command below requires the existing GIS preparation environment and the optional companion. It verifies the two original v2026.03 source exports, checks selected cell types against the independent text rows and regenerates the three attributed observations. [Source download and data dictionary](https://datapub.gfz-potsdam.de/download/10.5880.FIDGEO.2024.014-VEueRf/)
 
 ```sh
-python3 -B tools/prepare_ihfc_control.py MANTLUME_PAPER IHFC.xlsx IHFC.txt NEW_OUTPUT
+python3 -B tools/prepare_ihfc_control.py PALIKOI_PAPER IHFC.xlsx IHFC.txt NEW_OUTPUT
 ```

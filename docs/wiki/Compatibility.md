@@ -57,7 +57,7 @@ Run `cargo test --locked --offline` in a temporary Cargo output directory. Verif
 
 ```sh
 policy='(version 1) (allow default) (deny network*)'
-sandbox-exec -p "$policy" python3 -B tools/verify_research_release.py /path/to/mantlume STAGED_INPUTS NEW_OUTPUT
+sandbox-exec -p "$policy" python3 -B tools/verify_research_release.py /path/to/palikoi STAGED_INPUTS NEW_OUTPUT
 ```
 
 The verifier stores independent check results and exits with a nonzero code when a check fails. The hosted **Offline project replay** workflow has a **research_suite** option for a published tag carrying the signed Mac app, the EarthByte zip, the West Buchan study zip and their checksums. Inspect the native atlas and linked views on macOS as part of the release review. [Pinned plate workflow](Plate-Reconstruction.md) · [Release data terms](Release-Data.md)
@@ -65,6 +65,6 @@ The verifier stores independent check results and exits with a nonzero code when
 With the same candidate executable, prepare the portable cases on the archive host, then use their output directory on the second host.
 
 ```sh
-python3 -B tools/validate_portable_model.py /path/to/mantlume STAGED_INPUTS PORTABLE ARCHIVE_REPORT --from-archive
-python3 -B tools/verify_research_release.py /path/to/mantlume STAGED_INPUTS PORTABLE_HOST_REPORT --portable-projects PORTABLE
+python3 -B tools/validate_portable_model.py /path/to/palikoi STAGED_INPUTS PORTABLE ARCHIVE_REPORT --from-archive
+python3 -B tools/verify_research_release.py /path/to/palikoi STAGED_INPUTS PORTABLE_HOST_REPORT --portable-projects PORTABLE
 ```

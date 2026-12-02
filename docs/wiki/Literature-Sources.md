@@ -78,7 +78,7 @@ The separate Palikoi Data inventory tracks versioned archive and layer digests. 
 python3 tools/screen_geology_literature.py NEW_SCREEN.json
 python3 tools/find_literature_datasets.py NEW_SCREEN.json NEW_RELATIONSHIPS.json
 python3 tools/prepare_literature_ages.py ARCHIVE_DIRECTORY assets/geology-literature-screen-2026-12.json AGES.csv REVIEW.json
-python3 tools/build_literature_pack.py /path/to/mantlume AGES.csv REVIEW.json OUTPUT_PACK --version 1.1.0
+python3 tools/build_literature_pack.py /path/to/palikoi AGES.csv REVIEW.json OUTPUT_PACK --version 1.1.0
 palikoi atlas verify OUTPUT_PACK --preset earth-literature-zircon-ages
 ```
 

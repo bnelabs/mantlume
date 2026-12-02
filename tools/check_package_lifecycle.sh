@@ -13,29 +13,31 @@ test -f "${first[0]}"
 test -f "${second[0]}"
 os_name=$( . /etc/os-release && printf '%s' "$PRETTY_NAME" )
 printf '%s %s\n' "$os_name" "$(uname -m)"
-if command -v "$PRODUCT"; then exit 1; fi
+if command -v "$PRODUCT" || command -v mantlume; then exit 1; fi
 export PALIKOI_ATLAS_PACKS=''
+previous_version=${PREVIOUS_VERSION:-$VERSION}
+candidate_digest=$(sed -nE 's/^ *"standalone_binary_sha256": "([0-9a-f]+)".*/\1/p' "$candidate/build-info.json")
+test "${#candidate_digest}" = 64
 
 verify_installed() {
-    local revision=$1
+    local expected_version=$1
+    local expected_application=$2
+    local expected_digest=${3:-}
     local package_version
     if [[ $format == deb ]]; then
         package_version=$(dpkg-query -W -f='${Version}' "$PRODUCT")
     else
         package_version=$(rpm -q --queryformat '%{VERSION}-%{RELEASE}' "$PRODUCT")
     fi
-    local expected_version="${candidate_version%-*}-$revision"
     printf 'Installed %s %s, expecting %s\n' "$PRODUCT" "$package_version" "$expected_version"
     test "$package_version" = "$expected_version"
-    local executable
-    executable=$(command -v "$PRODUCT")
-    local expected
-    expected=$(sed -nE 's/^ *"standalone_binary_sha256": "([0-9a-f]+)".*/\1/p' "$candidate/build-info.json")
-    printf '%s  %s\n' "$expected" "$executable" | sha256sum -c
+    if [[ -n "$expected_digest" ]]; then
+        printf '%s  %s\n' "$expected_digest" "$(command -v "$PRODUCT")" | sha256sum -c
+    fi
     local version
     version=$("$PRODUCT" --version)
     printf '%s\n' "$version"
-    test "$version" = "${PRODUCT^} $VERSION"
+    test "$version" = "${PRODUCT^} $expected_application"
     test "$(mantlume --version)" = "$version"
     "$PRODUCT" simulate --frames 9 | grep -o '"model":[^,]*'
     local replies
@@ -52,24 +54,28 @@ case "$format" in
     deb)
         test "$(dpkg --print-architecture)" = "$NATIVE_ARCH"
         test "$(dpkg-deb -f "${second[0]}" Architecture)" = "$NATIVE_ARCH"
+        previous_package=$(dpkg-deb -f "${first[0]}" Version)
         candidate_version=$(dpkg-deb -f "${second[0]}" Version)
         test "${candidate_version##*-}" = 2
+        dpkg --compare-versions "$previous_package" lt "$candidate_version"
         apt-get install -y "${first[0]}"
-        verify_installed 1
+        verify_installed "$previous_package" "$previous_version"
         apt-get install -y "${second[0]}"
-        verify_installed 2
+        verify_installed "$candidate_version" "$VERSION" "$candidate_digest"
         apt-get remove -y "$PRODUCT"
         test "$(dpkg-query -W -f='${db:Status-Status}' "$PRODUCT" 2>/dev/null || true)" != installed
         ;;
     rpm)
         test "$(uname -m)" = "$NATIVE_ARCH"
         test "$(rpm -qp --queryformat '%{ARCH}' "${second[0]}")" = "$NATIVE_ARCH"
+        previous_package=$(rpm -qp --queryformat '%{VERSION}-%{RELEASE}' "${first[0]}")
         candidate_version=$(rpm -qp --queryformat '%{VERSION}-%{RELEASE}' "${second[0]}")
         test "${candidate_version##*-}" = 2
+        test "$previous_package" != "$candidate_version"
         dnf -y --disablerepo='*' install "${first[0]}"
-        verify_installed 1
+        verify_installed "$previous_package" "$previous_version"
         dnf -y --disablerepo='*' upgrade "${second[0]}"
-        verify_installed 2
+        verify_installed "$candidate_version" "$VERSION" "$candidate_digest"
         dnf -y --disablerepo='*' remove "$PRODUCT"
         if rpm -q "$PRODUCT"; then exit 1; fi
         ;;

@@ -2,16 +2,12 @@
 
 ## Unreleased
 
-## 0.9.0-alpha.7 · 2026-12-02
-
-- Renamed the geoscience workbench Palikoi. Project and pack formats, MCP tool names and macOS bundle identifiers remain compatible.
-- Added the Windows and Linux CLI and MCP testing preview. Windows ZIPs, Linux archives, Ubuntu Debian packages and Fedora RPMs cover x64 and ARM64.
-
 ## 0.9.0-alpha.8 · 2026-12-02
 
 - Aligned the native desktop, packaged CLI/MCP, reference inventory and manuscript workflow under Palikoi.
 - Adopted the Palikoi macOS bundle identifiers. Existing panel preferences, atlas settings, aliases and scientific formats remain supported.
 - Added a public Apple Silicon testing preview. Optional reference inputs remain separately supplied and are authenticated by SHA-256.
+- Added Linux package verification against the previous published version on both supported architectures.
 
 ### 2026-12-02 · Study workspace preview
 
@@ -19,9 +15,14 @@
 - Added typed study reads, retained-water previews and approved replay through the CLI and MCP. Study observations and sensitivity receipts preserve evidence and content pins. The West Buchan sillimanite discrepancy remains visible.
 - Added loopback-only advisory study questions through the optional manuscript companion. The result can propose a water value for a new preview.
 - Added reproducible GFZ IHFC pilot preparation and the West Buchan, Dorset and Balfour study replay suite.
-- Added clean-tag packaging tools and first-launch documentation for the proposed Windows and Linux CLI/MCP downloads. Each platform still needs its recorded acceptance runs.
+- Added clean-tag packaging tools and first-launch documentation for Windows and Linux CLI/MCP downloads.
 
-### Earlier candidate changes
+## 0.9.0-alpha.7 · 2026-12-02
+
+- Renamed the geoscience workbench Palikoi. Project and pack formats, MCP tool names and macOS bundle identifiers remain compatible.
+- Introduced Windows ZIPs, Linux archives, Ubuntu Debian packages and Fedora RPMs for x64 and ARM64.
+
+## Earlier local candidate changes
 
 - Adopted Apache 2.0 for Mantlume software and documentation. The macOS bundle carries the license, notices, data inventory and pinned CraftLibs attributions when the companion is included.
 - Added offline worksheet-row extraction through the optional CraftLibs companion, with workbook hashes, original cell references, stored values and separate formulas.

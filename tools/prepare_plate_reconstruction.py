@@ -223,7 +223,7 @@ def prepare(archive, output):
     if output.exists():
         raise ValueError(f"Choose a new output path. {output} already exists.")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="mantlume-earthbyte-", dir=output.parent) as stage:
+    with tempfile.TemporaryDirectory(prefix="palikoi-earthbyte-", dir=output.parent) as stage:
         directory = Path(stage)
         source = directory / "source"
         source.mkdir()

@@ -52,7 +52,7 @@ From a replay-verified project, **Research paper** exports Word and LaTeX drafts
 The optional Palikoi Paper companion reads selected worksheet rows offline using the pinned `craft-xlsx` reader. Name a worksheet and give its inclusive, one-based row range. The JSON records the workbook SHA-256, worksheet identity, original cell addresses, stored value types, formulas and reader warnings.
 
 ```sh
-mantlume-paper extract-workbook results.xlsx Trajectory 1 12 > trajectory-cells.json
+palikoi-paper extract-workbook results.xlsx Trajectory 1 12 > trajectory-cells.json
 ```
 
 A cell with a formula retains its stored result and formula separately. The reader never evaluates formulas. A scientific importer must validate the worksheet schema, units and applicability before a cell becomes a model input. Retain the original workbook and the extraction for reproducibility. The core app continues to write the existing scientific CSV, XLSX and JSON contracts. The companion uses CraftLibs for the editable manuscript, Word and PDF output, figures and atomic bundle writes. [CraftLibs workbook reader](https://raw.githubusercontent.com/storytold/craft-libs/58cc5b81edbfaaea017e72936f219cb3be603657/crates/xlsx/README.md) · [Manuscripts and companion build](Research-Papers.md)

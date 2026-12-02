@@ -26,9 +26,9 @@ Register the required atlas packs before requesting evidence. The core replays t
 
 ```sh
 palikoi project export-paper PROJECT.json EVIDENCE.json --radius-km 25
-mantlume-paper template EVIDENCE.json > EDITOR-TEMPLATE.json
-mantlume-paper EVIDENCE.json NEW_PAPER_FOLDER --format both --author "Author Name" --question "Research question"
-mantlume-paper EVIDENCE.json ANOTHER_PAPER_FOLDER --format pdf --manuscript manuscript.json
+palikoi-paper template EVIDENCE.json > EDITOR-TEMPLATE.json
+palikoi-paper EVIDENCE.json NEW_PAPER_FOLDER --format both --author "Author Name" --question "Research question"
+palikoi-paper EVIDENCE.json ANOTHER_PAPER_FOLDER --format pdf --manuscript manuscript.json
 ```
 
 The template response contains a `manuscript` object and a list of available model and evidence blocks. Pass the edited `manuscript` object as a standalone JSON file. The bundle stores it as `manuscript.json`. A relative attachment path resolves against the layout's folder. Preserve the project, its installed pack editions and source terms with the export.
@@ -38,7 +38,7 @@ The template response contains a `manuscript` object and a list of available mod
 The companion saves the manuscript's evidence summary and citations in `ai-prompt.txt`. An opt-in request can send that prompt to an existing loopback API and save a separate `ai-draft.txt` for author review. The manifest records the prompt digest, endpoint, model and request outcome. Replay and document rendering work offline. [CraftLibs AI interface](https://github.com/storytold/craft-libs/tree/58cc5b81edbfaaea017e72936f219cb3be603657/crates/ai)
 
 ```sh
-mantlume-paper EVIDENCE.json NEW_PAPER_FOLDER --ai-endpoint http://127.0.0.1:11434/v1 --model YOUR_MODEL_ID
+palikoi-paper EVIDENCE.json NEW_PAPER_FOLDER --ai-endpoint http://127.0.0.1:11434/v1 --model YOUR_MODEL_ID
 ```
 
 ## Build and verify
@@ -47,7 +47,7 @@ The optional companion has its own Cargo manifest. It uses the pinned CraftLibs 
 
 ```sh
 CARGO_TARGET_DIR="$(mktemp -d)" cargo build --locked --release --manifest-path tools/palikoi-paper/Cargo.toml
-bash tools/package_macos.sh /path/to/mantlume /path/to/Palikoi.app /path/to/mantlume-paper /path/to/craft-libs
+bash tools/package_macos.sh /path/to/palikoi /path/to/Palikoi.app /path/to/palikoi-paper /path/to/craft-libs
 ```
 
 With the published projects and their packs staged by version, `tools/validate_paper_export.py` checks the five study bundles, evidence pins, manuscript formats, equations, figures and scientific supplements.

@@ -62,5 +62,5 @@ The same sampler prepares the held-out grid and the off-grid comparison inputs. 
 
 ```sh
 python3 -B tools/prepare_metabasite_equilibria.py SAMPLER GRID.mtp MANIFEST.json --series 16lzwx2 --controls PROBES.json
-python3 -B tools/validate_16lzwx2.py MANTLUME SAMPLER PROBES.json OUT_DIR
+python3 -B tools/validate_16lzwx2.py PALIKOI SAMPLER PROBES.json OUT_DIR
 ```

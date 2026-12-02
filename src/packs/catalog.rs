@@ -602,6 +602,11 @@ pub(crate) fn database_metadata() -> Value {
                 } else {
                     "Request selected levels in the app or use the publisher catalog."
                 };
+                let import = if source.age_table {
+                    "Map selected dated records to the Palikoi age table or add a prepared atlas pack."
+                } else {
+                    "Prepare selected supported GIS or numerical data as an atlas pack."
+                };
                 Value::object([
                     ("id", source.id.into()),
                     ("name", source.name.into()),
@@ -614,11 +619,8 @@ pub(crate) fn database_metadata() -> Value {
                     ("acquisition", acquisition.into()),
                     ("direct_products", Value::Array(products)),
                     ("pinned_files", if source.id == "georoc" { super::georoc::metadata() } else { Value::Array(vec![]) }),
-                    ("mantlume_import", if source.age_table {
-                        "Map selected dated records to the Palikoi age table or add a prepared atlas pack."
-                    } else {
-                        "Prepare selected supported GIS or numerical data as an atlas pack."
-                    }.into()),
+                    ("palikoi_import", import.into()),
+                    ("mantlume_import", import.into()),
                 ])
             })
             .collect(),

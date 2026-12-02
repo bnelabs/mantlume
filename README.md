@@ -2,7 +2,9 @@
 
 **An offline geoscience workbench for maps, measurements and reproducible simulations.**
 
-Palikoi (PAH-li-koy) takes its name from Sicily’s twin gods of volcanic springs. The first releases carried the Mantlume name. [macOS, Windows and Linux testing preview](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.8) · [Latest stable macOS download](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0)
+**[Download Palikoi v0.9.0-alpha.8](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.8)** for testing on macOS, Windows and Linux. This is a work-in-progress prerelease. GitHub’s **Latest** badge points to [v0.5.0, the stable macOS archive](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0).
+
+Palikoi (PAH-li-koy) takes its name from Sicily’s twin gods of volcanic springs. The first releases carried the Mantlume name.
 
 > To those who lit the way by asking, and those who will ask again.
 
@@ -14,7 +16,7 @@ Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils a
 
 [Start on macOS](#start-on-macos) · [Downloads and first launch](docs/wiki/Downloads.md)
 
-## What works in v0.5.0
+## Workbench features
 
 | Workspace | Capability |
 | --- | --- |
@@ -26,7 +28,7 @@ Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils a
 | Projects | Select a georeferenced assay and a containing survey unit. Save the source records, model inputs and result together, then import the project to verify and repeat the simulation offline. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.1)
+The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The v0.5.0 archive includes two saved Whetstone projects and an independent verification report. [Ontario pack and projects](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.1)
 
 ## Start on macOS
 
@@ -40,11 +42,11 @@ CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
 
 The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO provide the native window, drawing and image decoding. The macOS app uses Foundation for optional imagery requests. Core atlas data, the solver and exports run offline. The browser architecture is deferred.
 
-The local 0.9.0-alpha.6 candidate adds an editable Harvard-style manuscript with Word and PDF export, a searchable inventory of 500 Earth and planetary researchers and 155 linked datasets, and conservative mixing of two published Nevado de Toluca assays. Use **Data sources** to find literature, collect NASA PDS or Australian survey records, or install the pinned zircon-age pack. The atlas includes EarthByte reconstructions to 410 Ma, the ICS timescale, New Jersey borehole sections and focused planetary imagery, including HiRISE at Gale and Jezero. [Research papers](docs/wiki/Research-Papers.md) · [Literature and public databases](docs/wiki/Literature-Sources.md) · [Subsurface sections](docs/wiki/Atlas-Packs.md#subsurface-sections) · [Compatibility](docs/wiki/Compatibility.md)
+The preview includes a searchable inventory of 500 Earth and planetary researchers and 155 linked datasets, and conservative mixing of two published Nevado de Toluca assays. The separately built Palikoi Paper companion exports editable Harvard-style manuscripts in Word and PDF. Use **Data sources** to find literature, collect NASA PDS or Australian survey records, or install the pinned zircon-age pack. The atlas includes EarthByte reconstructions to 410 Ma, the ICS timescale, New Jersey borehole sections and focused planetary imagery, including HiRISE at Gale and Jezero. [Research papers](docs/wiki/Research-Papers.md) · [Literature and public databases](docs/wiki/Literature-Sources.md) · [Subsurface sections](docs/wiki/Atlas-Packs.md#subsurface-sections) · [Compatibility](docs/wiki/Compatibility.md)
 
-The unreleased Earth atlas adds selectable Macrostrat formations, PBDB fossil collections and BGS borehole records, plus regional engineering geology, USGS fault traces, BRITROCKS thin sections, ASTER mineral-group displays and two pinned Anatolia–Iran GEOROC files. Reopen downloaded records through the map, CLI and local MCP server. [Earth publisher presets](docs/wiki/Literature-Sources.md#earth-survey-fossil-and-engineering-presets) · [Earth map displays](docs/wiki/Data.md#earth-site-imagery)
+The Earth atlas can open selectable Macrostrat formations, PBDB fossil collections and BGS borehole records, plus regional engineering geology, USGS fault traces, BRITROCKS thin sections, ASTER mineral-group displays and two pinned Anatolia–Iran GEOROC files. Reopen downloaded records through the map, CLI and local MCP server. [Earth publisher presets](docs/wiki/Literature-Sources.md#earth-survey-fossil-and-engineering-presets) · [Earth map displays](docs/wiki/Data.md#earth-site-imagery)
 
-The local candidate adds a **Study** workspace. Start with the pinned West Buchan assay, inspect the independent source records, preview a retained-water change, and save a cited, replayable sensitivity receipt. Dorset and Balfour exercise the same inspector for fossil correlation and measured heat flow. [Study workflow](docs/wiki/Study-Workspace.md)
+In the **Study** workspace, start with the pinned West Buchan assay, inspect the independent source records, preview a retained-water change, and save a cited, replayable sensitivity receipt. Dorset and Balfour exercise the same inspector for fossil correlation and measured heat flow. [Study workflow](docs/wiki/Study-Workspace.md)
 
 ## Workbench reference
 

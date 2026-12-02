@@ -270,7 +270,7 @@ fn atomic_save(
         .filter(|dir| !dir.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     let temp = in_dir.join(format!(
-        ".mantlume-{}-{}",
+        ".palikoi-{}-{}",
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
     ));

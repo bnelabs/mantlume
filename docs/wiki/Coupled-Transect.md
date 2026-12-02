@@ -49,16 +49,16 @@ The results compare numerical solutions and audit the model's mass bookkeeping. 
 Install the Ontario Grenville pack and choose **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. Use **Import** to replay either downloaded project. To generate a project from the source setup, run the following from the repository root with the pack extracted locally. [Pack installation](Atlas-Packs.md)
 
 ```sh
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume-transect-build.XXXXXX")
-report_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume-transect-results.XXXXXX")
+build_dir=$(mktemp -d "${TMPDIR:-/tmp}/palikoi-transect-build.XXXXXX")
+report_dir=$(mktemp -d "${TMPDIR:-/tmp}/palikoi-transect-results.XXXXXX")
 export CARGO_TARGET_DIR="$build_dir"
 export PALIKOI_ATLAS_PACKS=/path/to/earth-ontario-grenville
 cargo test --locked --offline -- --nocapture > "$report_dir/cargo-tests.log"
 cargo build --release --locked --offline
-mantlume="$build_dir/release/palikoi"
-"$mantlume" project save examples/whetstone-g2-coupled-setup.json "$report_dir/whetstone-g2-project.json"
-"$mantlume" project open "$report_dir/whetstone-g2-project.json" "$report_dir/replay.json"
-python3 tools/validate_coupled_transect.py "$mantlume" "$PALIKOI_ATLAS_PACKS" "$report_dir" "$report_dir/cargo-tests.log"
+palikoi="$build_dir/release/palikoi"
+"$palikoi" project save examples/whetstone-g2-coupled-setup.json "$report_dir/whetstone-g2-project.json"
+"$palikoi" project open "$report_dir/whetstone-g2-project.json" "$report_dir/replay.json"
+python3 tools/validate_coupled_transect.py "$palikoi" "$PALIKOI_ATLAS_PACKS" "$report_dir" "$report_dir/cargo-tests.log"
 ```
 
 The verification script uses Python's standard library as a preparation and test tool. The app and project replay use the dependency-free Rust executable.

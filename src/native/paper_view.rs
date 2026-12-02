@@ -84,7 +84,7 @@ pub(super) fn open(document: &Value) -> Result<(), String> {
     let evidence = build(document, radius)?.encode();
     let (writer, reader) = mpsc::channel();
     std::thread::Builder::new()
-        .name("mantlume-manuscript-editor".into())
+        .name("palikoi-manuscript-editor".into())
         .spawn(move || {
             let _ = writer.send(run_editor(&editor, evidence));
         })

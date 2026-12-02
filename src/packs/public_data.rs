@@ -196,7 +196,7 @@ pub(crate) fn product(id: &str) -> Result<&'static Product, String> {
     PRODUCTS
         .iter()
         .find(|product| product.id == id)
-        .ok_or_else(|| format!("Unknown public product {id}. Run mantlume atlas sources."))
+        .ok_or_else(|| format!("Unknown public product {id}. Run palikoi atlas sources."))
 }
 
 impl Product {

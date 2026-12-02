@@ -41,5 +41,5 @@ The reference has no melt or free-fluid extraction. The water-rich cases exercis
 Install the Buchan observation pack and BGS 625K pack, then choose **Simulation → Compare scenarios → West Buchan · Kinnairdy–Maunderlea transect**. Open a saved project with **Import**. The linked plots use the same age, pressure, temperature and inventory selection, and **Show measured assay on map** returns to 43945. The JSON pins both packs, and the three CSV tables share a step index. [Prepare the Buchan pack](Atlas-Packs.md#buchan-metamorphic-specimens) · [BGS 625K atlas download](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.2)
 
 ```sh
-python3 -B tools/validate_buchan_transect.py MANTLUME BUCHAN_PACK BGS_PACK OUT_DIR
+python3 -B tools/validate_buchan_transect.py PALIKOI BUCHAN_PACK BGS_PACK OUT_DIR
 ```

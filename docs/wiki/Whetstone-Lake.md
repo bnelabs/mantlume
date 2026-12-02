@@ -32,8 +32,8 @@ The phase and mass predictions come from `metapelite-gibbs-minimization/v1`, usi
 The fixture records final-paper Table 2 XRF and MADE bulks for all eight specimens. It also records the garnet-fractionated FRAC bulks for G6 and M4. The dissertation's Appendix B supplies the specimen and laboratory IDs, raw XRF and titration wt%, georeferencing, point-count and elemental-map modes, and published microprobe summary values. The journal supplementary ZIP was listed by Oxford Academic and its download page returned HTTP 403 during preparation. The accessible dissertation material includes the analytical tables and Appendix B.8's earlier phase diagrams. The replay takes its dry bulk inputs and ferric fractions from the final article, and its reference P–T coordinates from Fig. 12. The plotted coordinates outside G2 are approximate. [Fixture](https://github.com/bnelabs/palikoi/blob/main/tests/fixtures/whetstone-lake-egad071.json) · [Final paper](https://doi.org/10.1093/petrology/egad071) · [Dissertation and Appendix B](https://hdl.handle.net/1880/114190)
 
 ```sh
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume-field-build.XXXXXX")
-report_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume-field-report.XXXXXX")
+build_dir=$(mktemp -d "${TMPDIR:-/tmp}/palikoi-field-build.XXXXXX")
+report_dir=$(mktemp -d "${TMPDIR:-/tmp}/palikoi-field-report.XXXXXX")
 CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
 python3 tools/validate_whetstone_lake.py "$build_dir/release/palikoi" "$report_dir"
 ```

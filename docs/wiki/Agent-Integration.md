@@ -77,7 +77,7 @@ For OpenCode v2, add a local entry under `mcp.servers` in its configuration.
     "servers": {
       "palikoi": {
         "type": "local",
-        "command": ["/absolute/path/to/mantlume", "mcp"],
+        "command": ["/absolute/path/to/palikoi", "mcp"],
         "protocol": "legacy"
       }
     }

@@ -138,9 +138,9 @@ The local preparation recipe extracts the numerical observations from the correc
 Prepare the pack locally with PyMuPDF and the GIS preparation environment. The extractor checks the corrected publisher PDF's SHA-256 before reading. In Palikoi, choose **Data sources → Browse atlas packs → Türkiye · North Lake Van** and open the prepared folder. Select a map point or use **Dated specimens** to find a record by age. The inspector supplies the source measurement and **Offline source records** opens the full attributed record. [Timeline and uncertainty](Geological-Timescale.md#compare-a-measured-age-with-the-chart)
 
 ```sh
-mkdir -p /tmp/mantlume-lake-van-source
-python3 tools/prepare_lake_van_ages.py /path/to/corrected.pdf /tmp/mantlume-lake-van-source/lake-van-ages.geojson
-python3 tools/prepare_atlas.py /tmp/mantlume-lake-van-source /tmp/earth-turkiye-lake-van-ages tools/recipes/turkiye-lake-van-ages.json
+mkdir -p /tmp/palikoi-lake-van-source
+python3 tools/prepare_lake_van_ages.py /path/to/corrected.pdf /tmp/palikoi-lake-van-source/lake-van-ages.geojson
+python3 tools/prepare_atlas.py /tmp/palikoi-lake-van-source /tmp/earth-turkiye-lake-van-ages tools/recipes/turkiye-lake-van-ages.json
 palikoi atlas verify /tmp/earth-turkiye-lake-van-ages --preset earth-turkiye-lake-van-ages
 palikoi atlas feature /tmp/earth-turkiye-lake-van-ages volcanic-groundmass-ages 8112
 ```

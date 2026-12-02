@@ -151,6 +151,7 @@ impl Bundle {
             "format": "mantlume-paper-bundle/1",
             "exporter": format!("palikoi-paper {}", env!("CARGO_PKG_VERSION")),
             "craft_libs_revision": CRAFT_REVISION,
+            "palikoi": evidence["generator"],
             "mantlume": evidence["generator"],
             "source_project_canonical_sha256": evidence["source_project_canonical_sha256"],
             "pinned_project_canonical_sha256": evidence["pinned_project_canonical_sha256"],
