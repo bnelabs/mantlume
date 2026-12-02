@@ -27,3 +27,7 @@ Some legacy equilibrium calibrations and published observations require matching
 ## Compatibility with Mantlume
 
 Use `palikoi` in new commands and MCP configurations. The downloads also provide the `mantlume` command as a compatibility alias. Existing projects, pack formats and MCP tool names continue to work with the same data and model versions. `PALIKOI_ATLAS_PACKS` takes priority and the legacy `MANTLUME_ATLAS_PACKS` setting still works.
+
+## Arch Linux x86_64
+
+The preview includes the `palikoi-bin` PKGBUILD, generated .SRCINFO and verification log. The recipe pins the x86_64 Linux archive to its SHA-256. It passed source verification, makepkg, pacman install and removal, and the CLI and MCP checks inside a clean Arch Linux container. [Arch recipe download](https://github.com/bnelabs/palikoi/releases/download/v0.9.0-alpha.7/palikoi-bin-0.9.0-alpha.7-arch-x86_64-recipe.tar.gz)
