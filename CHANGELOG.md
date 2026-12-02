@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.7
+
+- Added a live P–T diagram with a path overlay, sampled phase-change brackets, search-limit cells and separate retained-water and ferric-iron sweeps. The native app and CLI export the same diagram data.
+- Added predicted solid volume fractions from calibrated Gibbs pressure derivatives alongside the existing phase weights and mass balances.
+- Replayed two bulk estimates for each of eight Whetstone Lake specimens and two additional garnet-fractionated bulks. The field comparison records phase mismatches, measured and modeled modes, and microprobe composition residuals for each run.
+
 ## 0.2.0-alpha.6
 
 - Added offline Gibbs energy minimization for user-supplied metapelite assays, adjustable retained water and bulk iron oxidation, and editable pressure–temperature or tectonic paths.

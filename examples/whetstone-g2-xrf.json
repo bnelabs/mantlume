@@ -1,0 +1,26 @@
+{
+  "format": "mantlume-metapelite-path/1",
+  "bulk": {
+    "id": "Whetstone Lake G2 (XRF)",
+    "source": "Forshaw and Pattison (2023), Table 2, G2 XRF dry oxide mol% converted to wt%. https://doi.org/10.1093/petrology/egad071",
+    "oxides_wt_percent": {
+      "SiO2": 62.997301418847364, "TiO2": 0.8242868478933542, "Al2O3": 17.611090042648687,
+      "Fe2O3": 1.6965873067453419, "FeO": 5.964670288108195, "MnO": 0.043066925535048296,
+      "MgO": 3.3217037849195092, "CaO": 2.5363708022134195, "Na2O": 2.088360402875682, "K2O": 2.916562180213398
+    }
+  },
+  "conditions": {
+    "h2o_g_per_100g_dry": 4.0,
+    "fe3_fraction": 0.05,
+    "source": "Table 2 modeled ferric fraction. Mantlume supplies 4 g H2O per 100 g modeled dry oxides to attain the paper's excess pure-water condition at the G2 comparison point."
+  },
+  "path": {
+    "source": "Isobaric sensitivity section at the G2 comparison pressure. Fig. 12 compares modes and mineral chemistry at 620 C and 7.5 kbar. Elapsed coordinates order evaluations.",
+    "knots": [
+      {"name": "Cooler bracket", "elapsed_myr": 0, "pressure_gpa": 0.75, "temperature_c": 600.0},
+      {"name": "Published comparison", "elapsed_myr": 1, "pressure_gpa": 0.75, "temperature_c": 620.0},
+      {"name": "Warmer bracket", "elapsed_myr": 2, "pressure_gpa": 0.75, "temperature_c": 640.0}
+    ]
+  },
+  "steps_per_segment": 2
+}

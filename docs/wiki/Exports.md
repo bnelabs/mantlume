@@ -36,3 +36,7 @@ Supply a JSON input object or a previous result JSON containing the `inputs` obj
 ```
 
 The OBJ geometry can be exported using `mantlume simulate --output calcite.obj`. The current AVI records the chart and its time cursor. Map and crystal playback exports are planned with the visualization milestone. [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md)
+
+## Whole-rock JSON
+
+Whole-rock paths contain pressure in GPa, temperature in °C, phase weights in percent of the modeled wet bulk, and solid volume percentages. The embedded `request` replays through `mantlume experiment`. A phase-diagram JSON contains `path_request`, axes, the sampled path and sections for the original and swept compositions. Its nodes are ordered by pressure row and temperature column, starting at the lowest coordinates. Each cell status covers the four adjacent nodes on these axes. Replay its `path_request` through `mantlume phase-diagram`. [Diagram method](Methods.md#sampled-pressuretemperature-diagrams)

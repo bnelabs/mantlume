@@ -1,0 +1,869 @@
+{
+  "format": "mantlume-whetstone-field-fixture/1",
+  "sources": {
+    "article": "Forshaw and Pattison (2023), Journal of Petrology 64(10), egad071",
+    "doi": "https://doi.org/10.1093/petrology/egad071",
+    "article_pdf": "https://ucalgary.ca/sites/default/files/teams/373/23ForshawPattisonWhetstoneLake.pdf",
+    "article_sha256": "c72ee938011c9ceefae1baa17299eabd93519ee4874e2ce03458c1e40bc4b8ef",
+    "thesis": "Forshaw (2021), University of Calgary, Appendix B",
+    "thesis_handle": "https://hdl.handle.net/1880/114190",
+    "thesis_pdf": "https://prism.ucalgary.ca/server/api/core/bitstreams/9d8ba8fe-d4fa-4f90-bc8d-a2e3cf78e621/content",
+    "thesis_sha256": "200eec63d17c6ce5639a1e40f3be2d033f77ee5bec0ae5a1f23febd495fc8f31",
+    "model_bulks": "Article Table 2. XRF is the modeled major-element bulk from whole-rock XRF and titration. MADE is the authors' local reconstruction from mineral modes and chemistry. FRAC removes a portion of garnet.",
+    "reference_points": "G2 from the article text and Fig. 12c,d. Remaining points approximated from Fig. 12e,f, within about 2 C and 0.025 GPa of the plotted symbols. For G6 and M4 the MADE run uses the same approximate point as the authors' FRAC case.",
+    "field_locations": "Thesis Tables B.1 and B.2. Latitudes and east longitudes as printed. UTM eastings and northings in NAD83 zone 18. Original precision is not a survey uncertainty estimate.",
+    "raw_xrf": "Thesis Table B.4. Original raw oxide wt%, separate FeO by titration and Fe2O3; XRF model inputs use the paper's derived Table 2 rows.",
+    "mode_observations": "Thesis Table B.5 (volume percent from thin-section point counts plus compositional maps). G2 St and Pl uncertainties are from the journal article p. 20.",
+    "chemistry_observations": "Thesis tables B.7–B.16 (selected EPMA oxide summary values for these specimens). FeO is recorded as FeO_total on the microprobe basis. For titanhematite columns headed Fe2O3, preserve that reporting basis. EPMA populations with no counted mode can be present as trace, included, or retrograde phases."
+  },
+  "specimens": {
+    "G2": {
+      "field_id": "JFW-26",
+      "assay_row": "JFW-26",
+      "location": {
+        "latitude": 44.68443,
+        "longitude": -77.8038,
+        "utm_easting_m": 277807,
+        "utm_northing_m": 4951720,
+        "layer": 3
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 61.27,
+        "TiO2": 0.8,
+        "Al2O3": 17.12,
+        "Fe2O3": 1.64,
+        "FeO": 5.8,
+        "MnO": 0.04,
+        "MgO": 3.23,
+        "CaO": 2.8,
+        "Na2O": 2.03,
+        "K2O": 2.83,
+        "P2O5": 0.25,
+        "LOI": 1.58
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.75,
+          "temperature_c": 620
+        },
+        "MADE": {
+          "pressure_gpa": 0.75,
+          "temperature_c": 620
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 69.08,
+            "TiO2": 0.68,
+            "Al2O3": 11.38,
+            "Fe2O3": 0.7,
+            "FeO": 5.47,
+            "MnO": 0.04,
+            "MgO": 5.43,
+            "CaO": 2.98,
+            "Na2O": 2.22,
+            "K2O": 2.04
+          },
+          "reported_fe3_fraction": 0.2,
+          "modeled_fe3_fraction": 0.05
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 54.71,
+            "TiO2": 0.57,
+            "Al2O3": 20.43,
+            "Fe2O3": 0.52,
+            "FeO": 10.14,
+            "MnO": 0.07,
+            "MgO": 7.54,
+            "CaO": 2.0,
+            "Na2O": 1.68,
+            "K2O": 2.35
+          },
+          "reported_fe3_fraction": 0.09,
+          "modeled_fe3_fraction": 0.05
+        }
+      },
+      "epma": {
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 283, "field_id": "JFW-26", "population": "Mean", "oxide_wt_percent": {"SiO2": 36.02, "TiO2": 1.35, "Al2O3": 19.46, "FeO_total": 18.54, "MnO": 0.05, "MgO": 10.66, "CaO": 0.02, "Na2O": 0.26, "K2O": 8.68}, "spot_count": 37, "oxide_wt_percent_two_sigma": {"SiO2": 0.37, "TiO2": 0.13, "Al2O3": 0.29, "FeO_total": 0.43, "MnO": 0.04, "MgO": 0.28, "CaO": 0.03, "Na2O": 0.07, "K2O": 0.22}}
+        ],
+        "mu": [
+          {"thesis_table": "B.8", "pdf_page": 289, "field_id": "JFW-26", "population": "Mean", "oxide_wt_percent": {"SiO2": 45.87, "TiO2": 0.37, "Al2O3": 36.28, "FeO_total": 0.95, "MnO": 0.01, "MgO": 0.61, "CaO": 0.04, "Na2O": 0.99, "K2O": 9.34}, "spot_count": 18, "oxide_wt_percent_two_sigma": {"SiO2": 1.2, "TiO2": 0.07, "Al2O3": 0.53, "FeO_total": 0.39, "MnO": 0.02, "MgO": 0.15, "CaO": 0.05, "Na2O": 0.21, "K2O": 0.25}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 294, "field_id": "JFW-26", "population": "Matrix Andesine", "oxide_wt_percent": {"SiO2": 58.14, "Al2O3": 26.23, "FeO_total": 0.05, "CaO": 7.94, "Na2O": 6.92, "K2O": 0.06}, "spot_count": 32, "oxide_wt_percent_two_sigma": {"SiO2": 1.81, "Al2O3": 1.3, "FeO_total": 0.06, "CaO": 1.31, "Na2O": 0.85, "K2O": 0.06}}
+        ],
+        "g": [
+          {"thesis_table": "B.10", "pdf_page": 300, "field_id": "JFW-26", "population": "Core", "oxide_wt_percent": {"SiO2": 36.96, "TiO2": 0.0, "Al2O3": 19.98, "FeO_total": 33.92, "MnO": 3.9, "MgO": 2.72, "CaO": 2.39}},
+          {"thesis_table": "B.10", "pdf_page": 300, "field_id": "JFW-26", "population": "Nr. rim", "oxide_wt_percent": {"SiO2": 36.48, "TiO2": 0.0, "Al2O3": 19.97, "FeO_total": 34.86, "MnO": 3.15, "MgO": 2.55, "CaO": 2.33}},
+          {"thesis_table": "B.10", "pdf_page": 300, "field_id": "JFW-26", "population": "Rim", "oxide_wt_percent": {"SiO2": 36.84, "TiO2": 0.0, "Al2O3": 19.82, "FeO_total": 34.94, "MnO": 3.52, "MgO": 2.05, "CaO": 2.43}}
+        ],
+        "st": [
+          {"thesis_table": "B.11", "pdf_page": 305, "field_id": "JFW-26", "population": "Mean", "oxide_wt_percent": {"SiO2": 27.65, "TiO2": 0.52, "Al2O3": 53.15, "FeO_total": 15.08, "MnO": 0.18, "MgO": 1.75, "CaO": 0.01, "Na2O": 0.02}, "spot_count": 23, "oxide_wt_percent_two_sigma": {"SiO2": 0.26, "TiO2": 0.07, "Al2O3": 0.49, "FeO_total": 0.26, "MnO": 0.02, "MgO": 0.11, "CaO": 0.02, "Na2O": 0.05}}
+        ],
+        "ilm": [
+          {"thesis_table": "B.15", "pdf_page": 319, "field_id": "JFW-26", "population": "Ilm", "oxide_wt_percent": {"SiO2": 0.03, "TiO2": 51.14, "Al2O3": 0.03, "FeO_total": 47.33, "MnO": 0.74, "MgO": 0.29}, "spot_count": 15, "oxide_wt_percent_two_sigma": {"SiO2": 0.05, "TiO2": 1.18, "Al2O3": 0.03, "FeO_total": 0.41, "MnO": 0.1, "MgO": 0.09}}
+        ]
+      },
+      "mode_vol_percent": {
+        "mu": 0.2,
+        "q": 15.4,
+        "pl": 22.8,
+        "bi": 35.0,
+        "g": 0.2,
+        "st": 26.2,
+        "ilm": 0.2
+      },
+      "mode_uncertainty_pp": {
+        "pl": 3.0,
+        "st": 3.0
+      },
+      "local_fe3_fraction_uncertainty": 0.06
+    },
+    "G6": {
+      "field_id": "JFW-226",
+      "assay_row": "JFW-226",
+      "location": {
+        "latitude": 44.6489,
+        "longitude": -77.8588,
+        "utm_easting_m": 273310,
+        "utm_northing_m": 4947925,
+        "layer": 1
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 57.76,
+        "TiO2": 1.2,
+        "Al2O3": 20.69,
+        "Fe2O3": 4.03,
+        "FeO": 6.3,
+        "MnO": 0.27,
+        "MgO": 2.28,
+        "CaO": 1.64,
+        "Na2O": 2.03,
+        "K2O": 1.71,
+        "P2O5": 0.06,
+        "LOI": 0.88
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 672
+        },
+        "MADE": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 675
+        },
+        "FRAC": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 675
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 67.16,
+            "TiO2": 1.05,
+            "Al2O3": 14.18,
+            "Fe2O3": 1.76,
+            "FeO": 6.13,
+            "MnO": 0.27,
+            "MgO": 3.95,
+            "CaO": 1.94,
+            "Na2O": 2.29,
+            "K2O": 1.27
+          },
+          "reported_fe3_fraction": 0.37,
+          "modeled_fe3_fraction": 0.05
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 64.4,
+            "TiO2": 1.07,
+            "Al2O3": 13.39,
+            "Fe2O3": 0.41,
+            "FeO": 9.89,
+            "MnO": 0.25,
+            "MgO": 6.09,
+            "CaO": 1.22,
+            "Na2O": 1.36,
+            "K2O": 1.93
+          },
+          "reported_fe3_fraction": 0.08,
+          "modeled_fe3_fraction": 0.05
+        },
+        "FRAC": {
+          "oxide_mol_percent": {
+            "SiO2": 66.3,
+            "TiO2": 1.16,
+            "Al2O3": 13.35,
+            "Fe2O3": 0.4,
+            "FeO": 7.82,
+            "MnO": 0.05,
+            "MgO": 6.28,
+            "CaO": 1.06,
+            "Na2O": 1.47,
+            "K2O": 2.1
+          },
+          "reported_fe3_fraction": 0.09,
+          "modeled_fe3_fraction": 0.05
+        }
+      },
+      "epma": {
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 284, "field_id": "JFW-226", "population": "Mean", "oxide_wt_percent": {"SiO2": 35.68, "TiO2": 1.66, "Al2O3": 19.39, "FeO_total": 18.42, "MnO": 0.03, "MgO": 10.99, "CaO": 0.02, "Na2O": 0.26, "K2O": 8.83}, "spot_count": 19, "oxide_wt_percent_two_sigma": {"SiO2": 0.67, "TiO2": 0.21, "Al2O3": 0.43, "FeO_total": 0.57, "MnO": 0.04, "MgO": 0.61, "CaO": 0.02, "Na2O": 0.08, "K2O": 0.31}}
+        ],
+        "mu": [
+          {"thesis_table": "B.8", "pdf_page": 290, "field_id": "JFW-226", "population": "Mean", "oxide_wt_percent": {"SiO2": 44.84, "TiO2": 0.5, "Al2O3": 35.77, "FeO_total": 1.1, "MnO": 0.01, "MgO": 0.6, "CaO": 0.02, "Na2O": 1.05, "K2O": 9.2}, "spot_count": 15, "oxide_wt_percent_two_sigma": {"SiO2": 0.92, "TiO2": 0.27, "Al2O3": 0.81, "FeO_total": 0.27, "MnO": 0.02, "MgO": 0.16, "CaO": 0.02, "Na2O": 0.08, "K2O": 0.46}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 295, "field_id": "JFW-226", "population": "Matrix Oligoclase", "oxide_wt_percent": {"SiO2": 61.06, "Al2O3": 24.39, "FeO_total": 0.09, "CaO": 5.62, "Na2O": 8.22, "K2O": 0.05}, "spot_count": 18, "oxide_wt_percent_two_sigma": {"SiO2": 1.48, "Al2O3": 0.95, "FeO_total": 0.13, "CaO": 0.94, "Na2O": 0.6, "K2O": 0.07}}
+        ],
+        "g": [
+          {"thesis_table": "B.10", "pdf_page": 301, "field_id": "JFW-226", "population": "Core", "oxide_wt_percent": {"SiO2": 36.84, "TiO2": 0.0, "Al2O3": 20.14, "FeO_total": 34.02, "MnO": 4.03, "MgO": 1.27, "CaO": 3.71}},
+          {"thesis_table": "B.10", "pdf_page": 301, "field_id": "JFW-226", "population": "Nr. rim", "oxide_wt_percent": {"SiO2": 37.46, "TiO2": 0.03, "Al2O3": 20.49, "FeO_total": 34.85, "MnO": 1.61, "MgO": 1.98, "CaO": 4.19}},
+          {"thesis_table": "B.10", "pdf_page": 301, "field_id": "JFW-226", "population": "Rim", "oxide_wt_percent": {"SiO2": 37.19, "TiO2": 0.01, "Al2O3": 20.42, "FeO_total": 36.1, "MnO": 1.95, "MgO": 2.74, "CaO": 1.91}}
+        ],
+        "st": [
+          {"thesis_table": "B.11", "pdf_page": 306, "field_id": "JFW-226", "population": "Mean", "oxide_wt_percent": {"SiO2": 26.54, "TiO2": 0.56, "Al2O3": 53.28, "FeO_total": 14.41, "MnO": 0.12, "MgO": 1.69, "CaO": 0.01, "Na2O": 0.02}, "spot_count": 43, "oxide_wt_percent_two_sigma": {"SiO2": 0.74, "TiO2": 0.2, "Al2O3": 0.66, "FeO_total": 0.35, "MnO": 0.04, "MgO": 0.23, "CaO": 0.01, "Na2O": 0.05}}
+        ],
+        "sill": [
+          {"thesis_table": "B.14", "pdf_page": 314, "field_id": "JFW-226", "population": "Sil", "oxide_wt_percent": {"SiO2": 36.07, "TiO2": 0.0, "Al2O3": 60.44, "FeO_total": 0.23, "MnO": 0.01, "MgO": 0.01, "CaO": 0.02, "Na2O": 0.01}, "spot_count": 5, "oxide_wt_percent_two_sigma": {"SiO2": 0.55, "TiO2": 0.01, "Al2O3": 0.49, "FeO_total": 0.08, "MnO": 0.03, "MgO": 0.02, "CaO": 0.02, "Na2O": 0.01}}
+        ],
+        "ilm": [
+          {"thesis_table": "B.15", "pdf_page": 320, "field_id": "JFW-226", "population": "Ilm", "oxide_wt_percent": {"SiO2": 0.04, "TiO2": 49.69, "Al2O3": 0.03, "FeO_total": 46.78, "MnO": 0.56, "MgO": 0.15}, "spot_count": 9, "oxide_wt_percent_two_sigma": {"SiO2": 0.04, "TiO2": 0.67, "Al2O3": 0.03, "FeO_total": 0.3, "MnO": 0.13, "MgO": 0.17}}
+        ]
+      },
+      "mode_vol_percent": {
+        "mu": 1.2,
+        "q": 30.8,
+        "pl": 18.6,
+        "bi": 28.4,
+        "g": 6.6,
+        "st": 12.2,
+        "sill": 1.4,
+        "ilm": 0.8
+      }
+    },
+    "K3": {
+      "field_id": "JFW-59",
+      "assay_row": "JFW-59",
+      "location": {
+        "latitude": 44.73025,
+        "longitude": -77.78857,
+        "utm_easting_m": 279188,
+        "utm_northing_m": 4956768,
+        "layer": 4
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 60.82,
+        "TiO2": 0.88,
+        "Al2O3": 18.4,
+        "Fe2O3": 4.42,
+        "FeO": 3.0,
+        "MnO": 0.07,
+        "MgO": 4.03,
+        "CaO": 1.6,
+        "Na2O": 1.65,
+        "K2O": 2.92,
+        "P2O5": 0.16,
+        "LOI": 1.51
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 635
+        },
+        "MADE": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 635
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 69.49,
+            "TiO2": 0.76,
+            "Al2O3": 12.39,
+            "Fe2O3": 1.9,
+            "FeO": 2.87,
+            "MnO": 0.07,
+            "MgO": 6.86,
+            "CaO": 1.7,
+            "Na2O": 1.83,
+            "K2O": 2.13
+          },
+          "reported_fe3_fraction": 0.57,
+          "modeled_fe3_fraction": 0.6
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 56.96,
+            "TiO2": 1.87,
+            "Al2O3": 16.71,
+            "Fe2O3": 3.7,
+            "FeO": 4.54,
+            "MnO": 0.16,
+            "MgO": 8.88,
+            "CaO": 2.22,
+            "Na2O": 2.3,
+            "K2O": 2.65
+          },
+          "reported_fe3_fraction": 0.62,
+          "modeled_fe3_fraction": 0.6
+        }
+      },
+      "epma": {
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 283, "field_id": "JFW-59", "population": "Mean", "oxide_wt_percent": {"SiO2": 37.89, "TiO2": 0.92, "Al2O3": 18.67, "FeO_total": 11.07, "MnO": 0.28, "MgO": 16.77, "CaO": 0.01, "Na2O": 0.33, "K2O": 8.7}, "spot_count": 18, "oxide_wt_percent_two_sigma": {"SiO2": 0.49, "TiO2": 0.08, "Al2O3": 0.33, "FeO_total": 0.25, "MnO": 0.07, "MgO": 0.32, "CaO": 0.03, "Na2O": 0.1, "K2O": 0.17}}
+        ],
+        "mu": [
+          {"thesis_table": "B.8", "pdf_page": 289, "field_id": "JFW-59", "population": "Mean", "oxide_wt_percent": {"SiO2": 45.93, "TiO2": 0.34, "Al2O3": 34.11, "FeO_total": 2.66, "MnO": 0.01, "MgO": 0.87, "CaO": 0.02, "Na2O": 1.14, "K2O": 9.29}, "spot_count": 31, "oxide_wt_percent_two_sigma": {"SiO2": 1.14, "TiO2": 0.08, "Al2O3": 1.09, "FeO_total": 0.37, "MnO": 0.02, "MgO": 0.33, "CaO": 0.02, "Na2O": 0.2, "K2O": 0.22}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 294, "field_id": "JFW-59", "population": "Matrix Oligoclase", "oxide_wt_percent": {"SiO2": 59.04, "Al2O3": 25.37, "FeO_total": 0.1, "CaO": 7.29, "Na2O": 7.48, "K2O": 0.04}, "spot_count": 26, "oxide_wt_percent_two_sigma": {"SiO2": 0.9, "Al2O3": 0.34, "FeO_total": 0.13, "CaO": 0.43, "Na2O": 0.31, "K2O": 0.02}}
+        ],
+        "ky": [
+          {"thesis_table": "B.14", "pdf_page": 313, "field_id": "JFW-59", "population": "Ky", "oxide_wt_percent": {"SiO2": 36.78, "TiO2": 0.01, "Al2O3": 62.03, "FeO_total": 0.95, "MnO": 0.0, "MgO": 0.0, "CaO": 0.0, "Na2O": 0.01}, "spot_count": 8, "oxide_wt_percent_two_sigma": {"SiO2": 0.36, "TiO2": 0.01, "Al2O3": 0.79, "FeO_total": 0.55, "MnO": 0.01, "MgO": 0.0, "CaO": 0.01, "Na2O": 0.03}}
+        ],
+        "hem": [
+          {"thesis_table": "B.15", "pdf_page": 318, "field_id": "JFW-59", "population": "Hem", "oxide_wt_percent": {"SiO2": 0.05, "TiO2": 8.89, "Al2O3": 0.09, "Fe2O3": 92.57, "MnO": 0.1, "MgO": 0.02}, "spot_count": 7, "oxide_wt_percent_two_sigma": {"SiO2": 0.03, "TiO2": 2.66, "Al2O3": 0.03, "Fe2O3": 3.39, "MnO": 0.16, "MgO": 0.02}}
+        ]
+      },
+      "mode_vol_percent": {
+        "mu": 10.4,
+        "q": 14.6,
+        "pl": 26.8,
+        "bi": 30.2,
+        "ky": 11.6,
+        "hem": 6.4
+      }
+    },
+    "K4": {
+      "field_id": "JFW-190",
+      "assay_row": "JFW-190",
+      "location": {
+        "latitude": 44.67746,
+        "longitude": -77.80578,
+        "utm_easting_m": 277623,
+        "utm_northing_m": 4950951,
+        "layer": 2
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 53.98,
+        "TiO2": 1.08,
+        "Al2O3": 21.76,
+        "Fe2O3": 2.38,
+        "FeO": 6.0,
+        "MnO": 0.05,
+        "MgO": 3.95,
+        "CaO": 2.37,
+        "Na2O": 2.33,
+        "K2O": 3.03,
+        "P2O5": 0.29,
+        "LOI": 1.6
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 658
+        },
+        "MADE": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 658
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 62.92,
+            "TiO2": 0.95,
+            "Al2O3": 14.95,
+            "Fe2O3": 1.04,
+            "FeO": 5.85,
+            "MnO": 0.05,
+            "MgO": 6.86,
+            "CaO": 2.48,
+            "Na2O": 2.63,
+            "K2O": 2.25
+          },
+          "reported_fe3_fraction": 0.26,
+          "modeled_fe3_fraction": 0.1
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 58.01,
+            "TiO2": 0.47,
+            "Al2O3": 18.91,
+            "Fe2O3": 0.44,
+            "FeO": 8.08,
+            "MnO": 0.08,
+            "MgO": 7.74,
+            "CaO": 1.89,
+            "Na2O": 2.0,
+            "K2O": 2.36
+          },
+          "reported_fe3_fraction": 0.1,
+          "modeled_fe3_fraction": 0.1
+        }
+      },
+      "epma": {
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 283, "field_id": "JFW-190", "population": "Mean", "oxide_wt_percent": {"SiO2": 36.04, "TiO2": 1.28, "Al2O3": 18.54, "FeO_total": 17.8, "MnO": 0.08, "MgO": 11.86, "CaO": 0.02, "Na2O": 0.29, "K2O": 8.63}, "spot_count": 12, "oxide_wt_percent_two_sigma": {"SiO2": 0.67, "TiO2": 0.1, "Al2O3": 0.29, "FeO_total": 0.37, "MnO": 0.04, "MgO": 0.27, "CaO": 0.03, "Na2O": 0.08, "K2O": 0.15}}
+        ],
+        "mu": [
+          {"thesis_table": "B.8", "pdf_page": 289, "field_id": "JFW-190", "population": "Mean", "oxide_wt_percent": {"SiO2": 45.32, "TiO2": 0.38, "Al2O3": 34.16, "FeO_total": 2.42, "MnO": 0.01, "MgO": 0.73, "CaO": 0.06, "Na2O": 1.06, "K2O": 9.26}, "spot_count": 5, "oxide_wt_percent_two_sigma": {"SiO2": 1.59, "TiO2": 0.1, "Al2O3": 1.45, "FeO_total": 0.64, "MnO": 0.02, "MgO": 0.39, "CaO": 0.03, "Na2O": 0.19, "K2O": 0.72}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 294, "field_id": "JFW-190", "population": "Matrix Oligoclase", "oxide_wt_percent": {"SiO2": 59.78, "Al2O3": 25.32, "FeO_total": 0.08, "CaO": 6.97, "Na2O": 7.63, "K2O": 0.04}, "spot_count": 28, "oxide_wt_percent_two_sigma": {"SiO2": 1.07, "Al2O3": 0.66, "FeO_total": 0.1, "CaO": 0.68, "Na2O": 0.46, "K2O": 0.02}}
+        ],
+        "st": [
+          {"thesis_table": "B.11", "pdf_page": 305, "field_id": "JFW-190", "population": "Mean", "oxide_wt_percent": {"SiO2": 27.42, "TiO2": 0.46, "Al2O3": 52.5, "FeO_total": 15.03, "MnO": 0.25, "MgO": 2.11, "CaO": 0.0, "Na2O": 0.01}, "spot_count": 46, "oxide_wt_percent_two_sigma": {"SiO2": 0.46, "TiO2": 0.08, "Al2O3": 0.82, "FeO_total": 0.41, "MnO": 0.03, "MgO": 0.19, "CaO": 0.01, "Na2O": 0.02}}
+        ],
+        "ky": [
+          {"thesis_table": "B.14", "pdf_page": 313, "field_id": "JFW-190", "population": "Ky", "oxide_wt_percent": {"SiO2": 36.66, "TiO2": 0.0, "Al2O3": 62.47, "FeO_total": 0.62, "MnO": 0.01, "MgO": 0.0, "CaO": 0.01, "Na2O": 0.01}, "spot_count": 8, "oxide_wt_percent_two_sigma": {"SiO2": 0.9, "TiO2": 0.0, "Al2O3": 0.45, "FeO_total": 0.21, "MnO": 0.02, "MgO": 0.01, "CaO": 0.02, "Na2O": 0.04}}
+        ],
+        "ilm": [
+          {"thesis_table": "B.15", "pdf_page": 318, "field_id": "JFW-190", "population": "Ilm", "oxide_wt_percent": {"SiO2": 0.09, "TiO2": 48.65, "Al2O3": 0.05, "FeO_total": 49.82, "MnO": 0.79, "MgO": 0.18}, "spot_count": 7, "oxide_wt_percent_two_sigma": {"SiO2": 0.13, "TiO2": 1.63, "Al2O3": 0.04, "FeO_total": 1.05, "MnO": 0.08, "MgO": 0.17}}
+        ]
+      },
+      "mode_vol_percent": {
+        "mu": 2.8,
+        "q": 17.4,
+        "pl": 24.2,
+        "bi": 33.4,
+        "st": 16.6,
+        "ky": 5.2,
+        "ilm": 0.4
+      }
+    },
+    "M2": {
+      "field_id": "JFW-68",
+      "assay_row": "JFW-68",
+      "location": {
+        "latitude": 44.68572,
+        "longitude": -77.83758,
+        "utm_easting_m": 275135,
+        "utm_northing_m": 4951956,
+        "layer": 1
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 55.25,
+        "TiO2": 1.76,
+        "Al2O3": 22.38,
+        "Fe2O3": 8.67,
+        "FeO": 1.9,
+        "MnO": 0.01,
+        "MgO": 0.41,
+        "CaO": 0.29,
+        "Na2O": 2.85,
+        "K2O": 3.02,
+        "P2O5": 0.08,
+        "LOI": 2.14
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 665
+        },
+        "MADE": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 665
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 68.96,
+            "TiO2": 1.65,
+            "Al2O3": 16.46,
+            "Fe2O3": 4.07,
+            "FeO": 1.98,
+            "MnO": 0.01,
+            "MgO": 0.76,
+            "CaO": 0.25,
+            "Na2O": 3.45,
+            "K2O": 2.4
+          },
+          "reported_fe3_fraction": 0.8,
+          "modeled_fe3_fraction": 0.75
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 64.64,
+            "TiO2": 1.84,
+            "Al2O3": 16.82,
+            "Fe2O3": 5.46,
+            "FeO": 3.98,
+            "MnO": 0.01,
+            "MgO": 0.55,
+            "CaO": 0.43,
+            "Na2O": 3.5,
+            "K2O": 2.76
+          },
+          "reported_fe3_fraction": 0.73,
+          "modeled_fe3_fraction": 0.75
+        }
+      },
+      "epma": {
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 285, "field_id": "JFW-68", "population": "Mean", "oxide_wt_percent": {"SiO2": 37.5, "TiO2": 0.94, "Al2O3": 18.02, "FeO_total": 13.6, "MnO": 0.02, "MgO": 16.0, "CaO": 0.05, "Na2O": 0.23, "K2O": 8.97}, "spot_count": 10, "oxide_wt_percent_two_sigma": {"SiO2": 0.92, "TiO2": 0.14, "Al2O3": 1.64, "FeO_total": 1.07, "MnO": 0.04, "MgO": 1.29, "CaO": 0.1, "Na2O": 0.07, "K2O": 0.58}}
+        ],
+        "mu": [
+          {"thesis_table": "B.8", "pdf_page": 290, "field_id": "JFW-68", "population": "Mean", "oxide_wt_percent": {"SiO2": 45.95, "TiO2": 0.4, "Al2O3": 33.77, "FeO_total": 2.41, "MnO": 0.01, "MgO": 0.73, "CaO": 0.01, "Na2O": 1.52, "K2O": 9.69}, "spot_count": 20, "oxide_wt_percent_two_sigma": {"SiO2": 0.64, "TiO2": 0.07, "Al2O3": 0.86, "FeO_total": 0.46, "MnO": 0.02, "MgO": 0.13, "CaO": 0.02, "Na2O": 0.13, "K2O": 0.18}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 296, "field_id": "JFW-68", "population": "Porph Oligoclase", "oxide_wt_percent": {"SiO2": 66.19, "Al2O3": 22.02, "FeO_total": 0.09, "CaO": 1.39, "Na2O": 10.33, "K2O": 0.06}, "spot_count": 10, "oxide_wt_percent_two_sigma": {"SiO2": 0.26, "Al2O3": 0.36, "FeO_total": 0.1, "CaO": 0.24, "Na2O": 0.29, "K2O": 0.02}}
+        ],
+        "ky": [
+          {"thesis_table": "B.14", "pdf_page": 314, "field_id": "JFW-68", "population": "Ky", "oxide_wt_percent": {"SiO2": 36.68, "TiO2": 0.0, "Al2O3": 61.89, "FeO_total": 0.89, "MnO": 0.0, "MgO": 0.01, "CaO": 0.01, "Na2O": 0.01}, "spot_count": 20, "oxide_wt_percent_two_sigma": {"SiO2": 0.4, "TiO2": 0.01, "Al2O3": 0.56, "FeO_total": 0.37, "MnO": 0.01, "MgO": 0.03, "CaO": 0.02, "Na2O": 0.03}}
+        ],
+        "hem": [
+          {"thesis_table": "B.15", "pdf_page": 320, "field_id": "JFW-68", "population": "Hem", "oxide_wt_percent": {"SiO2": 0.04, "TiO2": 10.26, "Al2O3": 0.11, "Fe2O3": 91.75, "MnO": 0.02, "MgO": 0.03}, "spot_count": 5, "oxide_wt_percent_two_sigma": {"SiO2": 0.04, "TiO2": 1.97, "Al2O3": 0.04, "Fe2O3": 2.52, "MnO": 0.04, "MgO": 0.04}}
+        ],
+        "smt": [
+          {"thesis_table": "B.16", "pdf_page": 323, "field_id": "JFW-68", "population": "Mean", "oxide_wt_percent": {"SiO2": 0.0, "TiO2": 0.03, "Al2O3": 0.26, "FeO_total": 94.38, "MnO": 0.01, "MgO": 0.01}, "spot_count": 2, "oxide_wt_percent_two_sigma": {"SiO2": 0.01, "TiO2": 0.0, "Al2O3": 0.01, "FeO_total": 0.68, "MnO": 0.02, "MgO": 0.02}}
+        ]
+      },
+      "mode_vol_percent": {
+        "mu": 37.0,
+        "q": 19.2,
+        "pl": 26.4,
+        "bi": 0.2,
+        "ky": 7.6,
+        "hem": 6.2,
+        "smt": 3.4
+      }
+    },
+    "M4": {
+      "field_id": "JFW-11A",
+      "assay_row": "JFW-11",
+      "location": {
+        "latitude": 44.69902,
+        "longitude": -77.83524,
+        "utm_easting_m": 275372,
+        "utm_northing_m": 4953427,
+        "layer": 1
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 56.12,
+        "TiO2": 1.59,
+        "Al2O3": 21.35,
+        "Fe2O3": 1.26,
+        "FeO": 9.7,
+        "MnO": 0.05,
+        "MgO": 0.94,
+        "CaO": 0.41,
+        "Na2O": 1.19,
+        "K2O": 3.85,
+        "P2O5": 0.07,
+        "LOI": 2.41
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 665
+        },
+        "MADE": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 665
+        },
+        "FRAC": {
+          "pressure_gpa": 0.7,
+          "temperature_c": 665
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 66.91,
+            "TiO2": 1.43,
+            "Al2O3": 15.0,
+            "Fe2O3": 0.57,
+            "FeO": 9.67,
+            "MnO": 0.05,
+            "MgO": 1.67,
+            "CaO": 0.41,
+            "Na2O": 1.38,
+            "K2O": 2.93
+          },
+          "reported_fe3_fraction": 0.1,
+          "modeled_fe3_fraction": 0.05
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 65.26,
+            "TiO2": 2.25,
+            "Al2O3": 16.75,
+            "Fe2O3": 0.33,
+            "FeO": 8.78,
+            "MnO": 0.07,
+            "MgO": 1.03,
+            "CaO": 0.6,
+            "Na2O": 1.34,
+            "K2O": 3.58
+          },
+          "reported_fe3_fraction": 0.07,
+          "modeled_fe3_fraction": 0.05
+        },
+        "FRAC": {
+          "oxide_mol_percent": {
+            "SiO2": 69.42,
+            "TiO2": 2.66,
+            "Al2O3": 17.29,
+            "Fe2O3": 0.24,
+            "FeO": 3.69,
+            "MnO": 0.01,
+            "MgO": 0.65,
+            "CaO": 0.2,
+            "Na2O": 1.59,
+            "K2O": 4.24
+          },
+          "reported_fe3_fraction": 0.12,
+          "modeled_fe3_fraction": 0.05
+        }
+      },
+      "epma": {
+        "mu": [
+          {"thesis_table": "B.8", "pdf_page": 291, "field_id": "JFW-11", "population": "Mean", "oxide_wt_percent": {"SiO2": 45.09, "TiO2": 0.43, "Al2O3": 36.26, "FeO_total": 1.04, "MnO": 0.01, "MgO": 0.48, "CaO": 0.02, "Na2O": 1.36, "K2O": 9.08}, "spot_count": 20, "oxide_wt_percent_two_sigma": {"SiO2": 0.75, "TiO2": 0.18, "Al2O3": 0.52, "FeO_total": 0.06, "MnO": 0.02, "MgO": 0.1, "CaO": 0.07, "Na2O": 0.14, "K2O": 0.18}}
+        ],
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 286, "field_id": "JFW-11", "population": "Mean", "oxide_wt_percent": {"SiO2": 35.59, "TiO2": 1.75, "Al2O3": 17.82, "FeO_total": 22.58, "MnO": 0.01, "MgO": 7.75, "CaO": 0.01, "Na2O": 0.14, "K2O": 8.88}, "spot_count": 5, "oxide_wt_percent_two_sigma": {"SiO2": 0.91, "TiO2": 0.15, "Al2O3": 0.48, "FeO_total": 1.90, "MnO": 0.03, "MgO": 0.97, "CaO": 0.02, "Na2O": 0.11, "K2O": 0.36}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 297, "field_id": "JFW-11", "population": "Porph Oligoclase", "oxide_wt_percent": {"SiO2": 65.39, "Al2O3": 21.8, "FeO_total": 0.06, "CaO": 2.45, "Na2O": 10.04, "K2O": 0.07}, "spot_count": 22, "oxide_wt_percent_two_sigma": {"SiO2": 1.22, "Al2O3": 0.59, "FeO_total": 0.1, "CaO": 0.73, "Na2O": 0.49, "K2O": 0.03}},
+          {"thesis_table": "B.9", "pdf_page": 297, "field_id": "JFW-11", "population": "Lam? Albite", "oxide_wt_percent": {"SiO2": 69.29, "Al2O3": 19.57, "FeO_total": 0.16, "CaO": 0.02, "Na2O": 11.53, "K2O": 0.03}, "spot_count": 2, "oxide_wt_percent_two_sigma": {"SiO2": 0.83, "Al2O3": 0.19, "FeO_total": 0.04, "CaO": 0.05, "Na2O": 0.1, "K2O": 0.02}}
+        ],
+        "g": [
+          {"thesis_table": "B.10", "pdf_page": 303, "field_id": "JFW-11", "population": "Core", "oxide_wt_percent": {"SiO2": 36.97, "TiO2": 0.06, "Al2O3": 20.04, "FeO_total": 35.85, "MnO": 1.01, "MgO": 0.67, "CaO": 5.94}},
+          {"thesis_table": "B.10", "pdf_page": 303, "field_id": "JFW-11", "population": "Nr. rim", "oxide_wt_percent": {"SiO2": 36.61, "TiO2": 0.13, "Al2O3": 20.27, "FeO_total": 40.18, "MnO": 0.16, "MgO": 2.26, "CaO": 0.51}},
+          {"thesis_table": "B.10", "pdf_page": 303, "field_id": "JFW-11", "population": "Rim", "oxide_wt_percent": {"SiO2": 36.55, "TiO2": 0.01, "Al2O3": 20.23, "FeO_total": 40.39, "MnO": 0.13, "MgO": 2.21, "CaO": 0.83}}
+        ],
+        "st": [
+          {"thesis_table": "B.11", "pdf_page": 308, "field_id": "JFW-11", "population": "Porph", "oxide_wt_percent": {"SiO2": 27.62, "TiO2": 0.56, "Al2O3": 53.3, "FeO_total": 14.19, "MnO": 0.01, "MgO": 1.22, "CaO": 0.01, "Na2O": 0.03}, "spot_count": 26, "oxide_wt_percent_two_sigma": {"SiO2": 0.52, "TiO2": 0.07, "Al2O3": 0.51, "FeO_total": 0.51, "MnO": 0.01, "MgO": 0.14, "CaO": 0.01, "Na2O": 0.07}}
+        ],
+        "ilm": [
+          {"thesis_table": "B.15", "pdf_page": 321, "field_id": "JFW-11", "population": "Ilm", "oxide_wt_percent": {"SiO2": 0.05, "TiO2": 51.31, "Al2O3": 0.03, "FeO_total": 48.18, "MnO": 0.05, "MgO": 0.16}, "spot_count": 28, "oxide_wt_percent_two_sigma": {"SiO2": 0.06, "TiO2": 0.79, "Al2O3": 0.04, "FeO_total": 1.01, "MnO": 0.11, "MgO": 0.32}}
+        ]
+      },
+      "mode_vol_percent": {
+        "mu": 54.2,
+        "q": 24.8,
+        "pl": 5.2,
+        "g": 12.0,
+        "st": 1.0,
+        "ilm": 2.8
+      },
+      "peak_phase_without_counted_mode": [
+        "bi"
+      ]
+    },
+    "C1": {
+      "field_id": "JFW-32b",
+      "assay_row": "JFW-32",
+      "location": {
+        "latitude": 44.70179,
+        "longitude": -77.81399,
+        "utm_easting_m": 277066,
+        "utm_northing_m": 4953676,
+        "layer": 3
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 61.55,
+        "TiO2": 1.01,
+        "Al2O3": 14.92,
+        "Fe2O3": 6.54,
+        "FeO": 1.0,
+        "MnO": 0.11,
+        "MgO": 4.57,
+        "CaO": 2.48,
+        "Na2O": 2.39,
+        "K2O": 2.16,
+        "P2O5": 0.27,
+        "LOI": 2.07
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.71,
+          "temperature_c": 670
+        },
+        "MADE": {
+          "pressure_gpa": 0.71,
+          "temperature_c": 670
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 70.52,
+            "TiO2": 0.87,
+            "Al2O3": 10.08,
+            "Fe2O3": 2.82,
+            "FeO": 0.96,
+            "MnO": 0.11,
+            "MgO": 7.8,
+            "CaO": 2.61,
+            "Na2O": 2.65,
+            "K2O": 1.58
+          },
+          "reported_fe3_fraction": 0.85,
+          "modeled_fe3_fraction": 0.86
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 67.24,
+            "TiO2": 0.53,
+            "Al2O3": 11.47,
+            "Fe2O3": 4.34,
+            "FeO": 1.42,
+            "MnO": 0.23,
+            "MgO": 10.99,
+            "CaO": 1.22,
+            "Na2O": 1.42,
+            "K2O": 1.14
+          },
+          "reported_fe3_fraction": 0.86,
+          "modeled_fe3_fraction": 0.86
+        }
+      },
+      "epma": {
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 284, "field_id": "JFW-32", "population": "Mean", "oxide_wt_percent": {"SiO2": 39.7, "TiO2": 0.85, "Al2O3": 18.48, "FeO_total": 5.19, "MnO": 0.33, "MgO": 20.94, "CaO": 0.02, "Na2O": 0.34, "K2O": 9.12}, "spot_count": 16, "oxide_wt_percent_two_sigma": {"SiO2": 0.41, "TiO2": 0.09, "Al2O3": 0.4, "FeO_total": 0.15, "MnO": 0.06, "MgO": 0.48, "CaO": 0.02, "Na2O": 0.08, "K2O": 0.29}}
+        ],
+        "mu": [
+          {"thesis_table": "B.8", "pdf_page": 289, "field_id": "JFW-32", "population": "Mean", "oxide_wt_percent": {"SiO2": 44.95, "TiO2": 0.55, "Al2O3": 33.52, "FeO_total": 2.73, "MnO": 0.02, "MgO": 1.04, "CaO": 0.02, "Na2O": 1.2, "K2O": 9.22}, "spot_count": 22, "oxide_wt_percent_two_sigma": {"SiO2": 0.69, "TiO2": 0.27, "Al2O3": 0.85, "FeO_total": 0.29, "MnO": 0.03, "MgO": 0.31, "CaO": 0.03, "Na2O": 0.14, "K2O": 0.16}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 295, "field_id": "JFW-32", "population": "Matrix Andesine", "oxide_wt_percent": {"SiO2": 60.13, "Al2O3": 25.66, "FeO_total": 0.05, "CaO": 6.86, "Na2O": 7.75, "K2O": 0.03}, "spot_count": 19, "oxide_wt_percent_two_sigma": {"SiO2": 0.57, "Al2O3": 0.39, "FeO_total": 0.07, "CaO": 0.31, "Na2O": 0.26, "K2O": 0.02}}
+        ],
+        "cd": [
+          {"thesis_table": "B.12", "pdf_page": 310, "field_id": "JFW-32", "population": "Crd", "oxide_wt_percent": {"SiO2": 50.01, "Al2O3": 33.71, "FeO_total": 1.33, "MnO": 0.65, "MgO": 12.45, "CaO": 0.27}, "spot_count": 25, "oxide_wt_percent_two_sigma": {"SiO2": 0.59, "Al2O3": 0.33, "FeO_total": 0.13, "MnO": 0.05, "MgO": 0.21, "CaO": 0.12}}
+        ],
+        "chl": [
+          {"thesis_table": "B.13", "pdf_page": 312, "field_id": "JFW-32", "population": "Mean", "oxide_wt_percent": {"SiO2": 26.86, "TiO2": 0.04, "Al2O3": 24.78, "FeO_total": 5.61, "MnO": 0.44, "MgO": 28.13, "CaO": 0.01, "Na2O": 0.0, "K2O": 0.01}, "spot_count": 18, "oxide_wt_percent_two_sigma": {"SiO2": 0.84, "TiO2": 0.03, "Al2O3": 0.8, "FeO_total": 0.33, "MnO": 0.09, "MgO": 1.26, "CaO": 0.01, "Na2O": 0.01, "K2O": 0.01}}
+        ],
+        "ky": [
+          {"thesis_table": "B.14", "pdf_page": 313, "field_id": "JFW-32", "population": "Ky", "oxide_wt_percent": {"SiO2": 36.68, "TiO2": 0.0, "Al2O3": 61.86, "FeO_total": 0.87, "MnO": 0.0, "MgO": 0.0, "CaO": 0.01, "Na2O": 0.0}, "spot_count": 16, "oxide_wt_percent_two_sigma": {"SiO2": 0.5, "TiO2": 0.01, "Al2O3": 0.91, "FeO_total": 0.35, "MnO": 0.01, "MgO": 0.01, "CaO": 0.01, "Na2O": 0.01}}
+        ],
+        "hem": [
+          {"thesis_table": "B.15", "pdf_page": 319, "field_id": "JFW-32", "population": "Hem", "oxide_wt_percent": {"SiO2": 0.04, "TiO2": 4.5, "Al2O3": 0.2, "Fe2O3": 95.97, "MnO": 0.08, "MgO": 0.04}, "spot_count": 12, "oxide_wt_percent_two_sigma": {"SiO2": 0.05, "TiO2": 1.5, "Al2O3": 0.06, "Fe2O3": 2.09, "MnO": 0.06, "MgO": 0.04}}
+        ]
+      },
+      "mode_vol_percent": {
+        "mu": 3.0,
+        "q": 29.8,
+        "pl": 15.0,
+        "chl": 3.0,
+        "bi": 13.2,
+        "ky": 0.2,
+        "cd": 30.2,
+        "hem": 5.6
+      }
+    },
+    "C3": {
+      "field_id": "JFW-46",
+      "assay_row": "JFW-46",
+      "location": {
+        "latitude": 44.71377,
+        "longitude": -77.81792,
+        "utm_easting_m": 276801,
+        "utm_northing_m": 4955018,
+        "layer": 3
+      },
+      "whole_rock_wt_percent": {
+        "SiO2": 64.61,
+        "TiO2": 0.71,
+        "Al2O3": 16.94,
+        "Fe2O3": 1.39,
+        "FeO": 5.3,
+        "MnO": 0.1,
+        "MgO": 5.41,
+        "CaO": 0.59,
+        "Na2O": 0.52,
+        "K2O": 0.74,
+        "P2O5": 0.23,
+        "LOI": 2.53
+      },
+      "reference_pt": {
+        "XRF": {
+          "pressure_gpa": 0.575,
+          "temperature_c": 650
+        },
+        "MADE": {
+          "pressure_gpa": 0.53,
+          "temperature_c": 640
+        }
+      },
+      "model_bulks": {
+        "XRF": {
+          "oxide_mol_percent": {
+            "SiO2": 72.18,
+            "TiO2": 0.6,
+            "Al2O3": 11.15,
+            "Fe2O3": 0.58,
+            "FeO": 4.95,
+            "MnO": 0.09,
+            "MgO": 9.01,
+            "CaO": 0.34,
+            "Na2O": 0.56,
+            "K2O": 0.53
+          },
+          "reported_fe3_fraction": 0.19,
+          "modeled_fe3_fraction": 0.05
+        },
+        "MADE": {
+          "oxide_mol_percent": {
+            "SiO2": 70.42,
+            "TiO2": 1.65,
+            "Al2O3": 8.91,
+            "Fe2O3": 0.71,
+            "FeO": 7.26,
+            "MnO": 0.22,
+            "MgO": 9.64,
+            "CaO": 0.11,
+            "Na2O": 0.45,
+            "K2O": 0.64
+          },
+          "reported_fe3_fraction": 0.16,
+          "modeled_fe3_fraction": 0.05
+        }
+      },
+      "epma": {
+        "bi": [
+          {"thesis_table": "B.7", "pdf_page": 284, "field_id": "JFW-46", "population": "Mean", "oxide_wt_percent": {"SiO2": 37.5, "TiO2": 1.43, "Al2O3": 17.97, "FeO_total": 15.74, "MnO": 0.05, "MgO": 13.21, "CaO": 0.04, "Na2O": 0.42, "K2O": 8.52}, "spot_count": 35, "oxide_wt_percent_two_sigma": {"SiO2": 0.99, "TiO2": 0.13, "Al2O3": 0.66, "FeO_total": 0.74, "MnO": 0.05, "MgO": 0.54, "CaO": 0.07, "Na2O": 0.19, "K2O": 0.58}}
+        ],
+        "pl": [
+          {"thesis_table": "B.9", "pdf_page": 295, "field_id": "JFW-46", "population": "Matrix Oligoclase", "oxide_wt_percent": {"SiO2": 60.75, "Al2O3": 25.05, "FeO_total": 0.03, "CaO": 5.95, "Na2O": 8.19, "K2O": 0.03}, "spot_count": 16, "oxide_wt_percent_two_sigma": {"SiO2": 0.86, "Al2O3": 0.52, "FeO_total": 0.06, "CaO": 0.42, "Na2O": 0.32, "K2O": 0.02}}
+        ],
+        "g": [
+          {"thesis_table": "B.10", "pdf_page": 301, "field_id": "JFW-46", "population": "Core", "oxide_wt_percent": {"SiO2": 37.65, "TiO2": 0.01, "Al2O3": 20.64, "FeO_total": 31.08, "MnO": 4.14, "MgO": 4.56, "CaO": 1.86}},
+          {"thesis_table": "B.10", "pdf_page": 301, "field_id": "JFW-46", "population": "Nr. rim", "oxide_wt_percent": {"SiO2": 37.59, "TiO2": 0.0, "Al2O3": 20.82, "FeO_total": 32.59, "MnO": 3.08, "MgO": 4.48, "CaO": 1.52}},
+          {"thesis_table": "B.10", "pdf_page": 301, "field_id": "JFW-46", "population": "Rim", "oxide_wt_percent": {"SiO2": 37.55, "TiO2": 0.0, "Al2O3": 20.64, "FeO_total": 32.96, "MnO": 3.21, "MgO": 4.22, "CaO": 1.44}}
+        ],
+        "st": [
+          {"thesis_table": "B.11", "pdf_page": 306, "field_id": "JFW-46", "population": "Mean", "oxide_wt_percent": {"SiO2": 27.05, "TiO2": 0.48, "Al2O3": 53.51, "FeO_total": 13.03, "MnO": 0.24, "MgO": 2.59, "CaO": 0.01, "Na2O": 0.03}, "spot_count": 24, "oxide_wt_percent_two_sigma": {"SiO2": 0.69, "TiO2": 0.15, "Al2O3": 0.63, "FeO_total": 0.34, "MnO": 0.04, "MgO": 0.32, "CaO": 0.01, "Na2O": 0.06}}
+        ],
+        "cd": [
+          {"thesis_table": "B.12", "pdf_page": 310, "field_id": "JFW-46", "population": "Crd", "oxide_wt_percent": {"SiO2": 49.22, "Al2O3": 33.44, "FeO_total": 5.99, "MnO": 0.14, "MgO": 9.73, "CaO": 0.33}, "spot_count": 21, "oxide_wt_percent_two_sigma": {"SiO2": 0.5, "Al2O3": 0.45, "FeO_total": 0.23, "MnO": 0.04, "MgO": 0.25, "CaO": 0.24}}
+        ],
+        "oam": [
+          {"thesis_table": "B.12", "pdf_page": 310, "field_id": "JFW-46", "population": "Oam", "oxide_wt_percent": {"SiO2": 41.96, "TiO2": 0.15, "Al2O3": 17.83, "FeO_total": 23.37, "MnO": 0.7, "MgO": 12.44, "CaO": 0.27, "Na2O": 1.58, "K2O": 0.0}, "spot_count": 22, "oxide_wt_percent_two_sigma": {"SiO2": 0.76, "TiO2": 0.05, "Al2O3": 1.16, "FeO_total": 0.41, "MnO": 0.06, "MgO": 0.49, "CaO": 0.06, "Na2O": 0.17, "K2O": 0.01}}
+        ],
+        "ilm": [
+          {"thesis_table": "B.15", "pdf_page": 319, "field_id": "JFW-46", "population": "Ilm", "oxide_wt_percent": {"SiO2": 0.03, "TiO2": 49.18, "Al2O3": 0.01, "FeO_total": 48.07, "MnO": 0.88, "MgO": 0.39}, "spot_count": 14, "oxide_wt_percent_two_sigma": {"SiO2": 0.04, "TiO2": 0.74, "Al2O3": 0.02, "FeO_total": 1.01, "MnO": 0.4, "MgO": 0.3}}
+        ]
+      },
+      "mode_vol_percent": {
+        "q": 44.2,
+        "pl": 0.4,
+        "bi": 10.4,
+        "g": 0.8,
+        "st": 1.2,
+        "cd": 25.2,
+        "oam": 15.6,
+        "ilm": 2.2
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 //! An offline whole-rock equilibrium path with user-supplied bulk chemistry.
 
+pub(crate) mod diagram;
 mod solver;
 mod thermo;
 
@@ -20,6 +21,7 @@ pub(crate) const FORMAT: &str = "mantlume-metapelite-path/1";
 pub(crate) const RESULT_FORMAT: &str = "mantlume-metapelite-path-result/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/metapelite-path.json");
 const MODEL: &str = "metapelite-gibbs-minimization/v1";
+const VOLUME_METHOD: &str = "metapelite-gibbs-pressure-derivative/v1";
 const FE: usize = 4;
 const WATER: usize = 10;
 const FE2O3_MOLAR_MASS: f64 = 159.687;
@@ -223,6 +225,57 @@ fn direct_path(request: &Value, path: &Value) -> Result<Vec<Value>, String> {
     Ok(frames)
 }
 
+#[derive(Clone, Copy)]
+struct Point {
+    pressure_gpa: f64,
+    temperature_c: f64,
+}
+
+impl Point {
+    fn read(frame: &Value) -> Result<Self, String> {
+        Ok(Self {
+            pressure_gpa: number(frame, "pressure_gpa")?,
+            temperature_c: number(frame, "temperature_c")?,
+        })
+    }
+}
+
+fn solve_points(
+    calibration: &Calibration,
+    fractions: &Composition,
+    points: &[Point],
+) -> Result<Vec<Result<solver::Solution, String>>, String> {
+    let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
+    std::thread::scope(|scope| {
+        let pending: Vec<_> = points
+            .chunks(points.len().div_ceil(workers).max(1))
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|point| {
+                            solver::solve(
+                                calibration,
+                                point.pressure_gpa,
+                                point.temperature_c,
+                                fractions,
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let mut result = Vec::with_capacity(points.len());
+        for worker in pending {
+            let samples = worker
+                .join()
+                .map_err(|_| "A phase equilibrium worker stopped unexpectedly.")?;
+            result.extend(samples);
+        }
+        Ok(result)
+    })
+}
+
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
     fields(
         request,
@@ -277,43 +330,24 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
         }
     };
     let calibration = Calibration::get()?;
-    let fractions = bulk.fractions;
-    let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
-    let results = std::thread::scope(|scope| {
-        let pending: Vec<_> = path
-            .chunks(path.len().div_ceil(workers))
-            .map(|chunk| {
-                scope.spawn(move || {
-                    chunk
-                        .iter()
-                        .map(|frame| {
-                            let pressure = number(frame, "pressure_gpa")?;
-                            let temperature = number(frame, "temperature_c")?;
-                            let time = number(frame, "elapsed_myr")?;
-                            solver::solve(calibration, pressure, temperature, &fractions).map_err(|error| {
-                                format!("At {time:.4} Myr, {pressure:.4} GPa and {temperature:.2} °C. {error}")
-                            })
-                        })
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        pending
-            .into_iter()
-            .map(|worker| {
-                worker
-                    .join()
-                    .map_err(|_| "A phase equilibrium worker stopped unexpectedly.".to_owned())
-            })
-            .collect::<Result<Vec<_>, _>>()
-    })?;
+    let points = path
+        .iter()
+        .map(Point::read)
+        .collect::<Result<Vec<_>, _>>()?;
+    let results = solve_points(calibration, &bulk.fractions, &points)?;
     let mut frames = Vec::with_capacity(path.len());
     let mut warnings = 0usize;
     let mut changes = Vec::new();
     let mut previous = None::<(f64, Value)>;
-    for (mut frame, solution) in path.into_iter().zip(results.into_iter().flatten()) {
+    for ((mut frame, point), solution) in path.into_iter().zip(points).zip(results) {
         let time = number(&frame, "elapsed_myr")?;
-        let solution = solution?;
+        let solution = solution.map_err(|error| {
+            let Point {
+                pressure_gpa,
+                temperature_c,
+            } = point;
+            format!("At {time:.4} Myr, {pressure_gpa:.4} GPa and {temperature_c:.2} °C. {error}")
+        })?;
         let assemblage = Value::Array(
             solution
                 .phases
@@ -332,11 +366,24 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             ]));
         }
         previous = Some((time, assemblage.clone()));
+        let is_solid = |code: &str| !matches!(code, "H2O" | "liq");
+        let solid_volume = solution
+            .phases
+            .iter()
+            .filter(|phase| is_solid(&phase.code))
+            .try_fold(0.0, |sum, phase| Some(sum + phase.volume_cm3_per_kg_bulk?))
+            .filter(|volume| *volume > 0.0);
         let phases = Value::Array(
             solution
                 .phases
                 .into_iter()
                 .map(|phase| {
+                    let solid_vol_percent = solid_volume
+                        .filter(|_| is_solid(&phase.code))
+                        .zip(phase.volume_cm3_per_kg_bulk)
+                        .map_or(Value::Null, |(total, volume)| {
+                            (100.0 * volume / total).into()
+                        });
                     let populations = phase
                         .populations
                         .into_iter()
@@ -364,6 +411,13 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
                         ("name", crate::whole_rock::phase_name(&phase.code).into()),
                         ("code", phase.code.into()),
                         ("wt_percent", (100.0 * phase.fraction).into()),
+                        (
+                            "volume_cm3_per_100g_bulk",
+                            phase
+                                .volume_cm3_per_kg_bulk
+                                .map_or(Value::Null, |v| (v / 10.0).into()),
+                        ),
+                        ("solid_vol_percent", solid_vol_percent),
                         (
                             "component_mass_g_per_100g_bulk",
                             report_oxides(&phase.component_mass, 100.0),
@@ -406,6 +460,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     Ok(Value::object([
         ("format", RESULT_FORMAT.into()),
         ("model", MODEL.into()),
+        ("volume_method", VOLUME_METHOD.into()),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
         ("thermodynamics", calibration.provenance.clone()),
         ("bulk", assay.clone()),

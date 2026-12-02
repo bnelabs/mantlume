@@ -243,6 +243,7 @@ impl Sampling<'_> {
 pub(super) struct Amount {
     pub code: String,
     pub fraction: f64,
+    pub volume_cm3_per_kg_bulk: Option<f64>,
     pub component_mass: Composition,
     pub populations: Vec<Population>,
 }
@@ -281,6 +282,7 @@ struct Group<'a> {
     p: Proportions,
     fraction: f64,
     formula_mol: f64,
+    volume_cm3_per_kg_bulk: Option<f64>,
     oxide_mass: Composition,
 }
 
@@ -417,8 +419,10 @@ pub(super) fn solve(
             continue;
         }
         gibbs_kj_per_kg += weight * column.gibbs;
-        let phase = phases[column.phase].state.phase;
+        let state = &phases[column.phase].state;
+        let phase = state.phase;
         let formula_mol = weight / column.kg_per_mol;
+        let volume = state.molar_volume_cm3(&column.p).map(|v| v * formula_mol);
         let entry = groups.iter().position(|cluster| {
             std::ptr::eq(cluster.phase, phase) && distance(&cluster.p, &column.p) < 0.1
         });
@@ -430,6 +434,7 @@ pub(super) fn solve(
                 p: column.p,
                 fraction: 0.0,
                 formula_mol: 0.0,
+                volume_cm3_per_kg_bulk: Some(0.0),
                 oxide_mass: [0.0; N],
             });
             groups.last_mut().expect("just added a phase population")
@@ -437,6 +442,7 @@ pub(super) fn solve(
         group.formula_mol += formula_mol;
         group.p = mix(&group.p, &column.p, formula_mol / group.formula_mol);
         group.fraction += weight;
+        group.volume_cm3_per_kg_bulk = group.volume_cm3_per_kg_bulk.zip(volume).map(|(a, b)| a + b);
         for ((part, total), oxide) in group
             .oxide_mass
             .iter_mut()
@@ -463,10 +469,15 @@ pub(super) fn solve(
         let amount = amounts.entry(code.to_owned()).or_insert_with(|| Amount {
             code: code.to_owned(),
             fraction: 0.0,
+            volume_cm3_per_kg_bulk: Some(0.0),
             component_mass: [0.0; N],
             populations: Vec::new(),
         });
         amount.fraction += group.fraction;
+        amount.volume_cm3_per_kg_bulk = amount
+            .volume_cm3_per_kg_bulk
+            .zip(group.volume_cm3_per_kg_bulk)
+            .map(|(a, b)| a + b);
         for (total, part) in amount.component_mass.iter_mut().zip(group.oxide_mass) {
             *total += part;
         }

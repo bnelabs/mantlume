@@ -15,7 +15,7 @@ Use **Simulation → Compare scenarios** or press **C** in the Simulation worksp
 
 Choose **Metamorphic pressure–temperature path** and run the Glen Roy example. Read the numbered path on the diagram and compare the stable phases at each waypoint. **Show site in Atlas** centers the globe on the field locality and attaches the run inputs to that point for the session. [Glen Roy inputs and interpretation](Scenario-Experiments.md#formation-bound-metamorphic-path)
 
-Open **Simulation → Whole-rock equilibrium** or press **G** in Simulation. The editor starts with the measured Glen Roy mean. Choose **Import assay CSV** for another sample, set the retained H₂O and ferric Fe fraction, and edit the pressure–temperature knots. **Calculate assemblages** gives phase amounts and oxide balances at every sampled point. [Whole-rock input guide](Scenario-Experiments.md#calculate-equilibrium-for-your-own-whole-rock-assay)
+Open **Simulation → Whole-rock equilibrium** or press **G** in Simulation. The editor starts with the measured Glen Roy mean. Choose **Import assay CSV** for another sample, set the retained H₂O and ferric Fe fraction, and edit the pressure–temperature knots. **Calculate assemblages** gives phase amounts and oxide balances at every sampled point. From the result, open **Phase diagram** to inspect phase fields, path overlay, and water and iron sweeps. [Whole-rock input guide](Scenario-Experiments.md#calculate-equilibrium-for-your-own-whole-rock-assay)
 
 ## Bring your own data
 

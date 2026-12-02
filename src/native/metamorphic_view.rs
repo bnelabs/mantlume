@@ -368,9 +368,17 @@ fn draw_modes(painter: &Painter, plot: &ModePlot) {
     }
 }
 
-pub(super) fn show(result: &Value, title: &str) -> isize {
+#[derive(Clone, Copy)]
+pub(super) enum Action {
+    Save,
+    Site,
+    Diagram,
+    Done,
+}
+
+pub(super) fn show(result: &Value, title: &str) -> Action {
     let Some(Value::Array(frames)) = result.get("frames") else {
-        return 1002;
+        return Action::Done;
     };
     let format = result.get("format").and_then(Value::text);
     let live = format == Some(crate::metapelite::RESULT_FORMAT);
@@ -456,6 +464,16 @@ pub(super) fn show(result: &Value, title: &str) -> isize {
             ],
         );
     }
+    let has_site = result.get("request").and_then(|v| v.get("site")).is_some();
+    let buttons: Vec<_> = [
+        Some(("Save JSON", Action::Save)),
+        live.then_some(("Phase diagram…", Action::Diagram)),
+        has_site.then_some(("Show site in Atlas", Action::Site)),
+        Some(("Done", Action::Done)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     let response = unsafe {
         let heading = if live {
             "Whole-rock phase assemblages"
@@ -465,12 +483,7 @@ pub(super) fn show(result: &Value, title: &str) -> isize {
             "Metamorphic pressure–temperature path"
         };
         let dialog = super::alert(heading, title);
-        let has_site = result.get("request").and_then(|v| v.get("site")).is_some();
-        let site_button = has_site.then_some("Show site in Atlas");
-        for button in [Some("Save JSON"), site_button, Some("Done")]
-            .into_iter()
-            .flatten()
-        {
+        for &(button, _) in &buttons {
             send!(dialog, "addButtonWithTitle:" => Obj, string(button) => Obj);
         }
         let list_height = if whole_rock {
@@ -503,5 +516,7 @@ pub(super) fn show(result: &Value, title: &str) -> isize {
         response
     };
     PLOT.with_borrow_mut(|stored| *stored = None);
-    response
+    buttons
+        .get((response - 1000) as usize)
+        .map_or(Action::Done, |&(_, action)| action)
 }

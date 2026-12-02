@@ -31,6 +31,7 @@ Mantlume — offline geochemistry workbench
   mantlume simulate [--input JSON] [--frames N] [--output FILE]
   mantlume experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
   mantlume whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
+  mantlume phase-diagram PATH.json [RESULT.json]   Sample P–T sections and sweep water and ferric Fe
   mantlume samples FILE.csv             Validate and list georeferenced sample records
   mantlume sources                      Show the bundled scientific source manifest
   mantlume atlas verify PACK             Validate an extracted pack and show its layers
@@ -131,6 +132,20 @@ fn execute(arguments: Vec<std::ffi::OsString>) -> Result<(), Box<dyn std::error:
             metapelite::import_assay(&mut request, Path::new(&arguments[1]))?;
             run_experiment(&request, arguments.get(3).map(Path::new))?;
         }
+        Some("phase-diagram") if (2..=3).contains(&arguments.len()) => {
+            let request = experiment::read_request(Path::new(&arguments[1]))?;
+            if request.get("format").and_then(json::Value::text) != Some(metapelite::FORMAT) {
+                return Err(format!("Use a {} input.", metapelite::FORMAT).into());
+            }
+            let path = calculate_experiment(&request)?;
+            let diagram = metapelite::diagram::Diagram::from_path(&path)?;
+            let sections = diagram
+                .sections
+                .iter()
+                .map(|&section| diagram.calculate(section))
+                .collect::<Result<Vec<_>, _>>()?;
+            print_experiment(&diagram.report(&sections)?, arguments.get(2).map(Path::new))?;
+        }
         Some("simulate") => {
             let mut frames = 81;
             let mut input = None;
@@ -178,14 +193,24 @@ fn run_experiment(
     request: &json::Value,
     output: Option<&Path>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    print_experiment(&calculate_experiment(request)?, output)
+}
+
+fn calculate_experiment(request: &json::Value) -> Result<json::Value, String> {
     let packs = if experiment::needs_packs(request) {
         agent::atlas_packs()?
     } else {
         &[]
     };
-    let result = experiment::run(request, packs)?;
+    experiment::run(request, packs)
+}
+
+fn print_experiment(
+    result: &json::Value,
+    output: Option<&Path>,
+) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(output) = output {
-        experiment::save(output, &result)?;
+        experiment::save(output, result)?;
         println!("{}", output.display());
     } else {
         println!("{}", result.encode());

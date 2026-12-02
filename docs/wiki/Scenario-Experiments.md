@@ -114,3 +114,13 @@ mantlume whole-rock examples/metapelite-assay.csv examples/metapelite-path.json 
 The CSV needs `sample_id` and `source`. Use the same oxide keys as the JSON and prefix excluded columns with `exclude_` (for example `exclude_P2O5`). Optional `h2o_g_per_100g_dry`, `fe3_fraction` and `conditions_source` can supply the model conditions directly. A supplied `latitude` and `longitude` pair replaces the example location. The provided CSV uses the published worldwide median pelite, a ferric fraction of 0.23 from the speciated subset, and an assumed 3 g of retained water per 100 g dry. [Example CSV](https://github.com/bnelabs/mantlume/blob/main/examples/metapelite-assay.csv) · [Published analyses](https://doi.org/10.1130/G50542.1)
 
 The present calibration targets metapelitic rocks at **0.20–1.00 GPa and 420–720 °C**. Every point is a separate closed-system equilibrium at the specified chemical inventory and P–T. A phase appearance along the sampled path brackets a change between frames. Refine the sampling to investigate the bracket. Each report includes the modeled bulk and numerical diagnostics for interpretation. [Whole-rock method and validation](Methods.md#user-supplied-whole-rock-equilibrium)
+
+### Inspect a pressure–temperature diagram
+
+Choose **Phase diagram** after calculating a live whole-rock path. Select the original chemistry, a water section or a ferric-iron section from the dropdown. The white line and waypoint marks track the supplied path. Click a cell to inspect its P–T ranges and the assemblages at its corners. Hatching marks phase brackets, search limits and unavailable evaluations. **Save diagram JSON** exports all sections and the path request after computation finishes.
+
+```sh
+mantlume phase-diagram examples/whetstone-g2-made.json /tmp/whetstone-g2-diagram.json
+```
+
+Choose **Simulation → Compare scenarios → Whetstone Lake G2 · local bulk** for this path in the app. [Diagram method](Methods.md#sampled-pressuretemperature-diagrams) · [Field comparison](Whetstone-Lake.md)

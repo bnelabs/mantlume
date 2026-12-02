@@ -260,23 +260,26 @@ impl Calibration {
             .ok_or("Temperature is outside the metapelite calibration.")?;
         let [np, nt] = self.order;
         let bp = basis(xp);
+        let dp = basis_derivative(xp, &bp);
+        let pressure_scale = 20.0 / (self.pressure_breaks[ip + 1] - self.pressure_breaks[ip]);
         let bt = basis(xt);
         let panel = ip * (self.temperature_breaks.len() - 1) + it;
         let rt = R_KJ * (temp_c + 273.15);
+        let evaluate = |row: &[f64], pressure_basis: &[f64]| {
+            row.chunks_exact(nt)
+                .zip(pressure_basis)
+                .map(|(row, p)| p * row.iter().zip(&bt[..nt]).map(|(a, t)| a * t).sum::<f64>())
+                .sum::<f64>()
+        };
         Ok(self
             .phases
             .iter()
             .map(|phase| {
                 let mut linear = [0.0; MAX_ENDMEMBERS];
+                let mut pressure_derivative = [0.0; MAX_ENDMEMBERS];
                 for (i, row) in phase.gibbs[panel].iter().enumerate() {
-                    linear[i] = row
-                        .chunks_exact(nt)
-                        .zip(&bp[..np])
-                        .map(|(row, p)| {
-                            p * row.iter().zip(&bt[..nt]).map(|(a, t)| a * t).sum::<f64>()
-                        })
-                        .sum::<f64>()
-                        + rt * phase.log_reference[i];
+                    linear[i] = evaluate(row, &bp[..np]) + rt * phase.log_reference[i];
+                    pressure_derivative[i] = evaluate(row, &dp[..np]) * pressure_scale;
                 }
                 let interactions = phase
                     .interactions
@@ -287,6 +290,7 @@ impl Calibration {
                     phase,
                     rt,
                     linear,
+                    pressure_derivative,
                     interactions,
                 }
             })
@@ -315,10 +319,20 @@ fn basis(x: f64) -> [f64; 16] {
     series
 }
 
+fn basis_derivative(x: f64, basis: &[f64; 16]) -> [f64; 16] {
+    let mut derivative = [0.0; 16];
+    derivative[1] = 1.0;
+    for i in 2..derivative.len() {
+        derivative[i] = 2.0 * (basis[i - 1] + x * derivative[i - 1]) - derivative[i - 2];
+    }
+    derivative
+}
+
 pub(super) struct State<'a> {
     pub phase: &'a Phase,
     rt: f64,
     linear: Proportions,
+    pressure_derivative: Proportions,
     interactions: Vec<(usize, usize, f64)>,
 }
 
@@ -376,5 +390,59 @@ impl State<'_> {
 
     pub fn gibbs(&self, p: &Proportions) -> f64 {
         self.energy(p, &self.linear, None)
+    }
+
+    pub fn molar_volume_cm3(&self, p: &Proportions) -> Option<f64> {
+        // dG/dP at fixed temperature and composition. kJ/GPa equals cm³.
+        let van_laar = dot(p, &self.phase.volumes);
+        let excess_derivative: f64 = self
+            .phase
+            .interactions
+            .iter()
+            .map(|&(i, j, [_, per_kbar, _])| 10.0 * per_kbar / van_laar * p[i] * p[j])
+            .sum();
+        let volume = dot(p, &self.pressure_derivative) + excess_derivative;
+        (volume.is_finite() && volume > 0.0).then_some(volume)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn solid_molar_volume_matches_the_pressure_response_of_gibbs_energy() {
+        let calibration = Calibration::get().unwrap();
+        let pressure = 0.75;
+        let temperature = 620.0;
+        let step = 0.0001;
+        let center = calibration.state(pressure, temperature).unwrap();
+        let lower = calibration.state(pressure - step, temperature).unwrap();
+        let upper = calibration.state(pressure + step, temperature).unwrap();
+        for code in ["q", "bi", "g", "fsp"] {
+            let index = center
+                .iter()
+                .position(|state| state.phase.code == code)
+                .unwrap();
+            let state = &center[index];
+            let [first, last] = [
+                state.phase.vertices.first().unwrap(),
+                state.phase.vertices.last().unwrap(),
+            ];
+            let composition = std::array::from_fn(|i| 0.5 * (first[i] + last[i]));
+            let estimate = (upper[index].gibbs(&composition) - lower[index].gibbs(&composition))
+                / (2.0 * step);
+            let volume = state.molar_volume_cm3(&composition).unwrap();
+            assert!(
+                (volume - estimate).abs() < 1e-4,
+                "{code}: {volume:.6} vs {estimate:.6}"
+            );
+            if code == "q" {
+                assert!(
+                    (22.0..24.0).contains(&volume),
+                    "quartz volume {volume} cm³/mol"
+                );
+            }
+        }
     }
 }

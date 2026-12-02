@@ -6,18 +6,18 @@ Explore Earth in geological context, compare it with the Moon and Mars, and carr
 
 ![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
-## What works in v0.2.0-alpha.6
+## What works in v0.2.0-alpha.7
 
 | Workspace | Capability |
 | --- | --- |
 | Atlas | Rotate and zoom eight bodies. On Earth, overlay global lithology, plate boundaries, land elevation and ocean bathymetry displays, 2025 earthquakes and historical significant-eruption locations. Inspect mapped units on the Moon and Mars, lunar structures and named planetary features. |
 | Offline packs | Install optional global geology and elevation for Earth, the Moon and Mars, plus finer surveys for Australia, Ireland, the United Kingdom and Hawaiʻi. Inspect original unit names, structures and grid values at coordinates. |
-| Simulation | Compare nonlinear calcite kinetics, aqueous sulfate mineral equilibrium and igneous trace-element redistribution. Calculate which metapelite minerals coexist along a pressure–temperature path using imported chemistry, water and iron oxidation. |
+| Simulation | Compare nonlinear calcite kinetics, aqueous sulfate mineral equilibrium and igneous trace-element redistribution. Calculate metapelite assemblages along a pressure–temperature path and explore nearby phase fields as water and ferric iron vary. |
 | Crystals | Orbit a published calcite unit cell and its carbonate group in a 3D viewer. Switch to a labeled sketch or export the conventional cell as OBJ. |
 | Import and export | Bring local CSV samples, whole-rock assays and georeferenced images into a session. Export reproducible whole-rock JSON with phase amounts and oxide balances. Other workspaces also export Excel, CSV, PDF, AVI and OBJ. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. The Glen Roy example links a British Geological Survey map record to Durham University XRF. Open **Simulation → Whole-rock equilibrium** to calculate a path using that assay or load your own. The other examples use USGS aqueous data, NASA's measured Apollo 15 sample chemistry and University of Münster mineral–melt experiments. [Current app and model inputs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.6) · [Earth survey packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global and planetary packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
+The base app includes whole-body overview products. Install survey packs for finer geology and named formations. The Glen Roy example links a British Geological Survey map record to Durham University XRF. Open **Simulation → Whole-rock equilibrium** to calculate a path using that assay or load your own. Choose **Phase diagram** from the result to inspect sampled fields, boundary brackets and composition sweeps. The Whetstone Lake comparison tests eight specimens with published XRF and thin-section-derived local bulks. [Current app and model inputs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.7) · [Earth survey packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global and planetary packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
 
 ## Start on macOS
 
@@ -38,6 +38,7 @@ The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO 
 - [Offline pack installation and format](docs/wiki/Atlas-Packs.md)
 - [Coverage goals and acceptance checks](docs/wiki/Coverage-Goals.md)
 - [Scientific methods and numerical checks](docs/wiki/Methods.md)
+- [Whetstone Lake field comparison](docs/wiki/Whetstone-Lake.md)
 - [Manual and AI-assisted scenario experiments](docs/wiki/Scenario-Experiments.md)
 - [Expert workflows and interpretation](docs/wiki/Research-Workflows.md)
 - [MCP and agent integrations](docs/wiki/Agent-Integration.md)

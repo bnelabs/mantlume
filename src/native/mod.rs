@@ -1,3 +1,4 @@
+mod diagram_view;
 mod ffi;
 mod metamorphic_view;
 mod pack_view;
@@ -1163,6 +1164,7 @@ fn compare_experiment() {
             "Glen Roy whole-rock reference grid".into(),
             "Metamorphic pressure–temperature path".into(),
             "Use current calcite water inputs".into(),
+            "Whetstone Lake G2 · local bulk".into(),
             "Open an experiment JSON".into(),
         ],
     ) else {
@@ -1194,6 +1196,7 @@ fn compare_experiment() {
             }
             request
         }),
+        6 => crate::json::parse(include_str!("../../examples/whetstone-g2-made.json")),
         _ => {
             let panel = unsafe { send!(class(c"NSOpenPanel"), "openPanel" => Obj) };
             let Some(path) = panel_path(panel) else {
@@ -1293,9 +1296,19 @@ fn edit_experiment(mut request: Value) {
                 "{formation} · {sample} · {mode:.2} vol% {mineral}\nEquilibrium in a closed Al₂SiO₅ pool along the prescribed path."
             )
         };
-        match metamorphic_view::show(&result, &note) {
-            1000 => true,
-            1001 => {
+        let action = loop {
+            match metamorphic_view::show(&result, &note) {
+                metamorphic_view::Action::Diagram => {
+                    if let Err(error) = diagram_view::show(&result) {
+                        experiment_notice("Open phase diagram", &error);
+                    }
+                }
+                action => break action,
+            }
+        };
+        match action {
+            metamorphic_view::Action::Save => true,
+            metamorphic_view::Action::Site => {
                 if let Some(request) = result.get("request")
                     && let Some(site) = request.get("site")
                     && let Ok(site) = experiment::locate(site)
