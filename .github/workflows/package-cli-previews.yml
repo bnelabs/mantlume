@@ -1,8 +1,6 @@
 name: Package CLI previews
 
 on:
-  push:
-    branches: ['codex/cli-testing']
   workflow_dispatch:
 
 permissions:

@@ -1,12 +1,12 @@
-# TelluDeck
+# Mantlume
 
 **An offline geoscience workbench for maps, measurements and reproducible simulations.**
 
 > To those who lit the way by asking, and those who will ask again.
 
-Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils and sample chemistry. Inspect the source behind a layer, link supported measurements to a calculation, and reopen or export the study with its evidence intact. TelluDeck runs as a native macOS app with a matching CLI and local MCP tools for agent-assisted research.
+Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils and sample chemistry. Inspect the source behind a layer, link supported measurements to a calculation, and reopen or export the study with its evidence intact. Mantlume runs as a native macOS app with a matching CLI and local MCP tools for agent-assisted research.
 
-![TelluDeck’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
+![Mantlume’s native Earth atlas with publisher bedrock polygons and an Etna source record](docs/preview.jpg)
 
 [Start on macOS](#start-on-macos) · [Downloads and first launch](docs/wiki/Downloads.md)
 
@@ -22,11 +22,11 @@ Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils a
 | Projects | Select a georeferenced assay and a containing survey unit. Save the source records, model inputs and result together, then import the project to verify and repeat the simulation offline. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/telludeck/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/telludeck/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.1)
+The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The release includes two saved Whetstone projects and an independent verification report. [Current app and Ontario pack](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1)
 
 ## Start on macOS
 
-The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/telludeck/releases)
+The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/mantlume/releases)
 
 ```sh
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume.XXXXXX")
@@ -66,4 +66,4 @@ The local candidate adds a **Study** workspace. Start with the pinned West Bucha
 - [Output formats](docs/wiki/Exports.md)
 - [Milestones](ROADMAP.md) and [changelog](CHANGELOG.md)
 
-TelluDeck-authored software and documentation are licensed under Apache 2.0, which permits educational and commercial use under the same terms. Bundled and optional third-party data, imagery, calibration materials and libraries retain their respective terms and attribution. [Software license](LICENSE) · [Notices](NOTICE) · [Data and redistribution terms](docs/wiki/Release-Data.md)
+Mantlume-authored software and documentation are licensed under Apache 2.0, which permits educational and commercial use under the same terms. Bundled and optional third-party data, imagery, calibration materials and libraries retain their respective terms and attribution. [Software license](LICENSE) · [Notices](NOTICE) · [Data and redistribution terms](docs/wiki/Release-Data.md)

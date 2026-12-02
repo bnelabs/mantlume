@@ -1,6 +1,6 @@
 # Whetstone Lake burial and extraction
 
-TelluDeck 0.5.0 follows G2 (field specimen JFW-26) through a modeled burial, residence and exhumation sequence. The offline project binds the measured assay and sampling location to the Flinton Group polygon `67580` (`2011_OGS_FID_020490`) from the Ontario Grenville pack. The native result shows phase mass fractions and final retained, fluid and melt masses. The project JSON carries all frames, phase chemistries, stepwise removals and source records. [Release and saved projects](https://github.com/bnelabs/telludeck/releases/tag/v0.5.0) · [Project format](Projects.md)
+Mantlume 0.5.0 follows G2 (field specimen JFW-26) through a modeled burial, residence and exhumation sequence. The offline project binds the measured assay and sampling location to the Flinton Group polygon `67580` (`2011_OGS_FID_020490`) from the Ontario Grenville pack. The native result shows phase mass fractions and final retained, fluid and melt masses. The project JSON carries all frames, phase chemistries, stepwise removals and source records. [Release and saved projects](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0) · [Project format](Projects.md)
 
 ## Field controls and scenario inputs
 
@@ -34,7 +34,7 @@ Each frame minimizes Gibbs energy on the retained rock at the calculated P–T, 
 
 Both projects reach maximum overburden of 0.75815 GPa at 20 Myr and peak temperature at 35 Myr, during decompression. The reference changes from a chlorite-, epidote- and mica-bearing assemblage to a biotite–staurolite assemblage before chlorite returns during cooling. At the thermal peak it yields 4.98 solid vol% staurolite and 33.00 solid vol% plagioclase. JFW-26's published modes are 26.20 ± 3 and 22.80 ± 3 vol%, respectively. Garnet is observed and absent in the peak-temperature frame. The thermal scenario matches the approximate G2 comparison conditions with substantial phase-mode discrepancies. [Measured modes and closed-path comparisons](Whetstone-Lake.md) · [Study Fig. 12 and G2 discussion](https://doi.org/10.1093/petrology/egad071)
 
-The warmer scenario raises the basal boundary to 1180 °C with the same chemistry, depths and rates. It first resolves melt at 30 Myr and reaches 7.08 wt% melt before extraction at 32 Myr. This verifies the changing component inventory with both removal streams active. It is a thermal sensitivity case for the measured bulk. [Machine-readable verification](https://github.com/bnelabs/telludeck/releases/download/v0.5.0/coupled-verification.json)
+The warmer scenario raises the basal boundary to 1180 °C with the same chemistry, depths and rates. It first resolves melt at 30 Myr and reaches 7.08 wt% melt before extraction at 32 Myr. This verifies the changing component inventory with both removal streams active. It is a thermal sensitivity case for the measured bulk. [Machine-readable verification](https://github.com/bnelabs/mantlume/releases/download/v0.5.0/coupled-verification.json)
 
 ## Analytical and numerical checks
 
@@ -42,7 +42,7 @@ The warmer scenario raises the basal boundary to 1180 °C with the same chemistr
 2. At shared times in the warmer project, halving the thermal step from 0.50 to 0.25 Myr changed temperatures by at most 0.600 °C. Halving to 0.125 Myr reduced that difference to 0.306 °C. With the thermal step at 0.125 Myr, changing the equilibrium step from 1 to 0.5, 0.25 and 0.125 Myr yielded 58.281, 58.513, 58.250 and 58.092 g extracted melt per initial kg, respectively. The first sampled melt shifted from 30.0 to 29.125 Myr. Melt onset and integrated extraction have some time-step sensitivity.
 3. The independent ledger replay recalculates layer pressure, reconstructs the bulk from phase component masses, and checks each subsequent starting bulk against the preceding removal. Across the published projects and refinement runs, the maximum inventory residual was `6.04e−16 kg` per initial kg for any component, and the maximum phase reconstruction residual was `2.83e−10` weight percentage points. There were zero search-limit flags. Both distributed projects reopened byte for byte locally with networking denied.
 
-The results compare numerical solutions and audit the model's mass bookkeeping. The drainage coefficients, field path and water content remain scenario inputs. [Verification report](https://github.com/bnelabs/telludeck/releases/download/v0.5.0/coupled-verification.json) · [Independent ledger and refinement checks](https://github.com/bnelabs/telludeck/blob/v0.5.0/tools/validate_coupled_transect.py)
+The results compare numerical solutions and audit the model's mass bookkeeping. The drainage coefficients, field path and water content remain scenario inputs. [Verification report](https://github.com/bnelabs/mantlume/releases/download/v0.5.0/coupled-verification.json) · [Independent ledger and refinement checks](https://github.com/bnelabs/mantlume/blob/v0.5.0/tools/validate_coupled_transect.py)
 
 ## Offline replay
 

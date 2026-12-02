@@ -25,7 +25,7 @@ Modeled pressure–temperature paths get a GIF with the saved step and elapsed t
 Register the required atlas packs before requesting evidence. The core replays the original calculation and binds a version-two content pin to the exported copy. The companion verifies the serialized project and study-area digests before rendering.
 
 ```sh
-telludeck project export-paper PROJECT.json EVIDENCE.json --radius-km 25
+mantlume project export-paper PROJECT.json EVIDENCE.json --radius-km 25
 mantlume-paper template EVIDENCE.json > EDITOR-TEMPLATE.json
 mantlume-paper EVIDENCE.json NEW_PAPER_FOLDER --format both --author "Author Name" --question "Research question"
 mantlume-paper EVIDENCE.json ANOTHER_PAPER_FOLDER --format pdf --manuscript manuscript.json
@@ -47,7 +47,7 @@ The optional companion has its own Cargo manifest. It uses the pinned CraftLibs 
 
 ```sh
 CARGO_TARGET_DIR="$(mktemp -d)" cargo build --locked --release --manifest-path tools/mantlume-paper/Cargo.toml
-bash tools/package_macos.sh /path/to/mantlume /path/to/TelluDeck.app /path/to/mantlume-paper /path/to/craft-libs
+bash tools/package_macos.sh /path/to/mantlume /path/to/Mantlume.app /path/to/mantlume-paper /path/to/craft-libs
 ```
 
 With the published projects and their packs staged by version, `tools/validate_paper_export.py` checks the five study bundles, evidence pins, manuscript formats, equations, figures and scientific supplements.

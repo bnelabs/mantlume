@@ -22,7 +22,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-const PAPER: &str = "https://github.com/bnelabs/telludeck/blob/main/docs/wiki/";
+const PAPER: &str = "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -529,7 +529,7 @@ fn distance(a: Point, b: Point) -> f64 {
 thread_local! { static STATE: RefCell<Option<State>> = const { RefCell::new(None) }; }
 
 fn with_state<T>(f: impl FnOnce(&mut State) -> T) -> T {
-    STATE.with_borrow_mut(|slot| f(slot.as_mut().expect("TelluDeck view was not initialized")))
+    STATE.with_borrow_mut(|slot| f(slot.as_mut().expect("Mantlume view was not initialized")))
 }
 
 fn redraw(view: Obj) {
@@ -2033,7 +2033,7 @@ fn export() {
     let format = formats[index].1;
     let panel = unsafe {
         let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
-        send!(panel, "setTitle:" => (), string("Save TelluDeck export") => Obj);
+        send!(panel, "setTitle:" => (), string("Save Mantlume export") => Obj);
         send!(panel, "setNameFieldStringValue:" => (), string(&format!("mantlume.{}", format.extension())) => Obj);
         panel
     };
@@ -2184,7 +2184,7 @@ pub fn launch() -> Result<(), String> {
     let state = State::new()?;
     STATE.with_borrow_mut(|slot| *slot = Some(state));
     let view_class = register(
-        c"TelluDeckWorkspaceView",
+        c"MantlumeWorkspaceView",
         class(c"NSView"),
         &[
             (selector("isFlipped\0"), yes as *const (), c"B@:"),
@@ -2212,7 +2212,7 @@ pub fn launch() -> Result<(), String> {
         ],
     );
     let delegate_class = register(
-        c"TelluDeckApplicationDelegate",
+        c"MantlumeApplicationDelegate",
         class(c"NSObject"),
         &[(
             selector("applicationShouldTerminateAfterLastWindowClosed:\0"),
@@ -2231,7 +2231,7 @@ pub fn launch() -> Result<(), String> {
         let view = send!(allocation(view_class), "initWithFrame:" => Obj, frame => Rect);
         let appearance = send!(class(c"NSAppearance"), "appearanceNamed:" => Obj, string("NSAppearanceNameDarkAqua") => Obj);
         send!(app, "setAppearance:" => (), appearance => Obj);
-        send!(window, "setTitle:" => (), string("TelluDeck") => Obj);
+        send!(window, "setTitle:" => (), string("Mantlume") => Obj);
         send!(window, "setContentMinSize:" => (), Size { width: 1000., height: 665. } => Size);
         send!(window, "setContentView:" => (), view => Obj);
         send!(window, "makeFirstResponder:" => bool, view => Obj);

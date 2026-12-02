@@ -452,10 +452,10 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
         Plot::Polymorphs(path)
     };
     PLOT.with_borrow_mut(|stored| *stored = Some(plot));
-    let mut cls = class(c"TelluDeckMetamorphicChart");
+    let mut cls = class(c"MantlumeMetamorphicChart");
     if cls.is_null() {
         cls = register(
-            c"TelluDeckMetamorphicChart",
+            c"MantlumeMetamorphicChart",
             class(c"NSView"),
             &[
                 (selector("isFlipped\0"), yes as *const (), c"B@:"),

@@ -201,7 +201,7 @@ fn header(ui: &mut Ui, state: &State, layout: &Layout) {
         TEAL,
         1.1,
     );
-    p.title("TelluDeck", 54., 13., 24., 0.4, LABEL);
+    p.title("Mantlume", 54., 13., 24., 0.4, LABEL);
     if state.mode == Mode::Atlas {
         let count = state.active_layers().count();
         let title = if count == 0 {
@@ -1445,19 +1445,19 @@ fn guide(ui: &mut Ui, state: &State, layout: &Layout) {
     ui.text("The project wiki includes exact data versions, export formats, parameter units and example agent configurations.", r.x() + 18., r.y() + 59., r.w() - 36., 90.);
     let url = match page {
         "Atlas-Packs.md" => concat!(
-            "https://github.com/bnelabs/telludeck/blob/main/docs/wiki/",
+            "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/",
             "Atlas-Packs.md"
         ),
         "Methods.md" => concat!(
-            "https://github.com/bnelabs/telludeck/blob/main/docs/wiki/",
+            "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/",
             "Methods.md"
         ),
         "Agent-Integration.md" => concat!(
-            "https://github.com/bnelabs/telludeck/blob/main/docs/wiki/",
+            "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/",
             "Agent-Integration.md"
         ),
         _ => concat!(
-            "https://github.com/bnelabs/telludeck/blob/main/docs/wiki/",
+            "https://github.com/bnelabs/mantlume/blob/main/docs/wiki/",
             "Quick-Start.md"
         ),
     };

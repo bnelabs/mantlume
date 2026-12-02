@@ -14,10 +14,10 @@ The **Export** button offers the formats below for the last computed calcite sce
 ## Reproduce a run
 
 ```sh
-telludeck simulate --input input.json --frames 121 --output results.xlsx
-telludeck simulate --input input.json --frames 121 --output results.pdf
-telludeck simulate --input input.json --frames 121 --output trajectory.avi
-telludeck simulate --input results.json --frames 121 --output repeated.json
+mantlume simulate --input input.json --frames 121 --output results.xlsx
+mantlume simulate --input input.json --frames 121 --output results.pdf
+mantlume simulate --input input.json --frames 121 --output trajectory.avi
+mantlume simulate --input results.json --frames 121 --output repeated.json
 ```
 
 Supply a JSON input object or a previous result JSON containing the `inputs` object. The command makes a new run from the parameters. Use the same build and selected output frame count to reproduce the time samples. Keep original CSV records for sample names and source descriptions.
@@ -35,21 +35,21 @@ Supply a JSON input object or a previous result JSON containing the `inputs` obj
 }
 ```
 
-The OBJ geometry can be exported using `telludeck simulate --output calcite.obj`. The current AVI records the chart and its time cursor. Map and crystal playback exports are planned with the visualization milestone. [Roadmap](https://github.com/bnelabs/telludeck/blob/main/ROADMAP.md)
+The OBJ geometry can be exported using `mantlume simulate --output calcite.obj`. The current AVI records the chart and its time cursor. Map and crystal playback exports are planned with the visualization milestone. [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md)
 
 ## Whole-rock JSON
 
-Whole-rock paths contain pressure in GPa, temperature in °C, phase weights in percent of the modeled wet bulk, and solid volume percentages. The embedded `request` replays through `telludeck experiment`. A phase-diagram JSON contains `path_request`, axes, the sampled path and sections for the original and swept compositions. Its nodes are ordered by pressure row and temperature column, starting at the lowest coordinates. Each cell status covers the four adjacent nodes on these axes. Replay its `path_request` through `telludeck phase-diagram`. [Diagram method](Methods.md#sampled-pressuretemperature-diagrams)
+Whole-rock paths contain pressure in GPa, temperature in °C, phase weights in percent of the modeled wet bulk, and solid volume percentages. The embedded `request` replays through `mantlume experiment`. A phase-diagram JSON contains `path_request`, axes, the sampled path and sections for the original and swept compositions. Its nodes are ordered by pressure row and temperature column, starting at the lowest coordinates. Each cell status covers the four adjacent nodes on these axes. Replay its `path_request` through `mantlume phase-diagram`. [Diagram method](Methods.md#sampled-pressuretemperature-diagrams)
 
 The development build exports trajectory, phase and component CSV tables for saved coupled projects. The command verifies the project offline before exporting. The tables share a step index and record the solver status and source identifiers. [Commands, join keys and CSV units](Projects.md#export-a-coupled-trajectory)
 
 The terrain-section CSV records distance, coordinates, the containing native grid cell, elevation, datum and coverage status for each sample. [Terrain section and CSV fields](Atlas-Packs.md#terrain-sections)
 
-From a replay-verified project, **Research paper** exports Word and LaTeX drafts, editable equations, source-linked figures and supplements through the optional TelluDeck Paper companion. [Paper evidence and supported simulations](Research-Papers.md)
+From a replay-verified project, **Research paper** exports Word and LaTeX drafts, editable equations, source-linked figures and supplements through the optional Mantlume Paper companion. [Paper evidence and supported simulations](Research-Papers.md)
 
 ## Read Excel evidence with CraftLibs
 
-The optional TelluDeck Paper companion reads selected worksheet rows offline using the pinned `craft-xlsx` reader. Name a worksheet and give its inclusive, one-based row range. The JSON records the workbook SHA-256, worksheet identity, original cell addresses, stored value types, formulas and reader warnings.
+The optional Mantlume Paper companion reads selected worksheet rows offline using the pinned `craft-xlsx` reader. Name a worksheet and give its inclusive, one-based row range. The JSON records the workbook SHA-256, worksheet identity, original cell addresses, stored value types, formulas and reader warnings.
 
 ```sh
 mantlume-paper extract-workbook results.xlsx Trajectory 1 12 > trajectory-cells.json

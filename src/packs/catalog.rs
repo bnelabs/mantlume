@@ -1,13 +1,13 @@
-//! Sources with a reproducible offline TelluDeck pack.
+//! Sources with a reproducible offline Mantlume pack.
 
 use super::Pack;
 use crate::data::Body;
 use crate::json::Value;
 use std::path::Path;
 
-const GLOBAL: &str = "https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.1";
-const REGIONAL: &str = "https://github.com/bnelabs/telludeck/releases/tag/v0.2.0-alpha.2";
-const PLANETARY: &str = "https://github.com/bnelabs/telludeck/releases/tag/v0.2.1";
+const GLOBAL: &str = "https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.1";
+const REGIONAL: &str = "https://github.com/bnelabs/mantlume/releases/tag/v0.2.0-alpha.2";
+const PLANETARY: &str = "https://github.com/bnelabs/mantlume/releases/tag/v0.2.1";
 
 pub(crate) struct Preset {
     pub(crate) id: &'static str,
@@ -168,7 +168,7 @@ pub(crate) const PRESETS: &[Preset] = &[
         scale: "1:250,000",
         publisher: "Geological Survey of Canada · Ontario Geological Survey",
         source_url: "https://doi.org/10.4095/pf995j5tgu",
-        release_url: Some("https://github.com/bnelabs/telludeck/releases/tag/v0.5.0"),
+        release_url: Some("https://github.com/bnelabs/mantlume/releases/tag/v0.5.0"),
         view: (44.68443, -77.8038, 15.0),
     },
     Preset {
@@ -615,7 +615,7 @@ pub(crate) fn database_metadata() -> Value {
                     ("direct_products", Value::Array(products)),
                     ("pinned_files", if source.id == "georoc" { super::georoc::metadata() } else { Value::Array(vec![]) }),
                     ("mantlume_import", if source.age_table {
-                        "Map selected dated records to the TelluDeck age table or add a prepared atlas pack."
+                        "Map selected dated records to the Mantlume age table or add a prepared atlas pack."
                     } else {
                         "Prepare selected supported GIS or numerical data as an atlas pack."
                     }.into()),

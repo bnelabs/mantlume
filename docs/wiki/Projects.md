@@ -8,9 +8,9 @@ Install the Ontario Grenville pack. Open **Simulation → Compare scenarios → 
 
 ```sh
 export MANTLUME_ATLAS_PACKS=/path/to/earth-ontario-grenville
-telludeck project assays
-telludeck project save examples/whetstone-g2-project-setup.json /tmp/whetstone-g2-project.json
-telludeck project open /tmp/whetstone-g2-project.json /tmp/whetstone-g2-replayed.json
+mantlume project assays
+mantlume project save examples/whetstone-g2-project-setup.json /tmp/whetstone-g2-project.json
+mantlume project open /tmp/whetstone-g2-project.json /tmp/whetstone-g2-replayed.json
 ```
 
 `project assays` lists each selection object for the local pack. In a `mantlume-project-setup/1` file, replace `assay` with a chosen selection and `formation` with the desired polygon. The polygon and assay must be on the same body. The selected assay replaces the experiment's chemistry and location. Other model settings come from the setup. For example, the G2 project uses the raw Table B.4 XRF and iron titration, while the alpha.7 comparison uses the paper's derived bulk and modeled ferric fraction. [Source observations](https://hdl.handle.net/1880/114190) · [Comparison study](https://doi.org/10.1093/petrology/egad071)
@@ -19,16 +19,16 @@ G2 is field specimen JFW-26. CGMC feature `67580`, source PID `2011_OGS_FID_0204
 
 ## Coupled Whetstone Lake transect
 
-With the same Ontario Grenville pack installed, import either version 0.5.0 Whetstone project to verify the field reference or the warmer boundary sensitivity. The saved setup adds transect stations, a burial history, overburden, column properties and phase escape rates. Open **Simulation → Compare scenarios → Whetstone Lake burial and extraction** to run the reference setup directly in the native app. [Transect and verification](Coupled-Transect.md) · [Download the saved projects](https://github.com/bnelabs/telludeck/releases/tag/v0.5.0)
+With the same Ontario Grenville pack installed, import either version 0.5.0 Whetstone project to verify the field reference or the warmer boundary sensitivity. The saved setup adds transect stations, a burial history, overburden, column properties and phase escape rates. Open **Simulation → Compare scenarios → Whetstone Lake burial and extraction** to run the reference setup directly in the native app. [Transect and verification](Coupled-Transect.md) · [Download the saved projects](https://github.com/bnelabs/mantlume/releases/tag/v0.5.0)
 
 ### Export a coupled trajectory
 
 In the development build for the next release, `project export-transect` resolves the local pack selections, reruns the calculation and verifies the saved records and result before writing. Choose a table with `--table` and supply a CSV destination or omit it to write to stdout. The default table is `trajectory`.
 
 ```sh
-telludeck project export-transect whetstone-g2-project.json whetstone-g2-trajectory.csv
-telludeck project export-transect whetstone-g2-project.json --table phases whetstone-g2-phases.csv
-telludeck project export-transect whetstone-g2-project.json --table components whetstone-g2-components.csv
+mantlume project export-transect whetstone-g2-project.json whetstone-g2-trajectory.csv
+mantlume project export-transect whetstone-g2-project.json --table phases whetstone-g2-phases.csv
+mantlume project export-transect whetstone-g2-project.json --table components whetstone-g2-components.csv
 ```
 
 Each UTF-8 table row identifies the source assay, its geographic coordinates, the survey polygon and the versions of the app, coupled model, equilibrium solver and heat algorithm. The `step_index` is the zero-based position in the saved project's frames. Join tables for the same project on `step_index`. When combining separate projects, carry a project identifier of your choice as an additional key. All three tables include `equilibrium`, which reports `solved` or `search-limit`.
@@ -57,13 +57,13 @@ Reopening checks containment at the collection point and compares source records
 To migrate a released project, install the original packs and write a separate file. The command checks the original project first and records the pack bytes installed for this migration. Verify old release assets with their published `SHA256SUMS.txt` before using them as the migration source.
 
 ```sh
-telludeck project migrate whetstone-g2-project.json whetstone-g2-pinned.json
-telludeck project open whetstone-g2-pinned.json
+mantlume project migrate whetstone-g2-project.json whetstone-g2-pinned.json
+mantlume project open whetstone-g2-pinned.json
 ```
 
-To rebuild the data pack, extract `gpkg/cgmc.gpkg` from Open File 9169 and run `tools/prepare_whetstone_pack.py` in the existing GIS preparation environment with Fiona, NumPy, pyproj, rasterio and Shapely. The tool verifies the GeoPackage SHA-256 and uses the source footprint and the eight Whetstone records in the repository fixture. TelluDeck itself opens the resulting files offline without Python. [Source DOI](https://doi.org/10.4095/pf995j5tgu) · [Preparation code](https://github.com/bnelabs/telludeck/blob/main/tools/prepare_whetstone_pack.py)
+To rebuild the data pack, extract `gpkg/cgmc.gpkg` from Open File 9169 and run `tools/prepare_whetstone_pack.py` in the existing GIS preparation environment with Fiona, NumPy, pyproj, rasterio and Shapely. The tool verifies the GeoPackage SHA-256 and uses the source footprint and the eight Whetstone records in the repository fixture. Mantlume itself opens the resulting files offline without Python. [Source DOI](https://doi.org/10.4095/pf995j5tgu) · [Preparation code](https://github.com/bnelabs/mantlume/blob/main/tools/prepare_whetstone_pack.py)
 
-The packaged G2 project reopened byte for byte on a second Apple Silicon host running macOS 15.8.2 with network calls denied. [Replay log](https://github.com/bnelabs/telludeck/actions/runs/46834662746) · [Version 0.2.0 assets](https://github.com/bnelabs/telludeck/releases/tag/v0.2.0)
+The packaged G2 project reopened byte for byte on a second Apple Silicon host running macOS 15.8.2 with network calls denied. [Replay log](https://github.com/bnelabs/mantlume/actions/runs/46834662746) · [Version 0.2.0 assets](https://github.com/bnelabs/mantlume/releases/tag/v0.2.0)
 
 Projects may also carry a `terrain` selection pinning the elevation source and its vertical datum. The program samples the native grid cell containing the assay map location. It verifies that value again when the project is reopened. [Apollo 15 and Curiosity projects](Planetary-Projects.md)
 
@@ -72,9 +72,9 @@ Projects may also carry a `terrain` selection pinning the elevation source and i
 New metapelite projects record `equilibrium_model` in their setup. Earlier projects use the model recorded in their saved results. Use a host that verifies the old result with the original packs to upgrade an archived v1 project.
 
 ```sh
-telludeck project open Whetstone-v1.json
-telludeck project upgrade-model Whetstone-v1.json Whetstone-v2.json > Whetstone-upgrade.json
-telludeck project open Whetstone-v2.json
+mantlume project open Whetstone-v1.json
+mantlume project upgrade-model Whetstone-v1.json Whetstone-v2.json > Whetstone-upgrade.json
+mantlume project open Whetstone-v2.json
 ```
 
 The command requires a new output path. It prints the digests of the original and new project files and compares the computed temperatures, pressures, assemblages, phase amounts and extracted masses. Use the v2 file and the same packs for portable replay. `project migrate` adds pack pinning while retaining the recorded solver. [Cross-platform verification](Compatibility.md#cross-platform-scientific-replay)

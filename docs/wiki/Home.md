@@ -1,6 +1,6 @@
-# TelluDeck wiki
+# Mantlume wiki
 
-TelluDeck is an offline geoscience workbench. It brings source maps, observations from the field and laboratory, reproducible simulations and cited exports together in the native atlas, CLI and local MCP tools. This wiki documents the published models and the evidence used to check them.
+Mantlume is an offline geoscience workbench. It brings source maps, observations from the field and laboratory, reproducible simulations and cited exports together in the native atlas, CLI and local MCP tools. This wiki documents the published models and the evidence used to check them.
 
 | Page | Use it to |
 | --- | --- |
@@ -26,4 +26,4 @@ TelluDeck is an offline geoscience workbench. It brings source maps, observation
 | [Downloads and first launch](Downloads.md) | Check verified builds, the proposed platform matrix, and first-launch steps |
 | [Release data](Release-Data.md) | Inspect the bundled input hashes and publisher terms |
 | [Exports](Exports.md) | Choose file formats and replay a run |
-| [Roadmap](https://github.com/bnelabs/telludeck/blob/main/ROADMAP.md) | Follow versioned implementation and validation milestones |
+| [Roadmap](https://github.com/bnelabs/mantlume/blob/main/ROADMAP.md) | Follow versioned implementation and validation milestones |

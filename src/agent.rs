@@ -218,7 +218,7 @@ fn experiment_input_schema() -> Value {
     };
     Value::object([
         ("type", "object".into()),
-        ("description", "A mantlume-calcite-experiment/1 request. See the Scenario Experiments guide and editable examples in the TelluDeck repository.".into()),
+        ("description", "A mantlume-calcite-experiment/1 request. See the Scenario Experiments guide and editable examples in the Mantlume repository.".into()),
         ("required", Value::Array(["format", "water", "cases"].into_iter().map(Value::from).collect())),
         ("properties", Value::object([
             ("format", Value::object([("const", experiment::FORMAT.into())])),
@@ -790,7 +790,7 @@ fn respond(request: Value) -> Option<Value> {
                 (
                     "serverInfo",
                     Value::object([
-                        ("name", env!("CARGO_PKG_NAME").into()),
+                        ("name", "mantlume".into()),
                         ("version", env!("CARGO_PKG_VERSION").into()),
                     ]),
                 ),

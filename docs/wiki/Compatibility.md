@@ -1,8 +1,8 @@
 # Compatibility and release verification
 
-TelluDeck's public downloads target Apple Silicon on macOS. The local 0.9.0-alpha.4 candidate was built with macOS 13 as the deployment target and verified on macOS 27.2.1. The v0.5.0 reference projects have separate network-denied replay evidence from a hosted Apple Silicon runner. Repeating the candidate workflow on a second supported host from a published bundle is a release gate. [Previous second-host run](https://github.com/bnelabs/telludeck/actions/runs/46844875755)
+Mantlume's public downloads target Apple Silicon on macOS. The local 0.9.0-alpha.4 candidate was built with macOS 13 as the deployment target and verified on macOS 27.2.1. The v0.5.0 reference projects have separate network-denied replay evidence from a hosted Apple Silicon runner. Repeating the candidate workflow on a second supported host from a published bundle is a release gate. [Previous second-host run](https://github.com/bnelabs/mantlume/actions/runs/46844875755)
 
-The local 0.9.0-alpha.5 candidate adds borehole sections and paper evidence on the same macOS deployment target. The optional TelluDeck Paper companion supports the five published project controls. The core verification reads the six pinned publisher tables and compares the section with the CLI and all three MCP protocol editions. [Borehole contract](Atlas-Packs.md#subsurface-sections) · [Paper inputs and outputs](Research-Papers.md)
+The local 0.9.0-alpha.5 candidate adds borehole sections and paper evidence on the same macOS deployment target. The optional Mantlume Paper companion supports the five published project controls. The core verification reads the six pinned publisher tables and compares the section with the CLI and all three MCP protocol editions. [Borehole contract](Atlas-Packs.md#subsurface-sections) · [Paper inputs and outputs](Research-Papers.md)
 
 The 0.9.0-alpha.6 candidate carries the versioned data inventory in its signed bundle. Candidate verification finds the exact versions of the embedded scientific files and exercises the researcher inventory, dataset lookup and Toluca calculation. The manuscript validator exercises both Word and PDF exports from the same saved evidence. [Literature inventory](Literature-Sources.md) · [Manuscript formats](Research-Papers.md)
 
@@ -32,7 +32,7 @@ Pack editions identify publisher inputs and transformations. A change to distrib
 
 Use `tools/validate_disciplinary_sources.py BINARY SOURCE_SNAPSHOTS OUTPUT` for the bounded Earth publisher controls. It checks the surveyed Grand Canyon footprint and a nearby miss, Dorset occurrence grouping, Westminster index length and precision, the regional BGS unit, a USGS fault trace, a BRITROCKS specimen, and the two original GEOROC files. Run the verifier with network access denied after saving the original publisher downloads. The verifier checks the source digests on reopening and compares the CLI with all three MCP editions. [Control values](../../tests/fixtures/disciplinary-source-controls.json) · [Publisher queries and commands](Literature-Sources.md#earth-survey-fossil-and-engineering-presets)
 
-For each JSON snapshot, use the URL printed by `telludeck atlas source-query PRODUCT` with the default coverage and save the response under its listed name.
+For each JSON snapshot, use the URL printed by `mantlume atlas source-query PRODUCT` with the default coverage and save the response under its listed name.
 
 | Product | Snapshot filename |
 | --- | --- |

@@ -2,10 +2,11 @@
 
 mod discipline;
 
+pub(crate) use discipline::FOSSIL_SCHEMA;
+
 #[cfg(target_os = "macos")]
 pub(crate) use discipline::{
-    Coverage, ENGINEERING_SCHEMA, FAULT_SCHEMA, FOSSIL_SCHEMA, KINNAIRDY_SECTION, MAP_SCHEMA,
-    ROCK_SCHEMA,
+    Coverage, ENGINEERING_SCHEMA, FAULT_SCHEMA, KINNAIRDY_SECTION, MAP_SCHEMA, ROCK_SCHEMA,
 };
 
 use super::{

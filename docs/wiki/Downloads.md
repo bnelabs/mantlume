@@ -1,6 +1,6 @@
 # Downloads and first launch
 
-The public **v0.5.0** release provides the Apple Silicon desktop app. The download matrix below is the target for the next tagged release. Check the release's verification report for the OS and architecture actually tested. [Public releases](https://github.com/bnelabs/telludeck/releases)
+The public **v0.5.0** release provides the Apple Silicon desktop app. The download matrix below is the target for the next tagged release. Check the release's verification report for the OS and architecture actually tested. [Public releases](https://github.com/bnelabs/mantlume/releases)
 
 | Target | Archive or package | Interface | Acceptance hosts for the candidate |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Use `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, `x86_64-unknown-linux-g
 
 ## Check the archive
 
-Download from the tagged TelluDeck release and compare SHA-256 with that release's `SHA256SUMS.txt` before extracting. Replace the example version and architecture with the exact downloaded asset name.
+Download from the tagged Mantlume release and compare SHA-256 with that release's `SHA256SUMS.txt` before extracting. Replace the example version and architecture with the exact downloaded asset name.
 
 On macOS:
 
@@ -34,7 +34,7 @@ Replace the archive if its checksum differs. For a malware or damage alert, chec
 
 ## macOS 27
 
-The ad hoc preview build carries a local integrity signature. A downloaded preview can show an unidentified developer warning because it lacks Developer ID signing and Apple notarization. After matching the checksum, expand the ZIP, move TelluDeck.app into Applications and try to open it in Finder. If macOS offers **Open Anyway** under **System Settings → Privacy & Security**, choose it for TelluDeck and confirm **Open**. If device policy blocks it, request an approved build. [Apple first-launch guidance](https://support.apple.com/en-us/102445)
+The ad hoc preview build carries a local integrity signature. A downloaded preview can show an unidentified developer warning because it lacks Developer ID signing and Apple notarization. After matching the checksum, expand the ZIP, move Mantlume.app into Applications and try to open it in Finder. If macOS offers **Open Anyway** under **System Settings → Privacy & Security**, choose it for Mantlume and confirm **Open**. If device policy blocks it, request an approved build. [Apple first-launch guidance](https://support.apple.com/en-us/102445)
 
 ## Windows
 
