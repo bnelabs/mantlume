@@ -2,10 +2,9 @@
 
 use crate::experiment::{fields, label, number};
 use crate::json::Value;
+use crate::scalar_math::ScalarMath;
 
 const SECONDS_PER_MYR: f64 = 1e6 * 365.25 * 24.0 * 3600.0;
-pub(crate) const METHOD: &str = "column-backward-euler-upwind/v1";
-
 pub(crate) struct Column {
     cells: usize,
     depth_km: f64,
@@ -15,6 +14,7 @@ pub(crate) struct Column {
     base: f64,
     heat_surface_w_m3: f64,
     heat_scale_m: f64,
+    math: ScalarMath,
 }
 
 pub(crate) fn bounded(input: &Value, key: &str, min: f64, max: f64) -> Result<f64, String> {
@@ -26,7 +26,7 @@ pub(crate) fn bounded(input: &Value, key: &str, min: f64, max: f64) -> Result<f6
 }
 
 impl Column {
-    pub(crate) fn read(input: &Value) -> Result<Self, String> {
+    pub(crate) fn read(input: &Value, math: ScalarMath) -> Result<Self, String> {
         fields(
             input,
             "thermal column",
@@ -58,6 +58,7 @@ impl Column {
             base,
             heat_surface_w_m3: bounded(input, "surface_heat_production_uw_m3", 0.0, 8.0)? * 1e-6,
             heat_scale_m: bounded(input, "heat_production_scale_km", 0.5, 100.0)? * 1000.0,
+            math,
         })
     }
 
@@ -65,19 +66,28 @@ impl Column {
         self.depth_km
     }
 
+    pub(crate) fn method(&self) -> &'static str {
+        match self.math {
+            ScalarMath::Legacy => "column-backward-euler-upwind/v1",
+            ScalarMath::Portable => "column-backward-euler-upwind/v2",
+        }
+    }
+
     fn dz_m(&self) -> f64 {
         self.depth_km * 1000.0 / self.cells as f64
     }
 
     pub(crate) fn initial_profile(&self) -> Vec<f64> {
-        let steady_end = -(-self.depth_km * 1000.0 / self.heat_scale_m).exp_m1();
+        let steady_end = -self
+            .math
+            .exp_m1(-self.depth_km * 1000.0 / self.heat_scale_m);
         let heat = self.heat_surface_w_m3 * self.heat_scale_m.powi(2) / self.conductivity;
         (0..=self.cells)
             .map(|i| {
                 let z = i as f64 * self.dz_m();
                 let fraction = i as f64 / self.cells as f64;
                 let radiogenic =
-                    heat * (-(-z / self.heat_scale_m).exp_m1() - fraction * steady_end);
+                    heat * (-self.math.exp_m1(-z / self.heat_scale_m) - fraction * steady_end);
                 self.surface + (self.base - self.surface) * fraction + radiogenic
             })
             .collect()
@@ -103,7 +113,7 @@ impl Column {
         profile[0] = self.surface;
         profile[self.cells] = self.base;
         for j in 1..self.cells {
-            let heating = heat_scale * (-(j as f64) * dz / self.heat_scale_m).exp();
+            let heating = heat_scale * self.math.exp(-(j as f64) * dz / self.heat_scale_m);
             let mut rhs = profile[j] + heating - lower * profile[j - 1];
             if j + 1 == self.cells {
                 rhs -= upper * self.base;
@@ -133,6 +143,7 @@ mod tests {
             base: 1015.0,
             heat_surface_w_m3: 0.0,
             heat_scale_m: 18_000.0,
+            math: ScalarMath::Portable,
         }
     }
 

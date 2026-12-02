@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Convert original publisher vectors and numerical grids into Mantlume atlas packs.
+"""Convert original publisher vectors and numerical grids into Palikoi atlas packs.
 
 This release preparation tool uses Fiona, PyProj, Shapely, NumPy, and Rasterio.
-Mantlume itself reads the resulting packs with Rust's standard library.
+Palikoi itself reads the resulting packs with Rust's standard library.
 """
 
 import argparse

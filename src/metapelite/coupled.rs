@@ -1,20 +1,25 @@
 //! Follow a mapped whole-rock assay through a thermal column and phase extraction.
 
-use super::{Bulk, Calibration, Composition, MODEL, OXYGEN, report_oxides, report_phases, solver};
+use super::{
+    Bulk, Calibration, Composition, METHOD_FIELD, OXYGEN, model, report_oxides, report_phases,
+    solver,
+};
 use crate::aluminosilicate::REFERENCE_PRESSURE_GPA;
 use crate::data::Body;
-use crate::experiment::{field, fields, label, list, locate, mapped_formation, observations};
+use crate::experiment::{
+    field, fields, label, list, locate, mapped_formation, observations_with_math,
+};
 use crate::json::Value;
 use crate::metamorphic::GRAVITY_M_S2;
 use crate::packs::Pack;
-use crate::thermal::{self, Column, bounded};
+use crate::scalar_math::ScalarMath;
+use crate::thermal::{Column, bounded};
 
 pub(crate) const FORMAT: &str = "mantlume-coupled-transect/1";
 pub(crate) const RESULT_FORMAT: &str = "mantlume-coupled-transect-result/1";
 #[cfg(target_os = "macos")]
 pub(crate) const PROJECT_EXAMPLE: &str =
     include_str!("../../examples/whetstone-g2-coupled-setup.json");
-const MODEL_VERSION: &str = "burial-column-equilibrium-extraction/v1";
 const MAX_FRAMES: usize = 1001;
 const MAX_THERMAL_STEPS: usize = 50_000;
 const STATION_TOLERANCE_DEGREES: f64 = 0.0001;
@@ -311,7 +316,7 @@ fn check_transect(
     }
 }
 
-pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
+pub(crate) fn run(request: &Value, installed: &[&Pack], math: ScalarMath) -> Result<Value, String> {
     fields(
         request,
         "coupled transect",
@@ -327,6 +332,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             "overburden",
             "thermal_column",
             "extraction",
+            METHOD_FIELD,
         ],
     )?;
     if label(request, "format")? != FORMAT {
@@ -334,7 +340,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     }
     let assay = field(request, "bulk")?;
     let bulk = Bulk::read(assay, field(request, "conditions")?)?;
-    let column = Column::read(field(request, "thermal_column")?)?;
+    let column = Column::read(field(request, "thermal_column")?, math)?;
     let depth = column.depth_km();
     let history = History::read(field(request, "burial_history")?, depth)?;
     let overburden = Overburden::read(field(request, "overburden")?, depth)?;
@@ -343,7 +349,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     let site = locate(field(request, "site")?)?;
     check_transect(transect, assay, site)?;
     let formation = mapped_formation(field(request, "formation")?, site, installed)?;
-    let evidence = observations(request, installed, Body::Earth)?;
+    let evidence = observations_with_math(request, installed, Body::Earth, math)?;
     let calibration = Calibration::get()?;
     let track = trajectory(&column, &history);
     let mut frames = Vec::with_capacity(track.len());
@@ -362,8 +368,8 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             ));
         }
         let normalized = inventory.retained.map(|amount| amount / mass_before);
-        let solution =
-            solver::solve(calibration, pressure, temperature, &normalized).map_err(|error| {
+        let solution = solver::solve(calibration, pressure, temperature, &normalized, math)
+            .map_err(|error| {
                 format!("At {time:.4} Myr, {pressure:.4} GPa and {temperature:.2} °C. {error}")
             })?;
         let (fluid, melt) = inventory.extract(&solution.phases, &escape, time - previous_time)?;
@@ -421,10 +427,17 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     }
     Ok(Value::object([
         ("format", RESULT_FORMAT.into()),
-        ("model", MODEL_VERSION.into()),
+        (
+            "model",
+            match math {
+                ScalarMath::Legacy => "burial-column-equilibrium-extraction/v1",
+                ScalarMath::Portable => "burial-column-equilibrium-extraction/v2",
+            }
+            .into(),
+        ),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
-        ("equilibrium_model", MODEL.into()),
-        ("thermal_method", thermal::METHOD.into()),
+        ("equilibrium_model", model(math).into()),
+        ("thermal_method", column.method().into()),
         ("phase_volume_method", super::VOLUME_METHOD.into()),
         ("gravity_m_s2", GRAVITY_M_S2.into()),
         ("surface_pressure_gpa", REFERENCE_PRESSURE_GPA.into()),

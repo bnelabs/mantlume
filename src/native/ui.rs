@@ -1,7 +1,8 @@
 use super::ffi::{Color, Painter, Point, Rect};
 use super::pack_view;
 use super::scene::{self, Projection, SPACE};
-use super::{Action, Hit, Layer, Mode, PAPER, Selection, State, Theme};
+use super::study_view;
+use super::{Action, Hit, Layer, Mode, PAPER, PlateBoundary, Selection, State, Theme};
 use crate::crystal::{self, Element};
 use crate::data::{self, Body, FIELD_NOTES, ROCK_CLASSES};
 use crate::geometry::Vec3;
@@ -9,16 +10,37 @@ use crate::json::Value;
 use crate::packs::Dataset;
 use crate::science::MODEL;
 
-const CHROME: Color = Color::rgb(23, 31, 42);
-const PANEL: Color = Color::rgb(26, 35, 46);
-const CARD: Color = Color::rgb(31, 42, 55);
-const RULE: Color = Color::rgb(54, 68, 85);
-const LABEL: Color = Color::rgb(237, 238, 238);
-const MUTED: Color = Color::rgb(173, 187, 204);
-const QUIET: Color = Color::rgb(136, 157, 178);
-const ACCENT: Color = Color::rgb(244, 174, 131);
-const TEAL: Color = Color::rgb(119, 200, 197);
+pub(super) const CHROME: Color = Color::rgb(23, 31, 42);
+pub(super) const PANEL: Color = Color::rgb(26, 35, 46);
+pub(super) const CARD: Color = Color::rgb(31, 42, 55);
+pub(super) const RULE: Color = Color::rgb(54, 68, 85);
+pub(super) const LABEL: Color = Color::rgb(237, 238, 238);
+pub(super) const MUTED: Color = Color::rgb(173, 187, 204);
+pub(super) const QUIET: Color = Color::rgb(136, 157, 178);
+pub(super) const ACCENT: Color = Color::rgb(244, 174, 131);
+pub(super) const TEAL: Color = Color::rgb(119, 200, 197);
 const RUST: Color = Color::rgb(193, 132, 117);
+const MOTTO: &str = "To those who lit the way by asking, and those who will ask again.";
+const PLATE_STYLES: [(PlateBoundary, &str, Color, f64); 3] = [
+    (
+        PlateBoundary::Other,
+        "Other boundaries",
+        Color(138, 168, 200, 157),
+        0.85,
+    ),
+    (
+        PlateBoundary::Ridge,
+        "Mid-ocean ridges",
+        Color(110, 216, 208, 228),
+        1.4,
+    ),
+    (
+        PlateBoundary::Subduction,
+        "Subduction zones",
+        Color(247, 159, 122, 241),
+        1.5,
+    ),
+];
 
 pub struct Layout {
     pub head: Rect,
@@ -32,6 +54,20 @@ impl Layout {
     pub fn new(bounds: Rect) -> Self {
         let left = (bounds.w() * 0.176).clamp(201., 267.);
         let right = (bounds.w() * 0.235).clamp(250., 348.);
+        Self::panes(bounds, left, right)
+    }
+
+    pub(super) fn for_state(state: &State, bounds: Rect) -> Self {
+        if state.mode == Mode::Atlas && state.study.open {
+            let left = if state.study.catalog { 192. } else { 62. };
+            let right = (bounds.w() * 0.272).clamp(306., 365.);
+            Self::panes(bounds, left, right)
+        } else {
+            Self::new(bounds)
+        }
+    }
+
+    fn panes(bounds: Rect, left: f64, right: f64) -> Self {
         let bottom = (bounds.h() - 100.).max(1.);
         Self {
             head: Rect::new(0., 0., bounds.w(), 61.),
@@ -43,17 +79,29 @@ impl Layout {
     }
 }
 
-struct Ui<'a> {
-    paint: &'a Painter,
+pub(super) struct Ui<'a> {
+    pub(super) paint: &'a Painter,
     hits: Vec<Hit>,
 }
 
 impl<'a> Ui<'a> {
-    fn click(&mut self, rect: Rect, action: Action) {
-        self.hits.push(Hit { rect, action });
+    pub(super) fn click(&mut self, rect: Rect, action: Action) {
+        self.hits.push(Hit {
+            rect,
+            action,
+            label: None,
+        });
     }
 
-    fn button(&mut self, rect: Rect, label: &str, action: Action, active: bool) {
+    pub(super) fn control(&mut self, rect: Rect, label: &str, action: Action) {
+        self.hits.push(Hit {
+            rect,
+            action,
+            label: Some(label.into()),
+        });
+    }
+
+    pub(super) fn button(&mut self, rect: Rect, label: &str, action: Action, active: bool) {
         let color = if active { ACCENT } else { LABEL };
         let fill = if active { Color::rgb(57, 44, 43) } else { CARD };
         let outline = if active {
@@ -63,16 +111,23 @@ impl<'a> Ui<'a> {
         };
         self.paint.rounded(rect, 6., fill, Some(outline));
         self.paint.centered(label, rect, 12.5, 0.23, color);
-        self.click(rect, action);
+        self.control(rect, label, action);
     }
 
-    fn link(&mut self, rect: Rect, label: &str, action: Action) {
+    pub(super) fn link(&mut self, rect: Rect, label: &str, action: Action) {
         self.paint
             .title(label, rect.x() + 3., rect.y() + 5., 12., 0.23, ACCENT);
-        self.click(rect, action);
+        self.control(rect, label, action);
     }
 
-    fn layer(&mut self, rect: Rect, label: &str, mark: Color, shown: bool, action: Action) {
+    pub(super) fn layer(
+        &mut self,
+        rect: Rect,
+        label: &str,
+        mark: Color,
+        shown: bool,
+        action: Action,
+    ) {
         if shown {
             self.paint.rounded(rect, 5., CARD, None);
             self.paint.rounded(
@@ -118,7 +173,8 @@ impl<'a> Ui<'a> {
             0.13,
             if shown { LABEL } else { MUTED },
         );
-        self.click(rect, action);
+        let state = if shown { "visible" } else { "hidden" };
+        self.control(rect, &format!("{label}, {state}"), action);
     }
 
     fn text(&self, label: &str, x: f64, y: f64, w: f64, h: f64) {
@@ -126,7 +182,7 @@ impl<'a> Ui<'a> {
             .wrap(label, Rect::new(x, y, w, h), 13., 0., MUTED);
     }
 
-    fn heading(&self, label: &str, x: f64, y: f64) {
+    pub(super) fn heading(&self, label: &str, x: f64, y: f64) {
         self.paint.title(label, x, y, 11., 0.37, QUIET);
     }
 
@@ -142,7 +198,7 @@ impl<'a> Ui<'a> {
 
 pub fn draw(state: &mut State, p: &Painter, bounds: Rect) {
     state.bounds = bounds;
-    let layout = Layout::new(bounds);
+    let layout = Layout::for_state(state, bounds);
     let mut ui = Ui {
         paint: p,
         hits: Vec::with_capacity(48),
@@ -173,6 +229,40 @@ pub fn draw(state: &mut State, p: &Painter, bounds: Rect) {
     }
     header(&mut ui, state, &layout);
     footer(&ui, state, &layout);
+    if state.study.open
+        && let Some(hit) = ui
+            .hits
+            .iter()
+            .find(|hit| Some(hit.action) == state.study.focus)
+    {
+        let rect = hit.rect.inset(1.);
+        p.path(
+            [
+                Some(Point {
+                    x: rect.x(),
+                    y: rect.y(),
+                }),
+                Some(Point {
+                    x: rect.right(),
+                    y: rect.y(),
+                }),
+                Some(Point {
+                    x: rect.right(),
+                    y: rect.bottom(),
+                }),
+                Some(Point {
+                    x: rect.x(),
+                    y: rect.bottom(),
+                }),
+                Some(Point {
+                    x: rect.x(),
+                    y: rect.y(),
+                }),
+            ],
+            TEAL,
+            2.,
+        );
+    }
     state.hits = ui.hits;
 }
 
@@ -180,43 +270,57 @@ fn header(ui: &mut Ui, state: &State, layout: &Layout) {
     let p = ui.paint;
     let top = layout.head;
     let logo = Point { x: 32., y: 31. };
-    p.circle(logo, 13., CHROME, Some(ACCENT));
-    p.path(
-        [(-9., 5.), (-3., 3.), (2., -3.), (9., -5.)].map(|(x, y)| {
-            Some(Point {
-                x: logo.x + x,
-                y: logo.y + y,
-            })
-        }),
-        ACCENT,
-        1.15,
+    p.rounded(
+        Rect::new(18., 17., 28., 28.),
+        7.,
+        Color::rgb(13, 35, 67),
+        None,
     );
-    p.path(
-        [(-7., -3.), (-1., -6.), (3., -4.), (6., -6.)].map(|(x, y)| {
-            Some(Point {
-                x: logo.x + x,
-                y: logo.y + y,
-            })
-        }),
-        TEAL,
-        1.1,
+    for (radius, start, end, color) in [
+        (9.2, -27.0, 298.0, Color::rgb(157, 216, 197)),
+        (5.9, 2.0, 298.0, Color::rgb(99, 170, 157)),
+    ] {
+        let point = |degrees: f64| {
+            let (sin, cos) = degrees.to_radians().sin_cos();
+            Point {
+                x: logo.x + radius * cos,
+                y: logo.y + radius * sin,
+            }
+        };
+        p.path(
+            (0..=25).map(|i| Some(point(start + (end - start) * f64::from(i) / 25.0))),
+            color,
+            2.0,
+        );
+        p.circle(point(start), 1.0, color, None);
+        p.circle(point(end), 1.0, color, None);
+    }
+    p.circle(
+        Point { x: 36.5, y: 25.5 },
+        1.2,
+        Color::rgb(217, 136, 48),
+        None,
     );
     p.title("Palikoi", 54., 13., 24., 0.4, LABEL);
     if state.mode == Mode::Atlas {
-        let count = state.active_layers().count();
+        let count = state
+            .datasets
+            .iter()
+            .filter(|item| item.pack.body == state.body)
+            .count();
         let title = if count == 0 {
-            "Offline layers".into()
+            "Data sources".into()
         } else {
-            format!("Offline layers · {count}")
+            format!("Data sources · {count}")
         };
         ui.button(
-            Rect::new(174., 15., 134., 32.),
+            Rect::new(174., 15., 115., 32.),
             &title,
             Action::OfflineLayers,
             false,
         );
     }
-    let group_width = 365.;
+    let group_width = 411.;
     let start = (top.w() - group_width) * 0.5;
     p.rounded(
         Rect::new(start, 13., group_width, 35.),
@@ -224,22 +328,41 @@ fn header(ui: &mut Ui, state: &State, layout: &Layout) {
         SPACE,
         Some(RULE),
     );
-    let widths = [76., 105., 91., 81.];
     let mut x = start + 5.;
-    for (index, mode) in Mode::ALL.into_iter().enumerate() {
-        let rect = Rect::new(x, 16., widths[index], 29.);
-        if state.mode == mode {
+    for (label, action, chosen, width) in [
+        (
+            "Atlas",
+            Action::Mode(Mode::Atlas),
+            state.mode == Mode::Atlas && !state.study.open,
+            70.,
+        ),
+        ("Study", Action::StudyWorkspace, state.study.open, 71.),
+        (
+            "Simulation",
+            Action::Mode(Mode::Simulation),
+            state.mode == Mode::Simulation,
+            96.,
+        ),
+        (
+            "Crystals",
+            Action::Mode(Mode::Crystals),
+            state.mode == Mode::Crystals,
+            86.,
+        ),
+        (
+            "Guide",
+            Action::Mode(Mode::Guide),
+            state.mode == Mode::Guide,
+            78.,
+        ),
+    ] {
+        let rect = Rect::new(x, 16., width, 29.);
+        if chosen {
             p.rounded(rect, 5., Color::rgb(61, 47, 46), None);
         }
-        p.centered(
-            mode.label(),
-            rect,
-            13.,
-            0.27,
-            if state.mode == mode { ACCENT } else { MUTED },
-        );
-        ui.click(rect, Action::Mode(mode));
-        x += widths[index];
+        p.centered(label, rect, 13., 0.27, if chosen { ACCENT } else { MUTED });
+        ui.control(rect, label, action);
+        x += width;
     }
     ui.button(
         Rect::new(top.right() - 185., 14., 76., 34.),
@@ -250,7 +373,11 @@ fn header(ui: &mut Ui, state: &State, layout: &Layout) {
     ui.button(
         Rect::new(top.right() - 99., 14., 81., 34.),
         "Export",
-        Action::Export,
+        if state.study.open {
+            Action::Study(study_view::Action::Export)
+        } else {
+            Action::Export
+        },
         false,
     );
     ui.rule(top, top.bottom() - 0.5);
@@ -269,13 +396,21 @@ fn footer(ui: &Ui, state: &State, layout: &Layout) {
         TEAL,
         None,
     );
-    p.title("Offline workspace", 32., foot.y() + 11., 12., 0.2, MUTED);
+    let workspace = if state.uses_online_imagery() && state.online_imagery.frame.is_some() {
+        "Online imagery"
+    } else {
+        "Offline workspace"
+    };
+    p.title(workspace, 32., foot.y() + 11., 12., 0.2, MUTED);
     let right = format!("v{}", env!("CARGO_PKG_VERSION"));
     p.title(&right, foot.right() - 111., foot.y() + 12., 11., 0.1, QUIET);
     let status = if !state.status.is_empty() {
         state.status.clone()
     } else {
         match state.mode {
+            Mode::Atlas if state.plate_view && state.plate_model().is_some() => {
+                "Drag to rotate  ·  Scroll to zoom  ·  Choose a geological age".into()
+            }
             Mode::Atlas => "Drag to rotate  ·  Scroll to zoom  ·  Click to inspect".into(),
             Mode::Simulation => {
                 "Space to play  ·  Drag along the timeline to inspect a time step".into()
@@ -300,11 +435,20 @@ fn footer(ui: &Ui, state: &State, layout: &Layout) {
 }
 
 fn atlas(ui: &mut Ui, state: &mut State, layout: &Layout) {
+    if state.study.open {
+        study_view::refresh(state);
+        if state.study.section {
+            study_view::draw_section(ui, state, layout.middle);
+            study_view::panes(ui, state, layout);
+            return;
+        }
+    }
+    state.update_plate_frame();
     if let Some(image) = state.atlas_image(layout.middle) {
         ui.paint.raster(image, layout.middle);
     }
     let p = ui.paint;
-    let map = Projection::new(state.camera, layout.middle);
+    let map = state.atlas_projection(layout.middle);
     let mut note_hits = Vec::new();
     p.clip(layout.middle, || {
         if !state.plate_view {
@@ -315,7 +459,9 @@ fn atlas(ui: &mut Ui, state: &mut State, layout: &Layout) {
                 }
             }
         }
-        if state.layer(Layer::Grid) {
+        if state.uses_local_site_map() {
+            site_graticule(p, map, state.camera, layout.middle);
+        } else if state.layer(Layer::Grid) {
             let grid = Color(165, 194, 225, 94);
             for latitude in (-60..=60).step_by(30) {
                 p.path(
@@ -409,7 +555,23 @@ fn atlas(ui: &mut Ui, state: &mut State, layout: &Layout) {
                     let n = &FIELD_NOTES[index];
                     Some((Vec3::from_geo(n.latitude, n.longitude), Some(n.title)))
                 }
-                Selection::Point(lat, lon) => Some((Vec3::from_geo(lat, lon), None)),
+                Selection::Point(lat, lon) => Some((
+                    Vec3::from_geo(lat, lon),
+                    (state.study.open)
+                        .then(|| study_view::map_label(state))
+                        .flatten()
+                        .or_else(|| {
+                            state
+                                .selected_date()
+                                .map(|(_, sample)| sample.sample_id.as_str())
+                        }),
+                )),
+                Selection::Date(date) => Some((
+                    Vec3::from_geo(date.site.lat, date.site.lon),
+                    state
+                        .selected_date()
+                        .map(|(_, sample)| sample.sample_id.as_str()),
+                )),
             };
             if let Some((v, name)) = selected
                 && let Some(position) = map.project(v)
@@ -428,6 +590,33 @@ fn atlas(ui: &mut Ui, state: &mut State, layout: &Layout) {
                         Some(Color(148, 102, 81, 183)),
                     );
                     p.clip(rect, || p.centered(name, rect, 12., 0.25, LABEL));
+                }
+            }
+        } else if let Some(frame) = &state.plate_frame {
+            if let Ok(snapshot) = &frame.snapshot {
+                for (category, _, color, width) in PLATE_STYLES {
+                    if !state.plate_boundaries[category as usize] {
+                        continue;
+                    }
+                    for segment in snapshot.segments.iter().filter(|segment| {
+                        PlateBoundary::from_feature(&segment.feature_type) == category
+                    }) {
+                        let start = std::iter::once(map.project(segment.points[0]));
+                        let arcs = segment.points.windows(2).flat_map(|points| {
+                            let (a, b) = (points[0], points[1]);
+                            let steps =
+                                ((a - b).norm() * map.radius / 14.0).ceil().clamp(1.0, 90.0) as u32;
+                            (1..=steps).map(move |i| {
+                                let point = if i == steps {
+                                    b
+                                } else {
+                                    crate::geometry::slerp(a, b, f64::from(i) / f64::from(steps))
+                                };
+                                map.project(point)
+                            })
+                        });
+                        p.path(start.chain(arcs), color, width);
+                    }
                 }
             }
         } else {
@@ -452,25 +641,111 @@ fn atlas(ui: &mut Ui, state: &mut State, layout: &Layout) {
     for (rect, action) in note_hits {
         ui.click(rect, action);
     }
-    atlas_tools(ui, state, layout.middle);
+    if state.study.open {
+        study_view::map_tools(ui, state, layout.middle);
+        study_view::panes(ui, state, layout);
+        return;
+    }
+    let records = if state.plate_view || state.selected_study().is_some() {
+        Vec::new()
+    } else {
+        super::discipline_view::records(state)
+    };
+    atlas_tools(ui, state, layout.middle, &records);
     layers(ui, state, layout.left);
-    inspector(ui, state, layout.right);
+    inspector(ui, state, layout.right, &records);
 }
 
-fn atlas_tools(ui: &mut Ui, state: &State, middle: Rect) {
+fn atlas_tools(ui: &mut Ui, state: &State, middle: Rect, records: &[Value]) {
     let p = ui.paint;
     let x = middle.x() + 19.;
     let y = middle.y() + 18.;
+    let imagery = state
+        .online_imagery
+        .frame
+        .as_ref()
+        .filter(|_| state.uses_online_imagery());
+    if imagery.is_some() || state.uses_local_site_map() {
+        let panel = Rect::new(x - 8.0, y - 5.0, (middle.w() - 210.0).min(382.0), 75.0);
+        p.rounded(panel, 5.0, Color(21, 30, 43, 234), Some(RULE));
+    }
     p.title(state.body.name(), x, y, 15., 0.3, LABEL);
-    let sub = match state.theme {
-        Theme::Imagery => state.body.credit(),
-        Theme::Relief => "NASA / GEBCO · land elevation display",
-        Theme::Bathymetry => "NASA / GEBCO · seafloor depth display",
-        Theme::Geology => state.body.geologic_credit(),
-        Theme::User => "Locally imported imagery",
-        Theme::Blank => "Reference sphere",
+    let overview_credit = match (
+        state.plate_view && state.plate_model().is_some(),
+        state.theme,
+    ) {
+        (true, _) => "Reconstructed plate boundaries",
+        (false, Theme::Imagery) => state.surface_credit(),
+        (false, Theme::Relief) => "NASA / GEBCO · land elevation display",
+        (false, Theme::Bathymetry) => "NASA / GEBCO · seafloor depth display",
+        (false, Theme::Geology) => state.body.geologic_credit(),
+        (false, Theme::Macrostrat) => "Macrostrat · geologic map tiles",
+        (false, Theme::Aster(_)) => "Australian ASTER · spectral indicators",
+        (false, Theme::User) => "Locally imported imagery",
+        (false, Theme::Blank) => "Reference sphere",
     };
-    p.title(sub, x, y + 24., 11.5, 0., QUIET);
+    if let Some(imagery) = imagery {
+        let source = imagery.provider();
+        let credit = Rect::new(x - 3.0, y + 19.0, (middle.w() - 204.0).min(373.0), 22.0);
+        ui.link(credit, source.name(), Action::Source(source.source()));
+        let attribution = match source {
+            super::atlas_imagery::Provider::Macrostrat => format!(
+                "{} · {:.2} m/tile pixel here",
+                source.credit(),
+                imagery.web_mercator_sampling_m(state.camera.latitude)
+            ),
+            super::atlas_imagery::Provider::Aster(product) => format!(
+                "GA / CSIRO · {} m input bands · 1″ product grid",
+                product.band_sampling_m()
+            ),
+            _ if imagery.partial() => format!("{} · partial tile coverage", source.credit()),
+            _ => source.credit().to_owned(),
+        };
+        p.wrap(
+            &attribution,
+            Rect::new(x, y + 43.0, credit.w() - 12.0, 26.0),
+            10.5,
+            0.0,
+            LABEL,
+        );
+    } else {
+        let background = if state.uses_local_site_map() {
+            "Local map · coordinates and installed layers"
+        } else {
+            overview_credit
+        };
+        p.title(background, x, y + 24.0, 11.5, 0.0, QUIET);
+        if state.uses_local_site_map()
+            || (state.uses_online_imagery() && state.online_imagery.wants_detail())
+        {
+            let label = if state.online_imagery.loading() {
+                "Loading higher-resolution imagery…"
+            } else if !state.online_imagery.enabled {
+                "Online imagery off"
+            } else if state.uses_local_site_map() {
+                "Imagery unavailable at this location"
+            } else {
+                "Using bundled imagery"
+            };
+            p.title(label, x, y + 44.0, 11.0, 0.0, LABEL);
+        }
+    }
+    if state.uses_online_imagery() {
+        let enabled = state.online_imagery.enabled;
+        ui.button(
+            Rect::new(middle.right() - 208.0, y + 3.0, 135.0, 29.0),
+            if enabled {
+                "Online imagery"
+            } else {
+                "Offline imagery"
+            },
+            Action::OnlineImagery,
+            enabled,
+        );
+        if state.camera.zoom >= 4.0 {
+            atlas_scale(p, state, middle);
+        }
+    }
     let center = Point {
         x: middle.right() - 37.,
         y: y + 19.,
@@ -501,7 +776,7 @@ fn atlas_tools(ui: &mut Ui, state: &State, middle: Rect) {
     }
     if state.plate_view {
         let box_w = (middle.w() - 89.).max(250.);
-        let box_rect = Rect::new(x, middle.bottom() - 87., box_w, 62.);
+        let box_rect = Rect::new(x, middle.bottom() - 109., box_w, 84.);
         p.rounded(box_rect, 7., CHROME, Some(RULE));
         let label = if state.plate_playback {
             "Pause"
@@ -514,46 +789,214 @@ fn atlas_tools(ui: &mut Ui, state: &State, middle: Rect) {
             Action::PlatePlay,
             state.plate_playback,
         );
+        let age = state.plate_display_age();
+        let (first, last) = state.plate_limits();
+        let chart = crate::timescale::chart();
+        let epoch = chart.context(age).last().map(|unit| unit.name.as_str());
+        let age_label = if state.plate_model().is_some() {
+            format!("{age:.0} Ma")
+        } else {
+            format!("{age:.1} Ma")
+        };
+        let title = Rect::new(x + 69., box_rect.y() + 10., 79., 26.);
+        ui.button(title, &age_label, Action::PlateAge, false);
+        if let Some(name) = epoch {
+            let period = Rect::new(
+                title.right() + 10.,
+                title.y() + 3.,
+                (box_w - 244.).max(0.0),
+                23.,
+            );
+            p.clip(period, || {
+                p.title(name, period.x(), period.y(), 13., 0.43, TEAL)
+            });
+        }
         p.title(
-            &format!("{:.1} Ma", state.plate_age),
-            x + 74.,
-            box_rect.y() + 8.,
-            12.,
-            0.35,
-            TEAL,
+            &format!("ICS {}", chart.edition()),
+            box_rect.right() - 78.,
+            title.y() + 2.,
+            9.5,
+            0.18,
+            QUIET,
         );
-        p.title("0", x + 75., box_rect.y() + 39., 10., 0., QUIET);
+        let track = Rect::new(x + 40., box_rect.y() + 39., box_w - 99., 16.);
+        super::geological_time::ribbon(p, track, first, last, crate::timescale::Rank::Period);
+        ui.click(track, Action::Scrub);
         p.title(
-            "120 Ma",
-            box_rect.right() - 44.,
-            box_rect.y() + 39.,
+            &format!("{first:.0}"),
+            x + 13.,
+            box_rect.y() + 65.,
+            10.,
+            0.,
+            QUIET,
+        );
+        p.title(
+            &format!("{last:.0} Ma"),
+            box_rect.right() - 46.,
+            box_rect.y() + 65.,
             10.,
             0.,
             QUIET,
         );
         slider(
             ui,
-            Rect::new(x + 92., box_rect.y() + 31., box_w - 148., 26.),
-            state.plate_age / 120.,
+            Rect::new(track.x(), box_rect.y() + 60., track.w(), 23.),
+            (age - first) / (last - first),
         );
     } else {
-        p.title(
-            &format!(
-                "{:.2}°{}  ·  {:.2}°{}",
-                state.camera.latitude.abs(),
-                if state.camera.latitude < 0. { "S" } else { "N" },
-                state.camera.longitude.abs(),
-                if state.camera.longitude < 0. {
-                    "W"
-                } else {
-                    "E"
-                },
-            ),
-            x,
-            middle.bottom() - 34.,
-            11.5,
-            0.1,
-            QUIET,
+        let has_dates = state.dated_samples().next().is_some();
+        if let Some((_, sample)) = state.selected_date() {
+            super::geological_time::specimen(
+                p,
+                Rect::new(x, middle.bottom() - 138.0, middle.w() - 82.0, 100.0),
+                sample,
+            );
+        } else if let [record] = records
+            && let Some((older, younger)) = super::discipline_view::ages(record)
+            && middle.w() > 280.0
+        {
+            super::geological_time::source_range(
+                p,
+                Rect::new(x, middle.bottom() - 132.0, middle.w() - 82.0, 94.0),
+                older,
+                younger,
+            );
+        }
+        if has_dates {
+            ui.button(
+                Rect::new(x, middle.bottom() - 32.0, 140.0, 24.0),
+                "Dated specimens…",
+                Action::DatedSamples,
+                false,
+            );
+        } else {
+            p.title(
+                &format!(
+                    "{:.2}°{}  ·  {:.2}°{}",
+                    state.camera.latitude.abs(),
+                    if state.camera.latitude < 0. { "S" } else { "N" },
+                    state.camera.longitude.abs(),
+                    if state.camera.longitude < 0. {
+                        "W"
+                    } else {
+                        "E"
+                    },
+                ),
+                x,
+                middle.bottom() - 34.,
+                11.5,
+                0.1,
+                QUIET,
+            );
+        }
+        if state
+            .active_layers()
+            .any(|layer| layer.license.starts_with("©swisstopo"))
+        {
+            p.title(
+                "©swisstopo",
+                if has_dates { x + 151.0 } else { x },
+                middle.bottom() - 18.,
+                10.5,
+                0.2,
+                QUIET,
+            );
+        }
+    }
+}
+
+pub(super) fn atlas_scale(paint: &Painter, state: &State, middle: Rect) {
+    let radius = Projection::new(state.camera, middle).radius;
+    let body_radius_m = state.body.map_radius_m();
+    let available_m = body_radius_m * (99.0 / radius).min(1.0).asin();
+    let order = 10.0_f64.powf(available_m.log10().floor());
+    let metres = [5.0, 2.0, 1.0]
+        .into_iter()
+        .find(|value| value * order <= available_m)
+        .unwrap_or(1.0)
+        * order;
+    let width = radius * (metres / body_radius_m).sin();
+    let x = middle.right() - 70.0 - width;
+    let y = middle.y() + 77.0;
+    let label = if metres >= 1000.0 {
+        format!("{} km", metres / 1000.0)
+    } else {
+        format!("{metres} m")
+    };
+    paint.rounded(
+        Rect::new(x - 8.0, y - 18.0, width + 16.0, 32.0),
+        4.0,
+        CHROME,
+        None,
+    );
+    paint.centered(
+        &label,
+        Rect::new(x - 7.0, y - 17.0, width + 14.0, 19.0),
+        10.0,
+        0.22,
+        LABEL,
+    );
+    paint.line(
+        Point { x, y: y + 5.0 },
+        Point {
+            x: x + width,
+            y: y + 5.0,
+        },
+        LABEL,
+        1.1,
+    );
+    for end in [x, x + width] {
+        paint.line(
+            Point { x: end, y: y + 1.0 },
+            Point { x: end, y: y + 8.0 },
+            LABEL,
+            1.1,
+        );
+    }
+}
+
+fn site_graticule(paint: &Painter, map: Projection, camera: crate::geometry::Camera, area: Rect) {
+    let step = |target: f64| {
+        let basis = 10.0_f64.powf(target.log10().floor());
+        [1.0, 2.0, 5.0, 10.0]
+            .into_iter()
+            .map(|value| value * basis)
+            .find(|value| *value >= target)
+            .unwrap_or(basis)
+    };
+    let latitude_step = step((95.0 / map.radius).to_degrees());
+    let cos_latitude = camera.latitude.to_radians().cos().max(0.07);
+    let longitude_step = step((95.0 / (map.radius * cos_latitude)).to_degrees());
+    let latitude_lines = (area.h() / 190.0).ceil() as i32 + 2;
+    let longitude_lines = (area.w() / 190.0).ceil() as i32 + 2;
+    let origin_lat = (camera.latitude / latitude_step).round() * latitude_step;
+    let origin_lon = (camera.longitude / longitude_step).round() * longitude_step;
+    let color = Color(101, 132, 156, 110);
+    for i in -latitude_lines..=latitude_lines {
+        let lat = origin_lat + f64::from(i) * latitude_step;
+        if !(-90.0..=90.0).contains(&lat) {
+            continue;
+        }
+        paint.path(
+            (-longitude_lines..=longitude_lines).map(|j| {
+                map.project(Vec3::from_geo(
+                    lat,
+                    origin_lon + f64::from(j) * longitude_step,
+                ))
+            }),
+            color,
+            0.65,
+        );
+    }
+    for i in -longitude_lines..=longitude_lines {
+        let lon = origin_lon + f64::from(i) * longitude_step;
+        paint.path(
+            (-latitude_lines..=latitude_lines).map(|j| {
+                let lat = origin_lat + f64::from(j) * latitude_step;
+                map.project(Vec3::from_geo(lat.clamp(-90.0, 90.0), lon))
+            }),
+            color,
+            0.65,
         );
     }
 }
@@ -581,15 +1024,32 @@ fn layers(ui: &mut Ui, state: &State, side: Rect) {
     y += 81.;
     ui.heading("MAP LAYERS", x, y);
     y += 20.;
+    let reconstruction = state.plate_view && state.plate_model().is_some();
     let mut rows = Vec::new();
-    rows.push((
-        "Surface imagery",
-        Color::rgb(135, 173, 218),
-        matches!(state.theme, Theme::Imagery | Theme::Geology),
-        Action::Theme(Theme::Imagery),
-    ));
-    if state.body == Body::Earth {
+    if !reconstruction {
+        rows.push((
+            "Surface imagery",
+            Color::rgb(135, 173, 218),
+            matches!(state.theme, Theme::Imagery | Theme::Geology),
+            Action::Theme(Theme::Imagery),
+        ));
+    }
+    if reconstruction {
+        rows.push(("Plate reconstruction", TEAL, true, Action::Plate));
+    } else if state.body == Body::Earth {
         rows.extend([
+            (
+                "Macrostrat map tiles",
+                Color::rgb(233, 166, 128),
+                state.theme == Theme::Macrostrat,
+                Action::Theme(Theme::Macrostrat),
+            ),
+            (
+                "Australian ASTER…",
+                Color::rgb(164, 203, 124),
+                matches!(state.theme, Theme::Aster(_)),
+                Action::Aster,
+            ),
             (
                 "Plate boundaries",
                 RUST,
@@ -626,7 +1086,16 @@ fn layers(ui: &mut Ui, state: &State, side: Rect) {
                 state.layer(Layer::Catalog),
                 Action::Layer(Layer::Catalog),
             ),
-            ("Plate motion tracks", TEAL, state.plate_view, Action::Plate),
+            (
+                if state.plate_model().is_some() {
+                    "Plate reconstruction"
+                } else {
+                    "Plate motion tracks"
+                },
+                TEAL,
+                state.plate_view,
+                Action::Plate,
+            ),
         ]);
     } else {
         if state.body.geology().is_some() {
@@ -652,7 +1121,7 @@ fn layers(ui: &mut Ui, state: &State, side: Rect) {
             Action::Layer(Layer::Catalog),
         ));
     }
-    if FIELD_NOTES.iter().any(|note| note.body == state.body) {
+    if !reconstruction && FIELD_NOTES.iter().any(|note| note.body == state.body) {
         rows.push((
             "Field notes",
             ACCENT,
@@ -666,7 +1135,7 @@ fn layers(ui: &mut Ui, state: &State, side: Rect) {
         state.layer(Layer::Grid),
         Action::Layer(Layer::Grid),
     ));
-    if state.custom.iter().any(|(body, _, _)| *body == state.body) {
+    if !reconstruction && state.custom.iter().any(|(body, _, _)| *body == state.body) {
         rows.push((
             "Imported imagery",
             TEAL,
@@ -674,22 +1143,33 @@ fn layers(ui: &mut Ui, state: &State, side: Rect) {
             Action::Theme(Theme::User),
         ));
     }
+    let navigation_height = if reconstruction { 94.0 } else { 131.0 };
+    let row_height =
+        ((side.bottom() - y - navigation_height) / rows.len() as f64).clamp(20.0, 31.0);
     for (label, mark, shown, action) in rows {
-        ui.layer(Rect::new(x, y, w, 29.), label, mark, shown, action);
-        y += 31.;
+        ui.layer(
+            Rect::new(x, y, w, row_height - 2.0),
+            label,
+            mark,
+            shown,
+            action,
+        );
+        y += row_height;
     }
     y += 13.;
     ui.rule(Rect::new(x, y, w, 1.), y);
     y += 17.;
     ui.heading("NAVIGATE", x, y);
     y += 22.;
-    ui.button(
-        Rect::new(x, y, w, 29.),
-        "Find a place",
-        Action::Search,
-        false,
-    );
-    y += 37.;
+    if !reconstruction {
+        ui.button(
+            Rect::new(x, y, w, 29.),
+            "Find a place",
+            Action::Search,
+            false,
+        );
+        y += 37.;
+    }
     ui.button(
         Rect::new(x, y, w, 29.),
         "Go to coordinates",
@@ -697,7 +1177,7 @@ fn layers(ui: &mut Ui, state: &State, side: Rect) {
         false,
     );
     y += 43.;
-    if y + 48. < side.bottom() {
+    if !reconstruction && y + 48. < side.bottom() {
         for (index, note) in FIELD_NOTES
             .iter()
             .enumerate()
@@ -716,13 +1196,76 @@ fn layers(ui: &mut Ui, state: &State, side: Rect) {
     }
 }
 
-fn inspector(ui: &mut Ui, state: &State, side: Rect) {
+fn inspector(ui: &mut Ui, state: &State, side: Rect, research: &[Value]) {
     let p = ui.paint;
     let x = side.x() + 18.;
     let w = side.w() - 36.;
     let mut y = side.y() + 23.;
     if state.plate_view {
         ui.heading("RECONSTRUCTION", x, y);
+        if let Some(pack) = state.plate_pack() {
+            p.title("Plate tectonics", x, y + 25., 24., 0.35, LABEL);
+            ui.text(&pack.title, x, y + 64., w, 32.);
+            if let Some(model) = &pack.plate_model
+                && let Some(frame) = model.metadata().get("frame").and_then(Value::text)
+            {
+                ui.text(frame, x, y + 94., w, 45.);
+            }
+            match state.plate_frame.as_ref().map(|frame| &frame.snapshot) {
+                Some(Ok(snapshot)) => {
+                    ui.rule(side, y + 148.);
+                    ui.heading("RESOLVED GEOMETRY", x, y + 164.);
+                    ui.text(
+                        &format!(
+                            "{} plates · {} deforming networks\n{} boundary segments",
+                            snapshot.plated_surfaces, snapshot.networks, snapshot.boundary_segments
+                        ),
+                        x,
+                        y + 187.,
+                        w,
+                        46.,
+                    );
+                    for (index, (kind, label, color, _)) in PLATE_STYLES.into_iter().enumerate() {
+                        ui.layer(
+                            Rect::new(x, y + 238. + index as f64 * 31., w, 29.),
+                            label,
+                            color,
+                            state.plate_boundaries[kind as usize],
+                            Action::PlateBoundary(kind),
+                        );
+                    }
+                }
+                Some(Err(error)) => ui.text(error, x, y + 166., w, 145.),
+                None => {}
+            }
+            ui.rule(side, y + 347.);
+            ui.link(
+                Rect::new(x, y + 362., w, 28.),
+                "Model data and citation ↗",
+                Action::PlateDataset,
+            );
+            ui.button(
+                Rect::new(x, y + 399., w, 28.),
+                "Frame provenance…",
+                Action::PlateRecords,
+                false,
+            );
+            if state
+                .datasets
+                .iter()
+                .filter(|entry| entry.pack.plate_model.is_some())
+                .count()
+                > 1
+            {
+                ui.button(
+                    Rect::new(x, y + 437., w, 28.),
+                    "Choose plate model…",
+                    Action::PlateSource,
+                    false,
+                );
+            }
+            return;
+        }
         p.title("Plate motion", x, y + 25., 24., 0.35, LABEL);
         ui.text(
             "Follow two cratonic reference points in the GPlates ZAHIROVIC2022 reconstruction.",
@@ -738,6 +1281,85 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
             "Reconstruction methods ↗",
             Action::Guide(2),
         );
+        return;
+    }
+    if let Some((layer, sample)) = state.selected_date() {
+        ui.heading("DATED SPECIMEN", x, y);
+        p.title(&sample.sample_id, x, y + 24.0, 24.0, 0.35, LABEL);
+        p.title(
+            &format!(
+                "{:.6}° latitude · {:.6}° east",
+                sample.site.lat, sample.site.lon
+            ),
+            x,
+            y + 64.0,
+            11.5,
+            0.0,
+            ACCENT,
+        );
+        p.title(&sample.age_label(), x, y + 92.0, 17.0, 0.25, LABEL);
+        ui.text(
+            &format!("{} · {}", sample.method, sample.material),
+            x,
+            y + 120.0,
+            w,
+            32.0,
+        );
+        let context = crate::timescale::chart().context(sample.age_ma);
+        if let Some(unit) = context.last() {
+            ui.text(
+                &format!("{} at the reported age", unit.name),
+                x,
+                y + 153.0,
+                w,
+                36.0,
+            );
+        }
+        ui.rule(side, y + 193.0);
+        ui.heading("RECORD SOURCE", x, y + 207.0);
+        ui.text(
+            sample.citation.as_deref().unwrap_or(&layer.source),
+            x,
+            y + 230.0,
+            w,
+            72.0,
+        );
+        ui.link(
+            Rect::new(x - 2.0, y + 306.0, w, 27.0),
+            "Offline source records ↗",
+            Action::DatedRecord,
+        );
+        return;
+    }
+    if !research.is_empty() {
+        ui.heading("MAPPED RESEARCH RECORDS", x, y);
+        let title = if research.len() == 1 {
+            super::discipline_view::label(&research[0])
+        } else {
+            format!("{} source records near the selection", research.len())
+        };
+        p.wrap(&title, Rect::new(x, y + 25.0, w, 57.0), 19.0, 0.35, LABEL);
+        if let [record] = research {
+            ui.text(
+                &super::discipline_view::summary(record),
+                x,
+                y + 88.0,
+                w,
+                66.0,
+            );
+        }
+        ui.link(
+            Rect::new(x - 2.0, y + 161.0, w, 27.0),
+            "Inspect source records…",
+            Action::DisciplineRecords,
+        );
+        if let Selection::Point(lat, lon) = state.selection {
+            ui.link(
+                Rect::new(x - 2.0, y + 194.0, w, 27.0),
+                "All offline records ↗",
+                Action::PackRecords(lat, lon),
+            );
+        }
         return;
     }
     let study = state.selected_study();
@@ -796,6 +1418,7 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
             None,
             "MAP POSITION",
         ),
+        Selection::Date(_) => unreachable!("dated specimens use their own inspector"),
     };
     ui.heading(kind, x, y);
     y += 23.;
@@ -890,7 +1513,7 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
         ui.text(state.body.geologic_credit(), x, y + 39., w, 30.);
     } else {
         p.title("Surface mosaic", x, y, 16., 0.23, LABEL);
-        ui.text(state.body.credit(), x, y + 32., w, 32.);
+        ui.text(state.surface_credit(), x, y + 32., w, 32.);
     }
     y += 91.;
     if state.datasets.iter().any(|p| p.pack.body == state.body) {
@@ -937,13 +1560,26 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
             Action::MappedExperiment,
             true,
         );
-        ui.text(
-            "Review the measured chemistry and model inputs for this site.",
-            x,
-            y + 51.,
-            w,
-            56.,
-        );
+        if study
+            .and_then(|study| study.request.get("transect"))
+            .and_then(|transect| transect.get("name"))
+            .and_then(Value::text)
+            .is_some_and(|name| name.starts_with(super::thin_section::STUDY_NAME))
+        {
+            ui.link(
+                Rect::new(x - 2.0, y + 49.0, w, 27.0),
+                "Nearby BGS thin sections…",
+                Action::ThinSections,
+            );
+        } else {
+            ui.text(
+                "Review the measured chemistry and model inputs for this site.",
+                x,
+                y + 51.,
+                w,
+                56.,
+            );
+        }
     } else if y + 77. < side.bottom() && state.body == Body::Earth {
         let has_sample = state
             .selection_site()
@@ -1022,13 +1658,19 @@ fn simulation(ui: &mut Ui, state: &State, layout: &Layout) {
         Action::WholeRockExample,
         false,
     );
+    ui.button(
+        Rect::new(x, y + 304., w, 34.),
+        "Amphibolite benchmark",
+        Action::AmphiboliteBenchmark,
+        false,
+    );
     ui.link(
-        Rect::new(x, y + 309., w, 29.),
+        Rect::new(x, y + 350., w, 29.),
         "Model assumptions ↗",
         Action::Guide(2),
     );
-    ui.heading("METHOD", x, y + 366.);
-    ui.text("Activity-corrected equilibrium speciation and adaptive implicit integration of a saturation-driven rate law.", x, y + 392., w, 123.);
+    ui.heading("METHOD", x, y + 407.);
+    ui.text("Activity-corrected equilibrium speciation and adaptive implicit integration of a saturation-driven rate law.", x, y + 433., w, 100.);
 
     let x = middle.x() + 24.;
     let y = middle.y() + 23.;
@@ -1335,19 +1977,19 @@ type GuideChapter = (
 const GUIDE: [GuideChapter; 4] = [
     (
         "Getting started",
-        "Explore the atlas",
+        "Your geoscience workbench",
         &[
             (
                 "Move around a body",
                 "Choose a body in the Atlas. Drag to rotate, scroll to zoom, or enter any latitude and east longitude. Click the map to inspect that position.",
             ),
             (
-                "Compare observations",
-                "Turn on plate boundaries, rock classes or earthquake locations. Their source and scale control which conclusions you can draw at a given zoom.",
+                "Inspect the evidence",
+                "Use Data sources and Manage layers to explore maps, terrain, faults, fossils and samples. Check the source, scale and coverage in the map inspector.",
             ),
             (
-                "Run a reaction",
-                "Use the reference water or import a sample CSV. In Simulation, edit the inputs or use Compare scenarios to test several temperatures or shallow displacements.",
+                "Run and share a study",
+                "Link a measured assay with its survey unit, run a supported simulation, and save a project you can reopen offline. The CLI and MCP use the same calculations.",
             ),
         ],
         "Quick-Start.md",
@@ -1366,7 +2008,7 @@ const GUIDE: [GuideChapter; 4] = [
             ),
             (
                 "Install source geology",
-                "Use Import to add an extracted atlas pack. Select the geological layers in Offline layers, then click the map to read the source record.",
+                "Use Data sources to add an extracted atlas pack and select geological layers. Click the map to read source records.",
             ),
         ],
         "Atlas-Packs.md",
@@ -1434,6 +2076,15 @@ fn guide(ui: &mut Ui, state: &State, layout: &Layout) {
         0.36,
         LABEL,
     );
+    if state.guide == 0 {
+        p.wrap(
+            MOTTO,
+            Rect::new(x, center.y() + 61., w, 34.),
+            14.,
+            0.15,
+            ACCENT,
+        );
+    }
     for (i, (heading, text)) in sections.iter().enumerate() {
         let y = center.y() + 99. + i as f64 * 127.;
         ui.rule(Rect::new(x, y, w, 1.), y);

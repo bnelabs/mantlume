@@ -236,12 +236,39 @@ pub fn save(path: &Path, format: Format, run: &Run, crystal: &Crystal) -> io::Re
     })
 }
 
+pub(crate) fn csv_text(value: &str) -> String {
+    let prefix = if value.trim_start().starts_with(['=', '+', '-', '@']) {
+        "'"
+    } else {
+        ""
+    };
+    format!("\"{prefix}{}\"", value.replace('"', "\"\""))
+}
+
 pub(crate) fn atomic_write(
     path: &Path,
     work: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>,
 ) -> io::Result<()> {
+    atomic_save(path, true, work)
+}
+
+pub(crate) fn atomic_create(
+    path: &Path,
+    work: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>,
+) -> io::Result<()> {
+    atomic_save(path, false, work)
+}
+
+fn atomic_save(
+    path: &Path,
+    replace: bool,
+    work: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>,
+) -> io::Result<()> {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
-    let in_dir = path.parent().unwrap_or_else(|| Path::new("."));
+    let in_dir = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
     let temp = in_dir.join(format!(
         ".mantlume-{}-{}",
         std::process::id(),
@@ -254,11 +281,50 @@ pub(crate) fn atomic_write(
     let mut output = BufWriter::new(file);
     let result = work(&mut output)
         .and_then(|()| output.flush())
-        .and_then(|()| output.get_ref().sync_all());
+        .and_then(|()| sync_output(output.get_ref()));
     drop(output);
-    let result = result.and_then(|()| fs::rename(&temp, path));
-    if result.is_err() {
+    let result = result.and_then(|()| {
+        if replace {
+            fs::rename(&temp, path)
+        } else {
+            fs::hard_link(&temp, path)
+        }
+    });
+    if !replace || result.is_err() {
         let _ = fs::remove_file(&temp);
+    }
+    // The new name has already committed. Some filesystems do not support directory flushes.
+    #[cfg(unix)]
+    if result.is_ok() {
+        let _ = File::open(in_dir).and_then(|directory| sync_output(&directory));
+    }
+    result
+}
+
+fn sync_output(file: &File) -> io::Result<()> {
+    let result = file.sync_all();
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        unsafe extern "C" {
+            fn fsync(fd: std::ffi::c_int) -> std::ffi::c_int;
+        }
+        const ENOTTY: i32 = 25;
+        const ENOTSUP: i32 = 45;
+        if result
+            .as_ref()
+            .is_err_and(|err| matches!(err.raw_os_error(), Some(ENOTTY | ENOTSUP)))
+        {
+            // Rust uses F_FULLFSYNC on macOS. Network volumes may only support plain fsync.
+            // The descriptor remains open through this call.
+            while unsafe { fsync(file.as_raw_fd()) } != 0 {
+                let error = io::Error::last_os_error();
+                if error.kind() != io::ErrorKind::Interrupted {
+                    return Err(error);
+                }
+            }
+            return Ok(());
+        }
     }
     result
 }

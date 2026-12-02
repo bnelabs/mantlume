@@ -1,0 +1,15 @@
+Palikoi
+
+Palikoi-authored software and documentation are licensed under the
+Apache License, Version 2.0. See LICENSE.
+
+Third-party data, imagery, publications, calibration files and software
+retain their respective terms. Source editions, citations, checksums and
+reuse terms are recorded in docs/release-data-sources.json and in the
+manifests of optional atlas packs. The macOS bundle includes the source
+inventory as Contents/Resources/ReleaseData.json.
+
+Palikoi Paper uses CraftLibs by the ArtCraft Team and CraftLibs
+contributors under MIT or Apache-2.0. The macOS bundle that includes
+Palikoi Paper carries the pinned upstream license and attribution files
+under Contents/Resources/CraftLibs.

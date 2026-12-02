@@ -35,7 +35,7 @@ The fixture records final-paper Table 2 XRF and MADE bulks for all eight specime
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume-field-build.XXXXXX")
 report_dir=$(mktemp -d "${TMPDIR:-/tmp}/mantlume-field-report.XXXXXX")
 CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
-python3 tools/validate_whetstone_lake.py "$build_dir/release/mantlume" "$report_dir"
+python3 tools/validate_whetstone_lake.py "$build_dir/release/palikoi" "$report_dir"
 ```
 
 The report includes each source analysis and uncertainty where tabulated, comparisons by phase and bulk, and exact replay inputs and solver outputs. It uses 0.10 wt% of modeled wet bulk for phase presence. Fluid and melt are recorded with the outputs. The mode distance is half the sum of the absolute differences in solid volume percentage points. Mineral-chemistry comparisons renormalize each reported population and the modeled phase on their shared measured dry oxide basis. All iron in that comparison is expressed as FeO equivalent. Separate garnet zones, feldspar populations and oxide populations retain their reported analytical provenance. [Volume and mass basis](Methods.md#user-supplied-whole-rock-equilibrium)

@@ -1,0 +1,14 @@
+{
+  "format": "mantlume-metabasite-path/1",
+  "bulk_reference": "eastern-himalaya-16lzwx2",
+  "path": {
+    "source": "Wang et al. (2019), Table 2, four pure 16LZWX2 garnet amphibolite capsules at 1.50 GPa. The elapsed values order separate capsules, each held for 168 hours. https://doi.org/10.1029/2019JB018392",
+    "knots": [
+      {"name": "R159 · unmolten control", "elapsed_myr": 0, "pressure_gpa": 1.5, "temperature_c": 800},
+      {"name": "R161 · first observed melt", "elapsed_myr": 1, "pressure_gpa": 1.5, "temperature_c": 850},
+      {"name": "R2054 · partial melting", "elapsed_myr": 2, "pressure_gpa": 1.5, "temperature_c": 900},
+      {"name": "R2055 · amphibole exhausted", "elapsed_myr": 3, "pressure_gpa": 1.5, "temperature_c": 1000}
+    ]
+  },
+  "steps_per_segment": 1
+}

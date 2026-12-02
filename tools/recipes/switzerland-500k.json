@@ -1,0 +1,43 @@
+{
+  "id": "earth-switzerland-swisstopo-500k",
+  "title": "Switzerland · swisstopo geology 500k",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "surface-geology",
+      "title": "Swiss surface geology",
+      "kind": "polygons",
+      "path": "GK-500-V-4/GK500_V1_4_DE/Shapes/PY_Basis_Flaechen.shp",
+      "source": "Federal Office of Topography swisstopo · Geological Map of Switzerland 1:500,000, edition 2005, German vector edition GK500-V-4",
+      "source_url": "https://www.swisstopo.admin.ch/en/geomaps-500-vector",
+      "source_product": "GK500-V-4 / GK500_V1_4_DE",
+      "license": "©swisstopo · Open Government Data terms (https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)",
+      "coverage": "Switzerland and surroundings within the publisher's mapped footprint",
+      "scale": "1:500,000",
+      "encoding": "CP1252",
+      "description": "Uppermost rock strata, surficial deposits, tectonic context and original German age labels. File feature IDs and all original attributes are retained. LV95 horizontal coordinates are reprojected to geographic longitude and latitude.",
+      "default_enabled": true,
+      "label_fields": ["LEG_GEOL", "LITHO"],
+      "code_fields": ["GEOL_F"],
+      "color_fields": ["GEOL_F"]
+    },
+    {
+      "id": "tectonic-discontinuities",
+      "title": "Swiss tectonic discontinuities",
+      "kind": "lines",
+      "path": "GK-500-V-4/GK500_V1_4_DE/Shapes/LI_Tekto_Stoerung.shp",
+      "source": "Federal Office of Topography swisstopo · Geological Map of Switzerland 1:500,000, edition 2005, German vector edition GK500-V-4",
+      "source_url": "https://www.swisstopo.admin.ch/en/geomaps-500-vector",
+      "source_product": "GK500-V-4 / GK500_V1_4_DE",
+      "license": "©swisstopo · Open Government Data terms (https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)",
+      "coverage": "Switzerland and surroundings within the publisher's mapped footprint",
+      "scale": "1:500,000",
+      "encoding": "CP1252",
+      "description": "Publisher linework for mapped faults, major thrusts and other tectonic boundaries. The `Type` field preserves source classifications, including certainty qualifiers.",
+      "label_fields": ["Type"],
+      "code_fields": ["HYDRO"],
+      "color": [213, 126, 99]
+    }
+  ]
+}

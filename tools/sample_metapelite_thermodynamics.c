@@ -1,4 +1,4 @@
-/* Reference-only sampler. Mantlume ships numeric coefficients in place of this program. */
+/* Reference-only sampler. Palikoi ships numeric coefficients in place of this program. */
 #include <math.h>
 #include <stdio.h>
 #include <stdint.h>

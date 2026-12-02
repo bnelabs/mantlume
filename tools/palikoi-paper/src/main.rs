@@ -1,0 +1,377 @@
+mod draft;
+mod figures;
+mod layout;
+mod manuscript;
+mod pdf;
+mod references;
+mod study;
+mod study_assistant;
+mod workbook;
+
+use serde::Deserialize;
+use serde_json::{Value, json, value::RawValue};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::ffi::OsString;
+use std::fs::{self, File};
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+const CRAFT_REVISION: &str = "58cc5b81edbfaaea017e72936f219cb3be603657";
+const EVIDENCE_FORMAT: &str = "mantlume-paper-evidence/1";
+const LIMIT: u64 = 80_000_000;
+const USAGE: &str = "palikoi-paper template EVIDENCE.json [--title TITLE] [--author AUTHORS] [--question TEXT]\npalikoi-paper EVIDENCE.json NEW_FOLDER [--manuscript MANUSCRIPT.json] [--format docx|pdf|both] [--title TITLE] [--author AUTHORS] [--question TEXT] [--ai-endpoint http://127.0.0.1:PORT/v1 --model ID]\npalikoi-paper extract-workbook WORKBOOK.xlsx SHEET FIRST_ROW LAST_ROW\npalikoi-paper ask-study http://127.0.0.1:PORT/v1 MODEL < CONTEXT.json";
+
+#[derive(Clone, Copy, Default)]
+enum Output {
+    Docx,
+    Pdf,
+    #[default]
+    Both,
+}
+
+impl Output {
+    fn docx(self) -> bool {
+        !matches!(self, Self::Pdf)
+    }
+    fn pdf(self) -> bool {
+        !matches!(self, Self::Docx)
+    }
+}
+
+#[derive(Default)]
+struct Options {
+    title: Option<String>,
+    author: Option<String>,
+    question: Option<String>,
+    manuscript: Option<PathBuf>,
+    output: Output,
+    ai_endpoint: Option<String>,
+    model: Option<String>,
+}
+
+struct Evidence<'a> {
+    json: Value,
+    project_bytes: &'a str,
+}
+
+impl<'a> Evidence<'a> {
+    fn read(bytes: &'a [u8]) -> Result<Self> {
+        #[derive(Deserialize)]
+        struct Project<'a> {
+            #[serde(borrow)]
+            project: &'a RawValue,
+            #[serde(borrow, default)]
+            study_area: Option<&'a RawValue>,
+        }
+        let project: Project = serde_json::from_slice(bytes)?;
+        let project_bytes = project.project.get();
+        let json: Value = serde_json::from_slice(bytes)?;
+        if text(&json, "/format")? != EVIDENCE_FORMAT
+            || text(&json, "/project/format")? != "mantlume-project/2"
+            || text(&json, "/pinned_project_canonical_sha256")? != digest(project_bytes.as_bytes())
+            || !json["project"]["pack_pins"].is_array()
+        {
+            return Err(
+                "Export verified, content-pinned evidence with palikoi project export-paper."
+                    .into(),
+            );
+        }
+        if let Some(area) = project.study_area
+            && text(&json, "/study_area_sha256")? != digest(area.get().as_bytes())
+        {
+            return Err("The study-area evidence does not match its original digest.".into());
+        }
+        Ok(Self {
+            json,
+            project_bytes,
+        })
+    }
+}
+
+fn text<'a>(value: &'a Value, path: &str) -> Result<&'a str> {
+    value
+        .pointer(path)
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| format!("Missing text at {path}.").into())
+}
+
+fn number(value: &Value, path: &str) -> Result<f64> {
+    value
+        .pointer(path)
+        .and_then(Value::as_f64)
+        .filter(|value| value.is_finite())
+        .ok_or_else(|| format!("Missing finite number at {path}.").into())
+}
+
+fn array<'a>(value: &'a Value, path: &str) -> Result<&'a [Value]> {
+    value
+        .pointer(path)
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .ok_or_else(|| format!("Missing array at {path}.").into())
+}
+
+fn digest(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut digest = String::with_capacity(64);
+    for byte in Sha256::digest(bytes) {
+        let _ = write!(digest, "{byte:02x}");
+    }
+    digest
+}
+
+struct Bundle {
+    path: PathBuf,
+    files: BTreeMap<String, String>,
+    complete: bool,
+}
+
+impl Bundle {
+    fn new(path: PathBuf) -> Result<Self> {
+        fs::create_dir(&path)?;
+        Ok(Self {
+            path,
+            files: BTreeMap::new(),
+            complete: false,
+        })
+    }
+
+    fn write(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+        craft_atomic::write_new(&self.path.join(name), bytes)?;
+        self.files.insert(name.to_owned(), digest(bytes));
+        Ok(())
+    }
+
+    fn finish(mut self, evidence: &Value, ai: Option<Value>) -> Result<()> {
+        let manifest = json!({
+            "format": "mantlume-paper-bundle/1",
+            "exporter": format!("palikoi-paper {}", env!("CARGO_PKG_VERSION")),
+            "craft_libs_revision": CRAFT_REVISION,
+            "mantlume": evidence["generator"],
+            "source_project_canonical_sha256": evidence["source_project_canonical_sha256"],
+            "pinned_project_canonical_sha256": evidence["pinned_project_canonical_sha256"],
+            "study_area_sha256": evidence["study_area_sha256"],
+            "pack_pins": evidence["project"]["pack_pins"],
+            "citation_style": references::STYLE,
+            "ai_draft": ai,
+            "files_sha256": self.files,
+        });
+        self.write("manifest.json", &serde_json::to_vec_pretty(&manifest)?)?;
+        self.complete = true;
+        println!("{}", self.path.display());
+        Ok(())
+    }
+}
+
+impl Drop for Bundle {
+    fn drop(&mut self) {
+        if !self.complete {
+            for name in self.files.keys() {
+                let _ = fs::remove_file(self.path.join(name));
+            }
+            let _ = fs::remove_dir(&self.path);
+        }
+    }
+}
+
+fn options(arguments: &[OsString]) -> Result<Options> {
+    let mut settings = Options::default();
+    let mut pairs = arguments.chunks_exact(2);
+    let mut explicit_format = false;
+    for pair in &mut pairs {
+        if pair[0] == "--manuscript" {
+            if settings
+                .manuscript
+                .replace(PathBuf::from(&pair[1]))
+                .is_some()
+            {
+                return Err("Each option may be specified once.".into());
+            }
+            continue;
+        }
+        if pair[0] == "--format" {
+            if explicit_format {
+                return Err("Each option may be specified once.".into());
+            }
+            explicit_format = true;
+            settings.output = match pair[1].to_str() {
+                Some("docx") => Output::Docx,
+                Some("pdf") => Output::Pdf,
+                Some("both") => Output::Both,
+                _ => return Err("Choose docx, pdf or both.".into()),
+            };
+            continue;
+        }
+        let slot = match pair[0].to_str() {
+            Some("--title") => &mut settings.title,
+            Some("--author") => &mut settings.author,
+            Some("--question") => &mut settings.question,
+            Some("--ai-endpoint") => &mut settings.ai_endpoint,
+            Some("--model") => &mut settings.model,
+            _ => return Err(USAGE.into()),
+        };
+        let value = pair[1]
+            .to_str()
+            .map(str::trim)
+            .filter(|value| {
+                !value.is_empty() && value.len() <= 400 && !value.chars().any(char::is_control)
+            })
+            .ok_or("Supply 1–400 bytes of text for each option.")?;
+        if slot.replace(value.to_string()).is_some() {
+            return Err("Each option may be specified once.".into());
+        }
+    }
+    if !pairs.remainder().is_empty() || settings.ai_endpoint.is_some() != settings.model.is_some() {
+        return Err(USAGE.into());
+    }
+    Ok(settings)
+}
+
+fn evidence_bytes(input: &OsString) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    if input == "-" {
+        io::stdin().take(LIMIT + 1).read_to_end(&mut bytes)?;
+    } else {
+        File::open(input)?.take(LIMIT + 1).read_to_end(&mut bytes)?;
+    }
+    if bytes.len() as u64 > LIMIT {
+        return Err("Choose a paper evidence file of at most 80 MB.".into());
+    }
+    Ok(bytes)
+}
+
+fn run() -> Result<()> {
+    let args = std::env::args_os().skip(1).collect::<Vec<_>>();
+    if args.len() == 1 && matches!(args[0].to_str(), Some("--help" | "-h")) {
+        println!("{USAGE}");
+        return Ok(());
+    }
+    if args.first().is_some_and(|action| action == "ask-study") {
+        let [_, endpoint, model] = args.as_slice() else {
+            return Err(USAGE.into());
+        };
+        return study_assistant::run(
+            endpoint.to_str().ok_or("Enter a local provider URL.")?,
+            model.to_str().ok_or("Enter a local model ID.")?,
+        );
+    }
+    if args
+        .first()
+        .is_some_and(|action| action == "extract-workbook")
+    {
+        let [_, path, sheet, first, last] = args.as_slice() else {
+            return Err(USAGE.into());
+        };
+        let sheet = sheet.to_str().ok_or("Expected a Unicode sheet name.")?;
+        let first = first
+            .to_str()
+            .ok_or("Expected a first row number.")?
+            .parse()?;
+        let last = last
+            .to_str()
+            .ok_or("Expected a last row number.")?
+            .parse()?;
+        let table = workbook::extract(Path::new(path), sheet, first, last)?;
+        let mut out = io::stdout().lock();
+        serde_json::to_writer(&mut out, &table)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+    if let [action, input, args @ ..] = args.as_slice()
+        && action == "template"
+    {
+        let options = options(args)?;
+        let bytes = evidence_bytes(input)?;
+        let evidence = Evidence::read(&bytes)?;
+        let template = layout::template(&evidence.json, &options)?;
+        println!("{}", serde_json::to_string_pretty(&template)?);
+        return Ok(());
+    }
+    let [input, destination, args @ ..] = args.as_slice() else {
+        return Err(USAGE.into());
+    };
+    let options = options(args)?;
+    if let Some(endpoint) = &options.ai_endpoint {
+        draft::loopback(endpoint)?;
+    }
+    let bytes = evidence_bytes(input)?;
+    let evidence = Evidence::read(&bytes)?;
+    let mut directory = std::env::current_dir()?;
+    let mut layout = if let Some(path) = &options.manuscript {
+        let path = fs::canonicalize(path)?;
+        directory = path
+            .parent()
+            .ok_or("The manuscript layout needs a directory.")?
+            .to_owned();
+        let mut bytes = Vec::new();
+        File::open(path)?.take(8_000_001).read_to_end(&mut bytes)?;
+        if bytes.len() > 8_000_000 {
+            return Err("Choose a manuscript layout of at most 8 MB.".into());
+        }
+        serde_json::from_slice::<layout::Manuscript>(&bytes)?
+    } else {
+        layout::template(&evidence.json, &options)?.manuscript
+    };
+    layout.validate(&evidence.json)?;
+    let mut bundle = Bundle::new(Path::new(destination).to_owned())?;
+    bundle.write("evidence.json", &bytes)?;
+    let mut project = evidence.project_bytes.as_bytes().to_vec();
+    project.write_all(b"\n")?;
+    bundle.write("project.json", &project)?;
+    if !evidence.json["study_area"].is_null() {
+        bundle.write(
+            "study-area.json",
+            &serde_json::to_vec_pretty(&evidence.json["study_area"])?,
+        )?;
+    }
+    for (key, name) in [
+        ("trajectory", "trajectory.csv"),
+        ("phases", "phases.csv"),
+        ("components", "components.csv"),
+    ] {
+        if let Some(csv) = evidence.json["tables"][key].as_str() {
+            bundle.write(name, csv.as_bytes())?;
+        }
+    }
+    let graphics = figures::export(&evidence.json, &mut bundle)?;
+    let author_copy = manuscript::write(
+        &evidence.json,
+        &mut layout,
+        &directory,
+        &graphics,
+        options.output,
+        &mut bundle,
+    )?;
+    let prompt = draft::prompt(&author_copy);
+    bundle.write("ai-prompt.txt", prompt.as_bytes())?;
+    let ai = if let (Some(endpoint), Some(model)) = (&options.ai_endpoint, &options.model) {
+        let mut record = json!({"endpoint": endpoint, "model": model,
+                                "prompt_sha256": digest(prompt.as_bytes())});
+        match draft::complete(endpoint, model, &prompt) {
+            Ok(draft) => {
+                bundle.write("ai-draft.txt", draft.as_bytes())?;
+                record["status"] = "author_review_required".into();
+            }
+            Err(error) => {
+                eprintln!("Local drafting did not complete: {error}");
+                record["status"] = "failed".into();
+                record["error"] = error.to_string().into();
+            }
+        }
+        Some(record)
+    } else {
+        None
+    };
+    bundle.finish(&evidence.json, ai)
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("Palikoi Paper: {error}");
+        std::process::exit(1);
+    }
+}

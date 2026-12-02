@@ -55,7 +55,7 @@ export CARGO_TARGET_DIR="$build_dir"
 export PALIKOI_ATLAS_PACKS=/path/to/earth-ontario-grenville
 cargo test --locked --offline -- --nocapture > "$report_dir/cargo-tests.log"
 cargo build --release --locked --offline
-mantlume="$build_dir/release/mantlume"
+mantlume="$build_dir/release/palikoi"
 "$mantlume" project save examples/whetstone-g2-coupled-setup.json "$report_dir/whetstone-g2-project.json"
 "$mantlume" project open "$report_dir/whetstone-g2-project.json" "$report_dir/replay.json"
 python3 tools/validate_coupled_transect.py "$mantlume" "$PALIKOI_ATLAS_PACKS" "$report_dir" "$report_dir/cargo-tests.log"

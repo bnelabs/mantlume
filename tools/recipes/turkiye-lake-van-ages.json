@@ -1,0 +1,27 @@
+{
+  "id": "earth-turkiye-lake-van-ages",
+  "title": "Türkiye · North Lake Van volcanic ages",
+  "version": "1.0.0",
+  "body": "Earth",
+  "layers": [
+    {
+      "id": "volcanic-groundmass-ages",
+      "title": "North Lake Van K–Ar ages",
+      "kind": "points",
+      "path": "lake-van-ages.geojson",
+      "record_schema": "mantlume-geochronology/1",
+      "feature_id_field": "feature_id",
+      "source": "Lebedev, Sharkov, Keskin and Oyan (2010), corrected publication, table on pp. 1550–1551",
+      "source_url": "https://doi.org/10.1134/S1028334X10110309",
+      "source_product": "Doklady Earth Sciences 435 (2010), pp. 1548–1554, publisher PDF SHA-256 48928c61c2970ed21b3531c9c9efe72fcff432a5763fba74c87b9cf109b26bfe",
+      "license": "Local research extract of numerical observations. Copyright in the article and its figures remains with their rights holders.",
+      "coverage": "45 reported specimen locations along the northern shore of Lake Van and adjacent volcanic areas in eastern Türkiye.",
+      "scale": "Reported WGS84 sample coordinates",
+      "description": "Published K–Ar groundmass ages in Ma with reported 2σ uncertainties. The K and radiogenic argon measurements retain 1σ uncertainties and the source units. Positional error is unspecified.",
+      "default_enabled": true,
+      "label_fields": ["label"],
+      "code_fields": ["sample_id"],
+      "color": [255, 201, 126]
+    }
+  ]
+}

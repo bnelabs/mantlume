@@ -1,8 +1,21 @@
+mod atlas_imagery;
 mod diagram_view;
+mod discipline_view;
 mod ffi;
+mod geological_time;
+mod http;
 mod metamorphic_view;
 mod pack_view;
+mod paper_view;
+mod public_catalog;
 mod scene;
+mod study_accessibility;
+mod study_assistant;
+mod study_view;
+mod subsurface_view;
+mod terrain_view;
+mod thin_section;
+mod transect_view;
 mod ui;
 
 use crate::crystal::Crystal;
@@ -10,6 +23,8 @@ use crate::data::{self, Body, FIELD_NOTES, Site};
 use crate::export::{self, Format};
 use crate::geometry::{Camera, Vec3};
 use crate::json::Value;
+use crate::packs::catalog::{DATABASES, PRESETS, Preset};
+use crate::packs::geochronology::DatedSample;
 use crate::packs::{self, Dataset, Pack};
 use crate::raster::Raster;
 use crate::science::{self, Run, Scenario};
@@ -32,25 +47,14 @@ enum Mode {
     Guide,
 }
 
-impl Mode {
-    const ALL: [Self; 4] = [Self::Atlas, Self::Simulation, Self::Crystals, Self::Guide];
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::Atlas => "Atlas",
-            Self::Simulation => "Simulation",
-            Self::Crystals => "Crystals",
-            Self::Guide => "Guide",
-        }
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Theme {
     Imagery,
     Relief,
     Bathymetry,
     Geology,
+    Macrostrat,
+    Aster(atlas_imagery::Aster),
     User,
     Blank,
 }
@@ -66,7 +70,24 @@ enum Layer {
     Structures,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PlateBoundary {
+    Subduction,
+    Ridge,
+    Other,
+}
+
+impl PlateBoundary {
+    fn from_feature(feature_type: &str) -> Self {
+        match feature_type {
+            "gpml:SubductionZone" => Self::Subduction,
+            "gpml:MidOceanRidge" => Self::Ridge,
+            _ => Self::Other,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
 enum Action {
     Mode(Mode),
     Body(Body),
@@ -79,6 +100,11 @@ enum Action {
     Search,
     Plate,
     PlatePlay,
+    PlateAge,
+    PlateSource,
+    PlateDataset,
+    PlateRecords,
+    PlateBoundary(PlateBoundary),
     Simulation,
     Crystal(bool),
     Sketch,
@@ -87,21 +113,30 @@ enum Action {
     Edit,
     Experiment,
     WholeRockExample,
+    AmphiboliteBenchmark,
     MappedExperiment,
     Import,
     OfflineLayers,
+    OnlineImagery,
+    Aster,
     PackRecords(f64, f64),
+    DisciplineRecords,
+    ThinSections,
+    DatedRecord,
+    DatedSamples,
     Export,
     Step(f64),
     Source(&'static str),
     SiteSource,
+    StudyWorkspace,
+    Study(study_view::Action),
     Guide(usize),
 }
 
-#[derive(Clone, Copy)]
 struct Hit {
     rect: Rect,
     action: Action,
+    label: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -109,6 +144,15 @@ enum Selection {
     Site(usize),
     Note(usize),
     Point(f64, f64),
+    Date(DateSelection),
+}
+
+#[derive(Clone, Copy)]
+struct DateSelection {
+    site: crate::experiment::Coordinate,
+    dataset: usize,
+    layer: usize,
+    sample: usize,
 }
 
 const DEFAULT_ORIENTATION: [f64; 2] = [0.89, -0.82];
@@ -119,6 +163,7 @@ struct MappedStudy {
     name: String,
     credit: String,
     request: Value,
+    transect_step: usize,
 }
 
 struct State {
@@ -127,11 +172,12 @@ struct State {
     camera: Camera,
     theme: Theme,
     layers: [bool; 7],
-    imagery: Vec<(Body, Raster)>,
+    imagery: Vec<(Body, Option<Raster>)>,
     land_relief: Option<Raster>,
     sea_relief: Option<Raster>,
     custom: Vec<(Body, Raster, String)>,
     atlas_cache: Option<(AtlasKey, Raster)>,
+    online_imagery: atlas_imagery::OnlineImagery,
     datasets: Vec<Installed>,
     pack_revision: usize,
     boundaries: Vec<Vec<Vec3>>,
@@ -141,6 +187,7 @@ struct State {
     sites: Vec<Site>,
     imports: Vec<Site>,
     selection: Selection,
+    study: study_view::Workspace,
     mapped_study: Option<MappedStudy>,
     run: Run,
     scenario_name: String,
@@ -149,6 +196,9 @@ struct State {
     plate_view: bool,
     plate_age: f64,
     plate_playback: bool,
+    plate_boundaries: [bool; 3],
+    plate_choice: Option<PathBuf>,
+    plate_frame: Option<PlateFrame>,
     crystal: Crystal,
     ion: Crystal,
     show_ion: bool,
@@ -161,12 +211,19 @@ struct State {
     drag: Option<Drag>,
     status: String,
     qa_capture: Option<PathBuf>,
+    qa_site: Option<usize>,
     qa_count: usize,
 }
 
 struct Installed {
     pack: Pack,
     active: Vec<bool>,
+}
+
+struct PlateFrame {
+    manifest: PathBuf,
+    age: u32,
+    snapshot: Result<crate::packs::plate_topology::Snapshot, String>,
 }
 
 impl Installed {
@@ -187,6 +244,7 @@ struct AtlasKey {
     theme: Theme,
     size: [f64; 2],
     geology: bool,
+    reconstruction: bool,
     dragging: bool,
     pack_revision: usize,
 }
@@ -234,11 +292,12 @@ impl State {
             camera: Camera::default(),
             theme: Theme::Imagery,
             layers: [true, false, false, true, true, false, false],
-            imagery: vec![(Body::Earth, decode(Body::Earth.image())?)],
+            imagery: vec![(Body::Earth, Some(decode(&Body::Earth.image()?)?))],
             land_relief: None,
             sea_relief: None,
             custom: Vec::new(),
             atlas_cache: None,
+            online_imagery: atlas_imagery::OnlineImagery::new(),
             datasets,
             pack_revision: 0,
             boundaries: data::boundary_lines(),
@@ -248,6 +307,7 @@ impl State {
             sites,
             imports: Vec::new(),
             selection: Selection::Site(0),
+            study: study_view::Workspace::new(),
             mapped_study: None,
             run: science::simulate(Scenario::default(), 121).map_err(|e| e.to_string())?,
             scenario_name: "Buffered reference water".into(),
@@ -256,6 +316,9 @@ impl State {
             plate_view: false,
             plate_age: 0.,
             plate_playback: false,
+            plate_boundaries: [true; 3],
+            plate_choice: None,
+            plate_frame: None,
             crystal,
             ion,
             show_ion: false,
@@ -267,7 +330,14 @@ impl State {
             bounds: Rect::default(),
             drag: None,
             status,
-            qa_capture: std::env::var_os("MANTLUME_QA_CAPTURE").map(PathBuf::from),
+            qa_capture: std::env::var_os("PALIKOI_QA_CAPTURE")
+                .or_else(|| std::env::var_os("MANTLUME_QA_CAPTURE"))
+                .map(PathBuf::from),
+            qa_site: std::env::var("PALIKOI_QA_SITE")
+                .or_else(|_| std::env::var("MANTLUME_QA_SITE"))
+                .ok()
+                .and_then(|site| site.parse::<usize>().ok())
+                .filter(|&site| site < IMAGERY_SITES.len()),
             qa_count: 0,
         })
     }
@@ -296,6 +366,7 @@ impl State {
         self.theme = Theme::Imagery;
         self.plate_view = false;
         self.plate_playback = false;
+        self.plate_frame = None;
         self.reset_view();
         self.selection = match body {
             Body::Earth => Selection::Site(0),
@@ -359,14 +430,104 @@ impl State {
         }
     }
 
+    fn plate_pack(&self) -> Option<&Pack> {
+        self.datasets
+            .iter()
+            .map(|entry| &entry.pack)
+            .filter(|pack| pack.plate_model.is_some())
+            .max_by_key(|pack| self.plate_choice.as_ref() == Some(&pack.path))
+    }
+
+    fn plate_model(&self) -> Option<&crate::packs::plate_model::Model> {
+        self.plate_pack()?.plate_model.as_ref()
+    }
+
+    fn plate_limits(&self) -> (f64, f64) {
+        self.plate_model().map_or((0.0, 120.0), |model| {
+            let range = model.age_range();
+            (f64::from(*range.start()), f64::from(*range.end()))
+        })
+    }
+
+    fn plate_display_age(&self) -> f64 {
+        let (min, max) = self.plate_limits();
+        let age = self.plate_age.clamp(min, max);
+        if self.plate_model().is_some() {
+            age.round()
+        } else {
+            age
+        }
+    }
+
+    fn set_plate_view(&mut self, view: bool) {
+        self.plate_playback = false;
+        if view && !self.plate_view && self.plate_model().is_some() {
+            self.camera.zoom = self.camera.zoom.min(3.0);
+        }
+        self.plate_view = view;
+        if !view {
+            self.plate_frame = None;
+        }
+    }
+
+    fn update_plate_frame(&mut self) {
+        let Some(pack) = self.plate_pack().filter(|_| self.plate_view) else {
+            self.plate_frame = None;
+            return;
+        };
+        let age = self.plate_display_age() as u32;
+        if self
+            .plate_frame
+            .as_ref()
+            .is_some_and(|frame| frame.age == age && frame.manifest == pack.path)
+        {
+            return;
+        }
+        let snapshot = pack
+            .reconstruction_model()
+            .and_then(|model| model.snapshot(age));
+        self.plate_frame = Some(PlateFrame {
+            manifest: pack.path.clone(),
+            age,
+            snapshot,
+        });
+    }
+
+    fn atlas_projection(&self, bounds: Rect) -> Projection {
+        let frame = if self.plate_view && self.plate_model().is_some() {
+            Rect::new(
+                bounds.x(),
+                bounds.y(),
+                bounds.w(),
+                (bounds.h() - 112.0).max(1.0),
+            )
+        } else {
+            bounds
+        };
+        Projection::new(self.camera, frame)
+    }
+
     fn atlas_image(&mut self, bounds: Rect) -> Option<&Raster> {
         let dragging = self.drag.is_some_and(|drag| drag.moved);
+        let reconstruction = self.plate_view && self.plate_model().is_some();
+        let viewport = self.uses_online_imagery().then_some((
+            self.body,
+            self.camera,
+            bounds,
+            match self.theme {
+                Theme::Macrostrat => Some(atlas_imagery::Provider::Macrostrat),
+                Theme::Aster(product) => Some(atlas_imagery::Provider::Aster(product)),
+                _ => None,
+            },
+        ));
+        self.online_imagery.update(viewport, dragging);
         let key = AtlasKey {
             camera: self.camera,
             body: self.body,
             theme: self.theme,
             size: [bounds.w(), bounds.h()],
-            geology: self.layer(Layer::Lithology),
+            geology: !reconstruction && self.layer(Layer::Lithology),
+            reconstruction,
             dragging,
             pack_revision: self.pack_revision,
         };
@@ -377,12 +538,12 @@ impl State {
         {
             return self.atlas_cache.as_ref().map(|(_, image)| image);
         }
-        if !self.imagery.iter().any(|(body, _)| *body == self.body) {
-            match decode(self.body.image()) {
-                Ok(image) => self.imagery.push((self.body, image)),
+        if !reconstruction && !self.imagery.iter().any(|(body, _)| *body == self.body) {
+            match self.body.image().and_then(|bytes| decode(&bytes)) {
+                Ok(image) => self.imagery.push((self.body, Some(image))),
                 Err(e) => {
                     self.status = e;
-                    return None;
+                    self.imagery.push((self.body, None));
                 }
             }
         }
@@ -392,28 +553,38 @@ impl State {
         if self.theme == Theme::Bathymetry && self.sea_relief.is_none() {
             self.sea_relief = decode(include_bytes!("../../assets/bathymetry.jpg")).ok();
         }
-        let base = match self.theme {
-            Theme::Relief => self.land_relief.as_ref(),
-            Theme::Bathymetry => self.sea_relief.as_ref(),
-            Theme::User => self
-                .custom
-                .iter()
-                .find(|(body, _, _)| *body == self.body)
-                .map(|(_, image, _)| image),
-            Theme::Blank => None,
-            Theme::Imagery | Theme::Geology => self
-                .imagery
-                .iter()
-                .find(|(body, _)| *body == self.body)
-                .map(|(_, image)| image),
+        let base = if reconstruction {
+            None
+        } else {
+            match self.theme {
+                Theme::Imagery | Theme::Macrostrat | Theme::Aster(_)
+                    if self.uses_local_site_map() =>
+                {
+                    None
+                }
+                Theme::Relief => self.land_relief.as_ref(),
+                Theme::Bathymetry => self.sea_relief.as_ref(),
+                Theme::User => self
+                    .custom
+                    .iter()
+                    .find(|(body, _, _)| *body == self.body)
+                    .map(|(_, image, _)| image),
+                Theme::Blank => None,
+                Theme::Imagery | Theme::Geology | Theme::Macrostrat | Theme::Aster(_) => self
+                    .imagery
+                    .iter()
+                    .find(|(body, _)| *body == self.body)
+                    .and_then(|(_, image)| image.as_ref()),
+            }
         };
-        let geology = if self.theme == Theme::Geology {
+        let geology = if !reconstruction && self.theme == Theme::Geology {
             self.body.geology()
         } else {
             None
         };
         let mut elevation = self
             .active_layers()
+            .filter(|_| !reconstruction)
             .filter_map(|layer| match &layer.dataset {
                 Dataset::Grid(grid) => Some(grid),
                 _ => None,
@@ -422,19 +593,75 @@ impl State {
         elevation.sort_by_key(|grid| grid.regional());
         let image = scene::globe(
             bounds,
-            Projection::new(self.camera, bounds),
+            self.atlas_projection(bounds),
             self.body,
             scene::GlobeLayers {
                 base,
+                imagery: self
+                    .online_imagery
+                    .frame
+                    .as_ref()
+                    .filter(|_| !reconstruction),
                 geology,
                 lithology: key.geology,
-                ocean_color: self.theme == Theme::Imagery,
+                ocean_color: self.theme == Theme::Imagery && !reconstruction,
                 height: &elevation,
             },
             dragging,
         );
         self.atlas_cache = Some((key, image));
         self.atlas_cache.as_ref().map(|(_, image)| image)
+    }
+
+    fn surface_credit(&self) -> &'static str {
+        if self
+            .imagery
+            .iter()
+            .any(|(body, image)| *body == self.body && image.is_none())
+        {
+            "Reference sphere · local surface imagery unavailable"
+        } else {
+            self.body.credit()
+        }
+    }
+
+    fn uses_online_imagery(&self) -> bool {
+        self.mode == Mode::Atlas
+            && matches!(
+                self.theme,
+                Theme::Imagery | Theme::Macrostrat | Theme::Aster(_)
+            )
+            && !self.plate_view
+    }
+
+    fn uses_local_site_map(&self) -> bool {
+        self.uses_online_imagery()
+            && !self.study.open
+            && self.camera.zoom >= 12.0
+            && (self.online_imagery.frame.is_none() || matches!(self.theme, Theme::Aster(_)))
+    }
+
+    fn zoom_atlas(&mut self, factor: f64) {
+        if self.plate_view && self.plate_model().is_some() {
+            self.camera.zoom = (self.camera.zoom * factor).clamp(0.72, 12.0);
+        } else if self.uses_online_imagery() && self.online_imagery.enabled {
+            let maximum = atlas_imagery::maximum_zoom(self.body, self.camera);
+            self.camera.zoom = (self.camera.zoom * factor).clamp(0.72, maximum);
+        } else {
+            self.camera.zoom(factor);
+        }
+    }
+
+    fn center_imagery_site(&mut self, latitude: f64, longitude: f64, minimum_zoom: f64) {
+        self.center(latitude, longitude);
+        if self.uses_online_imagery() {
+            let maximum = if self.online_imagery.enabled {
+                atlas_imagery::maximum_zoom(self.body, self.camera)
+            } else {
+                2500.0
+            };
+            self.camera.zoom = self.camera.zoom.clamp(minimum_zoom.min(maximum), maximum);
+        }
     }
 
     fn active_layers(&self) -> impl Iterator<Item = &packs::Layer> {
@@ -445,7 +672,56 @@ impl State {
             .filter_map(|(layer, &active)| active.then_some(layer))
     }
 
+    fn dated_samples(&self) -> impl Iterator<Item = (DateSelection, &packs::Layer, &DatedSample)> {
+        self.datasets
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item.pack.body == self.body)
+            .flat_map(|(dataset, item)| {
+                item.pack
+                    .layers
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| item.active[*index])
+                    .flat_map(move |(index, layer)| {
+                        layer
+                            .dated_samples
+                            .iter()
+                            .enumerate()
+                            .map(move |(sample, value)| {
+                                (
+                                    DateSelection {
+                                        site: value.site,
+                                        dataset,
+                                        layer: index,
+                                        sample,
+                                    },
+                                    layer,
+                                    value,
+                                )
+                            })
+                    })
+            })
+    }
+
+    fn selected_date(&self) -> Option<(&packs::Layer, &DatedSample)> {
+        match self.selection {
+            Selection::Date(date) => {
+                let layer = &self.datasets[date.dataset].pack.layers[date.layer];
+                Some((layer, &layer.dated_samples[date.sample]))
+            }
+            Selection::Point(lat, lon) => self.dated_samples().find_map(|(_, layer, sample)| {
+                ((sample.site.lat - lat).abs() < 1e-8 && (sample.site.lon - lon).abs() < 1e-8)
+                    .then_some((layer, sample))
+            }),
+            _ => None,
+        }
+    }
+
     fn rebuild_pack_view(&mut self) {
+        if let Selection::Date(date) = self.selection {
+            self.selection = Selection::Point(date.site.lat, date.site.lon);
+        }
         self.pack_revision = self.pack_revision.wrapping_add(1);
         self.atlas_cache = None;
     }
@@ -472,6 +748,25 @@ impl State {
         })
     }
 
+    fn layout(&self) -> ui::Layout {
+        ui::Layout::for_state(self, self.bounds)
+    }
+
+    fn selected_coordinate(&self) -> crate::experiment::Coordinate {
+        use crate::experiment::Coordinate;
+        let (lat, lon) = match self.selection {
+            Selection::Point(lat, lon) => (lat, lon),
+            Selection::Date(date) => return date.site,
+            Selection::Note(index) => (FIELD_NOTES[index].latitude, FIELD_NOTES[index].longitude),
+            Selection::Site(_) => self
+                .selection_site()
+                .map_or((self.camera.latitude, self.camera.longitude), |site| {
+                    (site.latitude, site.longitude)
+                }),
+        };
+        Coordinate { lat, lon }
+    }
+
     fn catalog_points(&self, region: Rect) -> Vec<(usize, &Site, Point)> {
         let map = Projection::new(self.camera, region);
         let show_catalog = self.layer(Layer::Catalog);
@@ -490,12 +785,39 @@ impl State {
     }
 
     fn select_at(&mut self, point: Point) {
-        let region = ui::Layout::new(self.bounds).middle;
+        let region = self.layout().middle;
         let map = Projection::new(self.camera, region);
         let (x, y) = map.locate(point);
         let Some(hit) = self.camera.unproject(x, y) else {
             return;
         };
+        if self.study.open {
+            let (lat, lon) = hit.geo();
+            let site = study_view::map_pick(
+                self,
+                point,
+                crate::experiment::Coordinate { lat, lon },
+                region,
+            );
+            self.selection = Selection::Point(site.lat, site.lon);
+            return;
+        }
+        if !self.plate_view && self.camera.zoom >= 7.0 {
+            let sample = self
+                .dated_samples()
+                .filter_map(|(selection, _, sample)| {
+                    let site = sample.site;
+                    let marker = map.project(Vec3::from_geo(site.lat, site.lon))?;
+                    Some((selection, distance(marker, point)))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((selection, pixels)) = sample
+                && pixels < 7.0
+            {
+                self.selection = Selection::Date(selection);
+                return;
+            }
+        }
         if self.layer(Layer::Notes)
             && let Some(index) = FIELD_NOTES.iter().position(|note| {
                 note.body == self.body
@@ -547,6 +869,7 @@ extern "C" fn should_terminate(_: Obj, _: Sel, _: Obj) -> bool {
 extern "C" fn draw(view: Obj, _: Sel, _: Rect) {
     let bounds = unsafe { view_bounds(view) };
     with_state(|state| ui::draw(state, &ffi::Painter::current(), bounds));
+    study_accessibility::synchronize(view);
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -596,11 +919,14 @@ fn scrub(state: &mut State, point: Point) {
     if let Some(hit) = state
         .hits
         .iter()
-        .find(|h| matches!(h.action, Action::Scrub))
+        .filter(|h| matches!(h.action, Action::Scrub))
+        .find(|h| h.rect.contains(state.drag.map_or(point, |drag| drag.start)))
     {
         let t = ((point.x - hit.rect.x()) / hit.rect.w()).clamp(0., 1.);
         if state.mode == Mode::Atlas {
-            state.plate_age = t * 120.;
+            let (first, last) = state.plate_limits();
+            state.plate_age = first + t * (last - first);
+            state.plate_age = state.plate_display_age();
             state.plate_playback = false;
         } else {
             state.run_index = (t * (state.run.points.len() - 1) as f64).round() as usize;
@@ -614,7 +940,7 @@ extern "C" fn mouse_drag(view: Obj, _: Sel, event: Obj) {
     with_state(|state| {
         let Some(mut drag) = state.drag else { return };
         drag.moved |= distance(drag.start, point) > 3.;
-        let region = ui::Layout::new(state.bounds).middle;
+        let region = state.layout().middle;
         let slider = state
             .hits
             .iter()
@@ -627,10 +953,10 @@ extern "C" fn mouse_drag(view: Obj, _: Sel, event: Obj) {
         {
             let (dx, dy) = (point.x - drag.last.x, point.y - drag.last.y);
             match state.mode {
-                Mode::Atlas => {
+                Mode::Atlas if !state.study.open || !state.study.section => {
                     state
                         .camera
-                        .rotate(dx, dy, Projection::new(state.camera, region).radius)
+                        .rotate(dx, dy, state.atlas_projection(region).radius)
                 }
                 Mode::Crystals => {
                     state.orientation[0] += dx * 0.013;
@@ -654,7 +980,11 @@ extern "C" fn mouse_up(view: Obj, _: Sel, event: Obj) {
         if let Some(hit) = state.hits.iter().rev().find(|hit| hit.rect.contains(point)) {
             return Some(hit.action);
         }
-        if state.mode == Mode::Atlas && ui::Layout::new(state.bounds).middle.contains(point) {
+        if state.mode == Mode::Atlas
+            && !state.plate_view
+            && (!state.study.open || !state.study.section)
+            && state.layout().middle.contains(point)
+        {
             state.select_at(point);
         }
         None
@@ -669,10 +999,12 @@ extern "C" fn scroll(view: Obj, _: Sel, event: Obj) {
     let point = mouse_point(view, event);
     let delta = unsafe { send!(event, "scrollingDeltaY" => f64) };
     with_state(|state| {
-        if ui::Layout::new(state.bounds).middle.contains(point) {
+        if state.layout().middle.contains(point) {
             let factor = (delta * 0.013).clamp(-0.20, 0.20).exp();
             match state.mode {
-                Mode::Atlas => state.camera.zoom(factor),
+                Mode::Atlas if !state.study.open || !state.study.section => {
+                    state.zoom_atlas(factor)
+                }
                 Mode::Crystals => {
                     state.crystal_zoom = (state.crystal_zoom * factor).clamp(0.45, 3.2)
                 }
@@ -685,11 +1017,15 @@ extern "C" fn scroll(view: Obj, _: Sel, event: Obj) {
 
 extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
     let key = unsafe { rust_string(send!(event, "charactersIgnoringModifiers" => Obj)) };
+    if study_accessibility::keyboard(view, event, &key) {
+        return;
+    }
     let action = match key.as_str() {
         "1" => Action::Mode(Mode::Atlas),
         "2" => Action::Mode(Mode::Simulation),
         "3" => Action::Mode(Mode::Crystals),
         "4" => Action::Mode(Mode::Guide),
+        "s" | "S" => Action::StudyWorkspace,
         "+" | "=" => Action::Zoom(1.27),
         "-" => Action::Zoom(1. / 1.27),
         "0" => Action::Reset,
@@ -708,9 +1044,20 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
 
 fn perform(view: Obj, action: Action) {
     match action {
+        Action::StudyWorkspace => with_state(study_view::open),
+        Action::Study(action) => study_view::perform(action),
         Action::Import => import(),
-        Action::OfflineLayers => offline_layers(),
+        Action::OfflineLayers => data_sources(),
+        Action::PlateAge => choose_plate_age(),
+        Action::PlateSource => choose_plate_model(),
+        Action::PlateDataset => plate_dataset(),
+        Action::PlateRecords => plate_records(),
         Action::PackRecords(lat, lon) => pack_records(lat, lon),
+        Action::DisciplineRecords => discipline_view::open(),
+        Action::ThinSections => thin_section::browse(),
+        Action::Aster => browse_aster(),
+        Action::DatedRecord => dated_record(),
+        Action::DatedSamples => browse_dated_samples(),
         Action::Export => export(),
         Action::Locate => locate(),
         Action::Search => search(),
@@ -720,11 +1067,34 @@ fn perform(view: Obj, action: Action) {
             Ok(request) => edit_experiment(request),
             Err(err) => experiment_notice("Open experiment", &err),
         },
+        Action::AmphiboliteBenchmark => {
+            let benchmark = crate::json::parse(crate::metabasite::HELD_OUT_EXAMPLE)
+                .and_then(|request| crate::metabasite::run(&request, &[]));
+            match benchmark {
+                Ok(result) => present_experiment(&result),
+                Err(error) => experiment_notice("Amphibolite capsule benchmark", &error),
+            }
+        }
         Action::MappedExperiment => {
             if let Some(request) =
                 with_state(|state| state.selected_study().map(|study| study.request.clone()))
             {
-                edit_experiment(request);
+                if request.get("format").and_then(Value::text)
+                    == Some(crate::metapelite::coupled::FORMAT)
+                {
+                    let replay = with_state(|state| {
+                        crate::experiment::run(
+                            &request,
+                            state.datasets.iter().map(|item| &item.pack),
+                        )
+                    });
+                    match replay {
+                        Ok(result) => present_experiment(&result),
+                        Err(error) => experiment_notice("Review coupled transect", &error),
+                    }
+                } else {
+                    edit_experiment(request);
+                }
             }
         }
         Action::Source(url) => open_source(url),
@@ -739,6 +1109,7 @@ fn perform(view: Obj, action: Action) {
             match action {
                 Action::Mode(mode) => {
                     state.mode = mode;
+                    state.study.open = false;
                     state.playback = false;
                     state.plate_playback = false;
                 }
@@ -751,6 +1122,10 @@ fn perform(view: Obj, action: Action) {
                     }
                 }
                 Action::Layer(layer) => state.layers[layer as usize] = !state.layer(layer),
+                Action::OnlineImagery => {
+                    state.online_imagery.toggle();
+                    state.atlas_cache = None;
+                }
                 Action::Note(index) => {
                     let note = &FIELD_NOTES[index];
                     state.selection = Selection::Note(index);
@@ -758,7 +1133,7 @@ fn perform(view: Obj, action: Action) {
                     state.layers[Layer::Notes as usize] = true;
                 }
                 Action::Zoom(by) => match state.mode {
-                    Mode::Atlas => state.camera.zoom(by),
+                    Mode::Atlas => state.zoom_atlas(by),
                     Mode::Crystals => {
                         state.crystal_zoom = (state.crystal_zoom * by).clamp(0.45, 3.2)
                     }
@@ -774,15 +1149,21 @@ fn perform(view: Obj, action: Action) {
                     state.mode = Mode::Guide;
                 }
                 Action::Plate => {
-                    state.plate_view = !state.plate_view;
-                    state.plate_playback = false;
+                    state.set_plate_view(!state.plate_view);
                 }
                 Action::PlatePlay if state.body == Body::Earth => {
-                    state.plate_view = true;
-                    state.plate_playback = !state.plate_playback;
-                    if state.plate_age >= 120. {
-                        state.plate_age = 0.;
+                    if !state.plate_view {
+                        state.set_plate_view(true);
                     }
+                    state.plate_playback = !state.plate_playback;
+                    let (first, last) = state.plate_limits();
+                    state.plate_age = state.plate_age.clamp(first, last);
+                    if state.plate_playback && state.plate_age >= last {
+                        state.plate_age = first;
+                    }
+                }
+                Action::PlateBoundary(kind) => {
+                    state.plate_boundaries[kind as usize] = !state.plate_boundaries[kind as usize];
                 }
                 Action::Simulation => {
                     if let Some(site) = state.selection_site()
@@ -846,6 +1227,105 @@ fn text_input(title: &str, message: &str, initial: &str) -> Option<String> {
     }
 }
 
+fn choose_plate_age() {
+    let (age, min, max, whole) = with_state(|state| {
+        let (min, max) = state.plate_limits();
+        (
+            state.plate_display_age(),
+            min,
+            max,
+            state.plate_model().is_some(),
+        )
+    });
+    let instruction = if whole {
+        "Enter a whole age"
+    } else {
+        "Enter an age"
+    };
+    let message = format!("{instruction} between {min} and {max} Ma.");
+    let Some(value) = text_input("Reconstruction age", &message, &age.to_string()) else {
+        return;
+    };
+    match value.trim().replace(',', ".").parse::<f64>() {
+        Ok(age) if (min..=max).contains(&age) && (!whole || age.fract() == 0.0) => {
+            with_state(|state| {
+                state.plate_age = age;
+                state.plate_playback = false;
+                state.status.clear();
+            });
+        }
+        _ => experiment_notice("Reconstruction age", &message),
+    }
+}
+
+fn choose_plate_model() {
+    let (manifests, labels) = with_state(|state| {
+        let active = state.plate_pack();
+        state
+            .datasets
+            .iter()
+            .map(|entry| &entry.pack)
+            .filter(|pack| pack.plate_model.is_some())
+            .map(|pack| {
+                let mark = if active.is_some_and(|current| current.path == pack.path) {
+                    "✓ "
+                } else {
+                    ""
+                };
+                (
+                    pack.path.clone(),
+                    format!("{mark}{} · {}", pack.title, pack.version),
+                )
+            })
+            .unzip::<_, _, Vec<_>, Vec<_>>()
+    });
+    let Some(index) = choose(
+        "Plate models",
+        "Select a model installed in the offline atlas.",
+        &labels,
+    ) else {
+        return;
+    };
+    with_state(|state| {
+        state.plate_choice = Some(manifests[index].clone());
+        state.plate_age = state.plate_display_age();
+        state.plate_playback = false;
+        state.status.clear();
+    });
+}
+
+fn plate_dataset() {
+    let source = with_state(|state| {
+        state
+            .plate_model()
+            .and_then(|model| model.metadata().get("source_url"))
+            .and_then(Value::text)
+            .map(str::to_owned)
+    });
+    if let Some(source) = source {
+        open_source(&source);
+    }
+}
+
+fn plate_records() {
+    let result = with_state(|state| {
+        let pack = state
+            .plate_pack()
+            .ok_or("Install an Earth plate reconstruction pack.")?;
+        let age = state.plate_display_age() as u32;
+        pack.reconstruction_model()?
+            .topology_report(age, false, pack.content_pin())
+    });
+    match result {
+        Ok(report) => show_source_records(
+            "Plate frame provenance",
+            "Model, source checksums, age and independently measured geometry totals",
+            &report.encode_pretty(),
+        ),
+        Err(error) => experiment_notice("Plate frame provenance", &error),
+    }
+}
+
 fn alert(title: &str, message: &str) -> Obj {
     unsafe {
         let alert = send!(allocation(class(c"NSAlert")), "init" => Obj);
@@ -864,20 +1344,31 @@ fn locate() {
     });
     let Some(entry) = text_input(
         "Go to coordinates",
-        "Enter latitude and east longitude in decimal degrees, separated by a comma.",
+        "Enter latitude and east longitude. Use 26.13, 3.63 or 26,13; 3,63 for decimal commas.",
         &initial,
     ) else {
         return;
     };
-    let point = entry
-        .split_once(',')
-        .and_then(|(a, b)| Some((a.trim().parse::<f64>().ok()?, b.trim().parse::<f64>().ok()?)));
+    let point = if let Some((a, b)) = entry.split_once(';') {
+        let decimal = if entry.contains(',') { ',' } else { '.' };
+        crate::packs::age_table::number(a, decimal).zip(crate::packs::age_table::number(b, decimal))
+    } else {
+        entry.split_once(',').and_then(|(a, b)| {
+            a.trim()
+                .parse::<f64>()
+                .ok()
+                .zip(b.trim().parse::<f64>().ok())
+        })
+    };
     with_state(|state| {
         if let Some((lat, lon)) = point
             .filter(|(lat, lon)| (-90.0..=90.0).contains(lat) && (-180.0..=180.0).contains(lon))
         {
-            state.selection = Selection::Point(lat, lon);
-            state.center(lat, lon);
+            if !state.plate_view || state.plate_model().is_none() {
+                state.selection = Selection::Point(lat, lon);
+            }
+            state.study.section = false;
+            state.center_imagery_site(lat, lon, 35.0);
             state.status.clear();
         } else {
             state.status = "Enter latitude within ±90° and longitude within ±180°.".into();
@@ -924,8 +1415,8 @@ fn search() {
         let (index, _, lat, lon) = &items[i];
         with_state(|state| {
             state.selection = Selection::Site(*index);
-            state.center(*lat, *lon);
             state.mode = Mode::Atlas;
+            state.center_imagery_site(*lat, *lon, 35.0);
             state.status.clear();
         });
     }
@@ -988,32 +1479,44 @@ fn import() {
         .to_ascii_lowercase();
     let body = with_state(|s| s.body);
     if path.is_dir() || path.file_name().is_some_and(|name| name == "manifest.json") {
-        let loaded = Pack::open(&path);
-        with_state(|state| match loaded {
-            Ok(pack) => {
-                let title = pack.title.clone();
-                let body = pack.body;
-                state
-                    .datasets
-                    .retain(|old| old.pack.id != pack.id || old.pack.body != body);
-                state.datasets.push(Installed::new(pack));
-                state.choose_body(body);
-                state.mode = Mode::Atlas;
-                state.rebuild_pack_view();
-                state.status = format!("Loaded {title}");
-                state.remember_packs();
-            }
-            Err(e) => state.status = e,
-        });
+        match Pack::open(&path) {
+            Ok(pack) => install_atlas_pack(pack, None),
+            Err(error) => with_state(|state| state.status = error),
+        }
     } else if extension == "json" {
         let result = crate::project::read(&path).and_then(|saved| {
             with_state(|state| {
                 let installed: Vec<_> = state.datasets.iter().map(|item| &item.pack).collect();
-                crate::project::reopen(&saved, &installed)
+                if matches!(
+                    saved.get("format").and_then(Value::text),
+                    Some(crate::project::study::RECEIPT | crate::project::study::OBSERVATIONS)
+                ) {
+                    crate::project::study::replay(&saved, &installed)
+                } else {
+                    crate::project::reopen(&saved, &installed)
+                }
             })
         });
         match result {
             Ok(document) => {
+                if document.get("format").and_then(Value::text)
+                    == Some(crate::project::study::OBSERVATIONS)
+                {
+                    if let Err(error) =
+                        with_state(|state| study_view::restore_observations(state, &document))
+                    {
+                        experiment_notice("Open study observations", &error);
+                    }
+                    return;
+                }
+                if let Some(project) = document.get("original_project") {
+                    let result = review_project(project, false);
+                    match result {
+                        Ok(()) => with_state(|state| study_view::restore(state, document)),
+                        Err(error) => experiment_notice("Open study", &error),
+                    }
+                    return;
+                }
                 if let Err(error) = review_project(&document, false) {
                     experiment_notice("Open project", &error);
                 }
@@ -1085,8 +1588,778 @@ fn import() {
     }
 }
 
+fn install_atlas_pack(pack: Pack, preset: Option<&Preset>) {
+    with_state(|state| {
+        let title = pack.title.clone();
+        let body = pack.body;
+        let model = pack.plate_model.as_ref().map(|_| pack.path.clone());
+        if model.is_some() {
+            state.plate_frame = None;
+        }
+        state
+            .datasets
+            .retain(|old| old.pack.id != pack.id || old.pack.body != body);
+        state.datasets.push(Installed::new(pack));
+        if let Some(preset) = preset {
+            focus_source(state, preset);
+        } else {
+            state.choose_body(body);
+            state.mode = Mode::Atlas;
+            state.rebuild_pack_view();
+            if let Some(model) = model {
+                state.plate_choice = Some(model);
+                state.set_plate_view(true);
+            }
+        }
+        state.status = format!("Added {title}");
+        state.remember_packs();
+    });
+}
+
+fn focus_source(state: &mut State, preset: &Preset) {
+    let (lat, lon, zoom) = preset.view;
+    state.choose_body(preset.body);
+    state.center(lat, lon);
+    state.camera.zoom = zoom;
+    state.selection = Selection::Point(lat, lon);
+    state.mode = Mode::Atlas;
+    let model = state
+        .datasets
+        .iter()
+        .find(|entry| entry.pack.id == preset.id && entry.pack.plate_model.is_some())
+        .map(|entry| entry.pack.path.clone());
+    if let Some(model) = model {
+        state.plate_choice = Some(model);
+        state.set_plate_view(true);
+    } else {
+        state.set_plate_view(false);
+    }
+    state.rebuild_pack_view();
+    state.status = format!("{} · {} · {}", preset.name, preset.scale, preset.publisher);
+}
+
+fn add_atlas_pack(preset: Option<&Preset>) {
+    let _pool = Pool::new();
+    let panel = unsafe {
+        let panel = send!(class(c"NSOpenPanel"), "openPanel" => Obj);
+        send!(panel, "setTitle:" => (), string("Add data source") => Obj);
+        let message = preset.map_or_else(
+            || "Choose an extracted Palikoi atlas pack folder or its manifest.json.".to_owned(),
+            |source| {
+                format!(
+                    "Choose the extracted {} pack or its manifest.json.",
+                    source.name
+                )
+            },
+        );
+        send!(panel, "setMessage:" => (), string(&message) => Obj);
+        send!(panel, "setPrompt:" => (), string("Add source") => Obj);
+        send!(panel, "setCanChooseDirectories:" => (), true => bool);
+        let formats = send!(class(c"NSArray"), "arrayWithObject:" => Obj, string("json") => Obj);
+        send!(panel, "setAllowedFileTypes:" => (), formats => Obj);
+        panel
+    };
+    if let Some(path) = panel_path(panel) {
+        let pack = match preset {
+            Some(source) => source.open(&path),
+            None => Pack::open(&path),
+        };
+        match pack {
+            Ok(pack) => install_atlas_pack(pack, preset),
+            Err(error) => experiment_notice("Add data source", &error),
+        }
+    }
+}
+
+fn browse_atlas_sources() {
+    let installed = with_state(|state| {
+        PRESETS
+            .iter()
+            .map(|source| {
+                state
+                    .datasets
+                    .iter()
+                    .any(|dataset| dataset.pack.id == source.id && dataset.pack.body == source.body)
+            })
+            .collect::<Vec<_>>()
+    });
+    let labels = PRESETS
+        .iter()
+        .zip(&installed)
+        .map(|(source, &installed)| {
+            let mark = if installed { "✓  " } else { "" };
+            format!("{mark}{} · {}", source.name, source.scale)
+        })
+        .collect::<Vec<_>>();
+    let Some(index) = choose(
+        "Source catalog",
+        "Choose a survey, terrain product, or mission pack to view its coverage and add it to the offline atlas.",
+        &labels,
+    ) else {
+        return;
+    };
+    browse_atlas_preset(&PRESETS[index]);
+}
+
+fn browse_atlas_preset(source: &Preset) {
+    let bundled = source.id == packs::subsurface::PACK_ID;
+    let is_installed = with_state(|state| {
+        state
+            .datasets
+            .iter()
+            .any(|item| item.pack.id == source.id && item.pack.body == source.body)
+    });
+    let mut options = vec![
+        if is_installed {
+            "Show coverage on map"
+        } else if bundled {
+            "Add bundled observations…"
+        } else {
+            "Add extracted pack…"
+        }
+        .into(),
+        "Open publisher page ↗".into(),
+    ];
+    if source.release_url.is_some() {
+        options.push("Open pack download page ↗".into());
+    } else if bundled && is_installed {
+        options.push("Open subsurface section…".into());
+    }
+    let availability = match (is_installed, source.release_url) {
+        (true, _) => "Installed in this atlas.",
+        (false, None) if bundled => {
+            "The six cited PANGAEA tables are bundled and can be added offline."
+        }
+        (false, Some(_)) => "Download the prepared pack, extract it, then add its local folder.",
+        (false, None) => {
+            "Choose a prepared Palikoi pack. The source recipe uses the publisher's archive."
+        }
+    };
+    let message = format!(
+        "{} · {}\n{}\n\n{}\n\n{availability}",
+        source.body.name(),
+        source.scale,
+        source.publisher,
+        source.coverage
+    );
+    match choose(source.name, &message, &options) {
+        Some(0) if is_installed => with_state(|state| focus_source(state, source)),
+        Some(0) if bundled => {
+            if let Err(error) = install_iodp313() {
+                experiment_notice("Add New Jersey boreholes", &error);
+            }
+        }
+        Some(0) => add_atlas_pack(Some(source)),
+        Some(1) => open_source(source.source_url),
+        Some(2) => {
+            if let Some(url) = source.release_url {
+                open_source(url);
+            } else if bundled && let Err(error) = subsurface_view::from_atlas() {
+                experiment_notice("Subsurface section", &error);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn install_iodp313() -> Result<bool, String> {
+    let preset = PRESETS
+        .iter()
+        .find(|item| item.id == packs::subsurface::PACK_ID)
+        .expect("bundled Expedition 313 preset");
+    let panel = unsafe {
+        let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
+        send!(panel, "setTitle:" => (), string("Save New Jersey boreholes as an atlas pack") => Obj);
+        send!(panel, "setNameFieldStringValue:" => (), string(preset.id) => Obj);
+        panel
+    };
+    let Some(destination) = panel_path(panel) else {
+        return Ok(false);
+    };
+    install_atlas_pack(packs::subsurface::install(&destination)?, Some(preset));
+    Ok(true)
+}
+
+fn data_sources() {
+    let options = [
+        "Browse atlas packs…",
+        "Browse public databases…",
+        "Explore planetary imagery…",
+        "Search literature and cited measurements…",
+        "Add local pack…",
+        "Import a dated sample table…",
+        "Manage layers…",
+        "Terrain section…",
+        "Subsurface section…",
+    ]
+    .map(String::from);
+    match choose(
+        "Data sources",
+        "Choose a source or work with installed data.",
+        &options,
+    ) {
+        Some(0) => browse_atlas_sources(),
+        Some(1) => browse_public_databases(),
+        Some(2) => browse_planetary_imagery(),
+        Some(3) => browse_literature(),
+        Some(4) => add_atlas_pack(None),
+        Some(5) => import_age_table(),
+        Some(6) => offline_layers(),
+        Some(7) => {
+            if let Err(error) = terrain_view::from_atlas() {
+                experiment_notice("Terrain section", &error);
+            }
+        }
+        Some(8) => {
+            if let Err(error) = subsurface_view::from_atlas() {
+                experiment_notice("Subsurface section", &error);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn browse_aster() {
+    use atlas_imagery::Aster;
+    let products = Aster::PRODUCTS;
+    let names = products.map(|product| product.name().into());
+    let Some(index) = choose(
+        "Australian ASTER mineral groups",
+        "Select a National ASTER spectral indicator. Open the layer legend from the map for its color interpretation.",
+        &names,
+    ) else {
+        return;
+    };
+    with_state(|state| {
+        state.choose_body(Body::Earth);
+        state.set_plate_view(false);
+        state.theme = Theme::Aster(products[index]);
+        if !Aster::covers(state.camera.latitude, state.camera.longitude) || state.camera.zoom < 4.0
+        {
+            state.center_imagery_site(-20.725, 139.52, 125.0);
+            state.selection = Selection::Point(-20.725, 139.52);
+        }
+        state.rebuild_pack_view();
+    });
+}
+
+fn browse_literature() {
+    use crate::packs::literature::{array, field_text, keskin, keskin_report, search};
+    let levels = [
+        "Search screened papers by author, title or DOI…",
+        "Türkiye · Erzurum–Kars · Keskin K–Ar measurements…",
+        "Türkiye · North Lake Van · Dated specimen map pack…",
+        "Global zircon literature · Dated specimen map pack…",
+        "Browse and search ranked researchers…",
+        "Mexico · Nevado de Toluca · Whole-rock assays and mixing…",
+        "Browse and search cited datasets…",
+    ]
+    .map(String::from);
+    match choose(
+        "Literature and observations",
+        "Choose a bibliography search or a cited data collection.",
+        &levels,
+    ) {
+        Some(0) => {
+            let Some(query) = text_input(
+                "Find a paper",
+                "Enter an indexed author, title or DOI. Leave blank for archive matches and linked data products.",
+                "",
+            ) else {
+                return;
+            };
+            let results = search(&query);
+            if results.is_empty() {
+                experiment_notice(
+                    "Find a paper",
+                    "No papers matched the query in the frozen screen.",
+                );
+                return;
+            }
+            let names = results
+                .iter()
+                .map(|item| {
+                    let paper = item.get("paper").expect("screened paper");
+                    field_text(paper, "title").to_owned()
+                })
+                .collect::<Vec<_>>();
+            let Some(index) = choose_literature_row("Screened papers", &names) else {
+                return;
+            };
+            let item = &results[index];
+            show_literature_paper(item);
+        }
+        Some(1) => {
+            let study = match keskin() {
+                Ok(study) => study,
+                Err(error) => {
+                    experiment_notice("Cited K–Ar observations", &error);
+                    return;
+                }
+            };
+            let rows = array(study, "records");
+            let labels = rows
+                .iter()
+                .map(|row| {
+                    let numbers = row.get("source_values").expect("reported measurement");
+                    format!(
+                        "{} · {} ± {} Ma (1σ) · {}",
+                        field_text(row, "sample_id"),
+                        field_text(numbers, "age_ma"),
+                        field_text(numbers, "age_error_1sigma_ma"),
+                        field_text(row, "reported_locality")
+                    )
+                })
+                .collect::<Vec<_>>();
+            if let Some(index) = choose(
+                field_text(study, "title"),
+                field_text(study, "coordinate_status"),
+                &labels,
+            ) {
+                let id = field_text(&rows[index], "sample_id");
+                match keskin_report(Some(id)) {
+                    Ok(data) => show_source_records(
+                        "Cited K–Ar observation and Earth timescale",
+                        &labels[index],
+                        &data.encode_pretty(),
+                    ),
+                    Err(error) => experiment_notice("Read K–Ar observation", &error),
+                }
+            }
+        }
+        Some(index @ (2 | 3)) => {
+            let id = if index == 2 {
+                "earth-turkiye-lake-van-ages"
+            } else {
+                "earth-literature-zircon-ages"
+            };
+            if let Some(preset) = PRESETS.iter().find(|preset| preset.id == id) {
+                browse_atlas_preset(preset);
+            }
+        }
+        Some(4) => browse_researchers(),
+        Some(5) => browse_toluca_mixing(),
+        Some(6) => {
+            let Some(query) = text_input(
+                "Cited dataset inventory",
+                "Search title, DOI, creator, publisher or terms. Leave blank to browse all records.",
+                "",
+            ) else {
+                return;
+            };
+            if let Value::Array(datasets) = packs::literature::datasets(Some(&query)) {
+                browse_literature_datasets(datasets.iter());
+            }
+        }
+        _ => {}
+    }
+}
+
+fn browse_toluca_mixing() {
+    use crate::packs::literature::{array, field_text};
+    let report = match crate::toluca_mixing::report(None) {
+        Ok(report) => report,
+        Err(error) => {
+            experiment_notice("Nevado de Toluca", &error);
+            return;
+        }
+    };
+    let records = array(&report, "records");
+    let names: Vec<_> = records
+        .iter()
+        .map(|record| {
+            format!(
+                "{} · {}",
+                field_text(record, "sample_id"),
+                field_text(record, "sample_comment")
+            )
+        })
+        .collect();
+    let Some(first) = choose_literature_row("Nevado de Toluca whole-rock assays", &names) else {
+        return;
+    };
+    let id = field_text(&records[first], "sample_id");
+    let options = [
+        "Inspect source assay…",
+        "Mix with another measured assay…",
+        "Open publisher dataset ↗",
+    ]
+    .map(String::from);
+    match choose(
+        &names[first],
+        "Cai et al. (2016) · PANGAEA 857521 · CC BY 3.0",
+        &options,
+    ) {
+        Some(0) => {
+            if let Ok(record) = crate::toluca_mixing::report(Some(id)) {
+                show_source_records("Published assay", &names[first], &record.encode_pretty());
+            }
+        }
+        Some(1) => {
+            let others = names
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| *index != first)
+                .collect::<Vec<_>>();
+            let labels = others
+                .iter()
+                .map(|(_, name)| (*name).clone())
+                .collect::<Vec<_>>();
+            if let Some(second) = choose_literature_row("Select the second endmember", &labels) {
+                let other = field_text(&records[others[second].0], "sample_id");
+                match crate::toluca_mixing::run(&crate::toluca_mixing::preset(id, other)) {
+                    Ok(model) => show_source_records(
+                        "Whole-rock mixing",
+                        &format!("{id} and {other} · 11 prescribed mass fractions"),
+                        &model.encode_pretty(),
+                    ),
+                    Err(error) => experiment_notice("Whole-rock mixing", &error),
+                }
+            }
+        }
+        Some(2) => open_source("https://doi.org/10.1594/PANGAEA.857521"),
+        _ => {}
+    }
+}
+
+fn choose_literature_row(title: &str, names: &[String]) -> Option<usize> {
+    const PER_PAGE: usize = 24;
+    let mut start = 0;
+    if names.is_empty() {
+        experiment_notice(title, "No records match the query.");
+        return None;
+    }
+    loop {
+        let end = (start + PER_PAGE).min(names.len());
+        let mut options = names[start..end].to_vec();
+        let count = options.len();
+        if end < names.len() {
+            options.push("Next page…".into());
+        }
+        if start > 0 {
+            options.push("Previous page…".into());
+        }
+        let message = format!("Records {}–{} of {}.", start + 1, end, names.len());
+        let selected = choose(title, &message, &options)?;
+        if selected < count {
+            return Some(start + selected);
+        }
+        if selected == count && end < names.len() {
+            start = end;
+        } else {
+            start = start.saturating_sub(PER_PAGE);
+        }
+    }
+}
+
+fn show_literature_paper(item: &Value) {
+    use crate::packs::literature::{array, field_text};
+    let Some(paper) = item.get("paper") else {
+        return;
+    };
+    let title = field_text(paper, "title");
+    let links = array(item, "dataset_links");
+    let linked = item
+        .get("related_data_product")
+        .and_then(|entry| entry.get("resource_url"))
+        .and_then(Value::text);
+    let mut options = vec![
+        "Inspect data and citations…".into(),
+        "Open publication ↗".into(),
+    ];
+    if !links.is_empty() {
+        options.push("Browse linked datasets…".into());
+    }
+    if linked.is_some() {
+        options.push("Open verified provider source ↗".into());
+    }
+    match choose(title, field_text(item, "status"), &options) {
+        Some(0) => show_source_records("Paper evidence", title, &item.encode_pretty()),
+        Some(1) => open_source(field_text(paper, "doi")),
+        Some(2) if !links.is_empty() => browse_literature_datasets(links.iter()),
+        Some(_) => {
+            if let Some(url) = linked {
+                open_source(url);
+            }
+        }
+        None => {}
+    }
+}
+
+fn browse_literature_datasets<'a>(datasets: impl IntoIterator<Item = &'a Value>) {
+    use crate::packs::literature::field_text;
+    let datasets: Vec<_> = datasets.into_iter().collect();
+    let names: Vec<_> = datasets
+        .iter()
+        .map(|record| field_text(record, "title").to_owned())
+        .collect();
+    let Some(index) = choose_literature_row("Publisher datasets", &names) else {
+        return;
+    };
+    let record = datasets[index];
+    let doi = field_text(record, "doi");
+    let mut options = vec![
+        "Inspect metadata and licence…".into(),
+        "Open dataset DOI ↗".into(),
+    ];
+    if doi == "https://doi.org/10.1594/pangaea.857521" {
+        options.push("Choose assays for mixing…".into());
+    }
+    let description = format!(
+        "{}\n\n{}",
+        field_text(record, "reuse_status"),
+        field_text(record, "model_status")
+    );
+    match choose(&names[index], &description, &options) {
+        Some(0) => show_source_records("Dataset metadata", &names[index], &record.encode_pretty()),
+        Some(1) => open_source(doi),
+        Some(2) => browse_toluca_mixing(),
+        _ => {}
+    }
+}
+
+fn browse_researchers() {
+    use crate::packs::literature::{array, field_text, researcher_datasets, researchers, search};
+    let Some(query) = text_input(
+        "Researcher inventory",
+        "Search name, ORCID, institution, subfield or rank:N. Leave blank to browse all ranks.",
+        "",
+    ) else {
+        return;
+    };
+    let Value::Array(profiles) = researchers(Some(&query)) else {
+        return;
+    };
+    let names: Vec<_> = profiles
+        .iter()
+        .map(|profile| {
+            let rank = profile
+                .get("rank")
+                .and_then(Value::number)
+                .unwrap_or_default();
+            format!(
+                "{rank:.0} · {} · {}",
+                field_text(profile, "name"),
+                field_text(profile, "leading_topic_subfield")
+            )
+        })
+        .collect();
+    let Some(index) = choose_literature_row("Ranked researchers", &names) else {
+        return;
+    };
+    let profile = &profiles[index];
+    let datasets = researcher_datasets(profile);
+    let mut options = vec![
+        "Inspect source profile and citations…".into(),
+        "Browse screened articles…".into(),
+        "Open OpenAlex profile ↗".into(),
+    ];
+    if !datasets.is_empty() {
+        options.push(format!("Browse {} linked datasets…", datasets.len()));
+    }
+    match choose(
+        &names[index],
+        "Ranked by career citations within the dated OpenAlex screen.",
+        &options,
+    ) {
+        Some(0) => show_source_records(
+            "Researcher profile",
+            &names[index],
+            &profile.encode_pretty(),
+        ),
+        Some(1) => {
+            let papers = array(profile, "papers");
+            let titles: Vec<_> = papers
+                .iter()
+                .map(|paper| field_text(paper, "title").to_owned())
+                .collect();
+            if let Some(paper) = choose_literature_row("Screened articles", &titles)
+                && let Some(found) = search(field_text(&papers[paper], "doi")).first()
+            {
+                show_literature_paper(found);
+            }
+        }
+        Some(2) => open_source(field_text(profile, "openalex")),
+        Some(3) => browse_literature_datasets(datasets),
+        _ => {}
+    }
+}
+
+fn browse_public_databases() {
+    let names = DATABASES
+        .iter()
+        .map(|source| source.name.to_owned())
+        .collect::<Vec<_>>();
+    let Some(index) = choose(
+        "Public databases",
+        "Choose a publisher to collect supported records or browse its data catalog.",
+        &names,
+    ) else {
+        return;
+    };
+    let source = &DATABASES[index];
+    let message = format!(
+        "{}\n{}\n\nRecords\n{}\n\nMetadata\n{}",
+        source.publisher, source.coverage, source.records, source.metadata
+    );
+    let mut options = vec![
+        "Open publisher’s catalog ↗".into(),
+        "Add prepared atlas pack…".into(),
+    ];
+    if source.age_table {
+        options.push("Import selected ages from a prepared table…".into());
+    }
+    let direct = crate::packs::public_data::PRODUCTS
+        .iter()
+        .any(|product| product.database == source.id);
+    let first_direct = options.len();
+    if direct {
+        options.push("Collect records from the publisher…".into());
+        options.push("Open a saved publisher response…".into());
+    }
+    let georoc = source.id == "georoc";
+    let georoc_index = options.len();
+    if georoc {
+        options.push("Anatolia–Iran Belt · versioned files…".into());
+    }
+    match choose(source.name, &message, &options) {
+        Some(0) => open_source(source.url),
+        Some(1) => add_atlas_pack(None),
+        Some(2) if source.age_table => import_age_table(),
+        Some(index) if georoc && index == georoc_index => public_catalog::browse_georoc(),
+        Some(index) if direct => public_catalog::browse(source.id, index == first_direct),
+        _ => {}
+    }
+}
+
+const IMAGERY_SITES: &[(&str, Body, f64, f64, f64)] = &[
+    (
+        "Moon · Apollo 15 · Hadley Rille",
+        Body::Moon,
+        26.1322,
+        3.6339,
+        1600.0,
+    ),
+    (
+        "Moon · Apollo 17 · Taurus–Littrow",
+        Body::Moon,
+        20.1908,
+        30.7717,
+        1600.0,
+    ),
+    (
+        "Mars · Jezero · Perseverance",
+        Body::Mars,
+        18.4447,
+        77.4508,
+        5100.0,
+    ),
+    (
+        "Mars · Gale · Curiosity",
+        Body::Mars,
+        -4.59044,
+        137.44535,
+        7_000.0,
+    ),
+    ("Mercury · Caloris", Body::Mercury, 30.5, 162.7, 58.0),
+    ("Venus · Maat Mons", Body::Venus, 0.5, -165.4, 380.0),
+    ("Ceres · Occator", Body::Ceres, 19.82, -120.67, 27.0),
+    ("Vesta · Rheasilvia", Body::Vesta, -72.0, 0.0, 37.0),
+    ("Io · Pele", Body::Io, -18.7, 104.72, 32.0),
+];
+
+fn focus_imagery_site(state: &mut State, index: usize) {
+    let (_, body, lat, lon, zoom) = IMAGERY_SITES[index];
+    state.choose_body(body);
+    state.theme = Theme::Imagery;
+    state.plate_view = false;
+    state.mode = Mode::Atlas;
+    state.center(lat, lon);
+    state.camera.zoom = zoom;
+    state.selection = Selection::Point(lat, lon);
+    state.status.clear();
+}
+
+fn browse_planetary_imagery() {
+    let names = IMAGERY_SITES
+        .iter()
+        .map(|(name, ..)| (*name).into())
+        .collect::<Vec<_>>();
+    if let Some(index) = choose(
+        "Planetary imagery",
+        "Choose a site to zoom into the published mission imagery. Use the atlas switch to control online access.",
+        &names,
+    ) {
+        with_state(|state| focus_imagery_site(state, index));
+    }
+}
+
+fn import_age_table() {
+    use crate::packs::age_table;
+    let _pool = Pool::new();
+    let source = unsafe {
+        let panel = send!(class(c"NSOpenPanel"), "openPanel" => Obj);
+        send!(panel, "setTitle:" => (), string("Choose a dated sample table") => Obj);
+        panel_path(panel)
+    };
+    let Some(source) = source else { return };
+    let options = age_table::FORMATS
+        .iter()
+        .map(|(_, name)| (*name).into())
+        .collect::<Vec<_>>();
+    let message = "Select the table’s field separator and decimal mark. The table needs sample ID, WGS84 coordinates, age, units, method, material and citation columns.";
+    let Some(format) = choose("Table format", message, &options) else {
+        return;
+    };
+    let panel = unsafe {
+        let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
+        send!(panel, "setTitle:" => (), string("Save dated samples as an atlas pack") => Obj);
+        let title = source.file_stem().unwrap_or_default().to_string_lossy();
+        send!(panel, "setNameFieldStringValue:" => (), string(&format!("{title} – atlas pack")) => Obj);
+        panel
+    };
+    let Some(destination) = panel_path(panel) else {
+        return;
+    };
+    let name = destination
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy();
+    let label = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    let id = format!(
+        "earth-ages-{}",
+        label
+            .to_ascii_lowercase()
+            .chars()
+            .take(64)
+            .collect::<String>()
+    );
+    match age_table::import(&source, &destination, &id, age_table::FORMATS[format].0) {
+        Ok(pack) => {
+            let first = pack
+                .layers
+                .iter()
+                .flat_map(|layer| &layer.dated_samples)
+                .next()
+                .map(|sample| sample.site);
+            install_atlas_pack(pack, None);
+            if let Some(point) = first {
+                with_state(|state| {
+                    state.center_imagery_site(point.lat, point.lon, 62.0);
+                    state.selection = Selection::Point(point.lat, point.lon);
+                });
+            }
+        }
+        Err(error) => experiment_notice("Could not import dated samples", &error),
+    }
+}
+
 fn offline_layers() {
-    let (body, mut labels, mut actions) = with_state(|state| {
+    let (body, labels, mut actions) = with_state(|state| {
         let mut labels = Vec::new();
         let mut actions = Vec::new();
         for (p, installed) in state
@@ -1105,18 +2378,20 @@ fn offline_layers() {
         }
         (state.body, labels, actions)
     });
-    labels.push("Import an offline pack…".into());
-    let message = format!(
-        "Layers for {}. Select a layer to toggle it. Imported files remain in their original folders.",
-        body.name()
-    );
-    let Some(index) = choose("Offline layers", &message, &labels) else {
-        return;
-    };
-    if index >= actions.len() {
-        import();
+    if labels.is_empty() {
+        experiment_notice(
+            "Installed layers",
+            &format!("No atlas packs are installed for {}.", body.name()),
+        );
         return;
     }
+    let message = format!(
+        "Layers for {}. Select a layer to toggle it. Atlas packs open from their original folders.",
+        body.name()
+    );
+    let Some(index) = choose("Installed layers", &message, &labels) else {
+        return;
+    };
     let (pack, layer) = actions.swap_remove(index);
     with_state(|state| {
         if let Some(layer) = layer {
@@ -1130,6 +2405,9 @@ fn offline_layers() {
         } else {
             let removed = state.datasets.remove(pack);
             state.status = format!("Detached {}", removed.pack.title);
+            if removed.pack.plate_model.is_some() && state.plate_model().is_none() {
+                state.set_plate_view(false);
+            }
             state.remember_packs();
         }
         state.rebuild_pack_view();
@@ -1142,33 +2420,175 @@ fn pack_records(lat: f64, lon: f64) {
             .datasets
             .iter()
             .filter(|p| p.pack.body == state.body)
-            .map(|p| p.pack.inspect(lat, lon))
+            .map(|p| {
+                Value::object([
+                    ("query", p.pack.inspect(lat, lon)),
+                    (
+                        "source_layers",
+                        Value::Array(p.pack.layers.iter().map(packs::Layer::metadata).collect()),
+                    ),
+                ])
+            })
             .collect();
         (
             crate::json::Value::Array(data).encode_pretty(),
             format!("{:.5}° latitude, {:.5}° east longitude", lat, lon),
         )
     });
+    show_source_records("Offline source records", &summary, &report);
+}
+
+fn dated_record() {
+    let report = with_state(|state| {
+        let (layer, sample) = state.selected_date()?;
+        let Dataset::Vector(vector) = &layer.dataset else {
+            return None;
+        };
+        let feature = vector.features.iter().find(|f| f.id == sample.feature_id)?;
+        Some((
+            sample.sample_id.clone(),
+            Value::object([
+                ("layer", layer.metadata()),
+                ("record", vector.properties(feature)),
+            ])
+            .encode_pretty(),
+        ))
+    });
+    if let Some((sample, report)) = report {
+        show_source_records("Dated specimen source record", &sample, &report);
+    }
+}
+
+fn show_source_records(title: &str, summary: &str, report: &str) {
     let _pool = Pool::new();
     unsafe {
-        let dialog = alert("Offline source records", &summary);
+        let dialog = alert(title, summary);
         send!(dialog, "addButtonWithTitle:" => Obj, string("Done") => Obj);
         send!(dialog, "addButtonWithTitle:" => Obj, string("Copy JSON") => Obj);
         let scroll = send!(allocation(class(c"NSScrollView")), "initWithFrame:" => Obj, Rect::new(0., 0., 550., 270.) => Rect);
         let text = send!(allocation(class(c"NSTextView")), "initWithFrame:" => Obj, Rect::new(0., 0., 550., 270.) => Rect);
         send!(text, "setEditable:" => (), false => bool);
-        send!(text, "setString:" => (), string(&report) => Obj);
+        send!(text, "setString:" => (), string(report) => Obj);
         send!(scroll, "setHasVerticalScroller:" => (), true => bool);
         send!(scroll, "setDocumentView:" => (), text => Obj);
         send!(dialog, "setAccessoryView:" => (), scroll => Obj);
         if send!(dialog, "runModal" => isize) == 1001 {
             let pasteboard = send!(class(c"NSPasteboard"), "generalPasteboard" => Obj);
             send!(pasteboard, "clearContents" => isize);
-            send!(pasteboard, "setString:forType:" => bool, string(&report) => Obj, string("public.utf8-plain-text") => Obj);
+            send!(pasteboard, "setString:forType:" => bool, string(report) => Obj, string("public.utf8-plain-text") => Obj);
         }
         release(text);
         release(scroll);
         release(dialog);
+    }
+}
+
+fn browse_dated_samples() {
+    const PAGE_SIZE: usize = 100;
+    let count = with_state(|state| state.dated_samples().count());
+    let query = if count > PAGE_SIZE {
+        let Some(query) = text_input(
+            "Find dated specimens",
+            "Filter by sample, analysis, method, material, or citation. Results are ordered by distance from the map center.",
+            "",
+        ) else {
+            return;
+        };
+        query.trim().to_lowercase()
+    } else {
+        String::new()
+    };
+    let records = with_state(|state| {
+        let mut samples = state
+            .dated_samples()
+            .map(|(selection, _, sample)| (selection, sample))
+            .filter(|(_, sample)| {
+                query.is_empty()
+                    || [
+                        sample.sample_id.as_str(),
+                        sample.analysis_id.as_deref().unwrap_or(""),
+                        sample.method.as_str(),
+                        sample.material.as_str(),
+                        sample.citation.as_deref().unwrap_or(""),
+                    ]
+                    .iter()
+                    .any(|value| value.to_lowercase().contains(&query))
+            })
+            .collect::<Vec<_>>();
+        if count > PAGE_SIZE {
+            let center = Vec3::from_geo(state.camera.latitude, state.camera.longitude);
+            let distance = |sample: &DatedSample| {
+                -center.dot(Vec3::from_geo(sample.site.lat, sample.site.lon))
+            };
+            samples.sort_by_cached_key(|(_, sample)| (distance(sample) * 1e12).round() as i64);
+        } else {
+            samples.sort_by(|a, b| b.1.age_ma.total_cmp(&a.1.age_ma));
+        }
+        samples
+            .into_iter()
+            .map(|(selection, sample)| {
+                let label = format!(
+                    "{} · {} · {}",
+                    sample.caption(),
+                    sample.age_label(),
+                    sample.method
+                );
+                (selection, label)
+            })
+            .collect::<Vec<_>>()
+    });
+    if records.is_empty() {
+        experiment_notice(
+            "Dated specimens",
+            "No matching records in the active layers.",
+        );
+        return;
+    }
+    let mut page = 0;
+    let pages = records.len().div_ceil(PAGE_SIZE);
+    loop {
+        let start = page * PAGE_SIZE;
+        let end = (start + PAGE_SIZE).min(records.len());
+        let previous = page > 0;
+        let next = page + 1 < pages;
+        let mut choices = Vec::new();
+        if previous {
+            choices.push("‹ Previous page".into());
+        }
+        if next {
+            choices.push("Next page ›".into());
+        }
+        let navigation = choices.len();
+        choices.extend(records[start..end].iter().map(|(_, label)| label.clone()));
+        let message = if pages > 1 {
+            format!(
+                "Showing results {}–{} of {}. Select a date to locate its specimen.",
+                start + 1,
+                end,
+                records.len()
+            )
+        } else {
+            "Choose an age to locate its specimen and compare it with the geological timescale."
+                .into()
+        };
+        let Some(index) = choose("Dated specimens", &message, &choices) else {
+            return;
+        };
+        if index < navigation {
+            if previous && index == 0 {
+                page -= 1;
+            } else {
+                page += 1;
+            }
+            continue;
+        }
+        let date = records[start + index - navigation].0;
+        with_state(|state| {
+            state.center_imagery_site(date.site.lat, date.site.lon, 62.0);
+            state.camera.zoom = state.camera.zoom.max(62.0);
+            state.selection = Selection::Date(date);
+        });
+        return;
     }
 }
 
@@ -1190,6 +2610,8 @@ fn compare_experiment() {
             "Build a project from a mapped assay".into(),
             "Acebuches amphibolite equilibrium".into(),
             "Whetstone Lake burial and extraction".into(),
+            "16LZWX2 garnet amphibolite · capsule benchmark".into(),
+            "West Buchan · Kinnairdy–Maunderlea transect".into(),
             "Open an experiment JSON".into(),
         ],
     ) else {
@@ -1229,18 +2651,30 @@ fn compare_experiment() {
             return;
         }
         8 => crate::json::parse(metabasite::EXAMPLE),
-        9 => {
-            let project = crate::json::parse(coupled::PROJECT_EXAMPLE).and_then(|setup| {
+        9 | 11 => {
+            let (input, title) = if choice == 9 {
+                (
+                    coupled::PROJECT_EXAMPLE,
+                    "Whetstone Lake burial and extraction",
+                )
+            } else {
+                (
+                    include_str!("../../examples/buchan-kinnairdy-coupled-setup.json"),
+                    "West Buchan transect",
+                )
+            };
+            let project = crate::json::parse(input).and_then(|setup| {
                 with_state(|state| {
                     let installed: Vec<_> = state.datasets.iter().map(|item| &item.pack).collect();
                     crate::project::create(&setup, &installed)
                 })
             });
             if let Err(error) = project.and_then(|document| review_project(&document, true)) {
-                experiment_notice("Whetstone Lake burial and extraction", &error);
+                experiment_notice(title, &error);
             }
             return;
         }
+        10 => crate::json::parse(metabasite::HELD_OUT_EXAMPLE),
         _ => {
             let panel = unsafe { send!(class(c"NSOpenPanel"), "openPanel" => Obj) };
             let Some(path) = panel_path(panel) else {
@@ -1438,19 +2872,35 @@ fn review_project(document: &Value, allow_save: bool) -> Result<(), String> {
             request: field(simulation, "request")
                 .expect("verified experiment request")
                 .clone(),
+            transect_step: 0,
         });
         state.mode = Mode::Atlas;
         state.plate_view = false;
         state.plate_playback = false;
         state.status = format!("{title} · survey and assay verified");
     });
-    let actions = if allow_save {
-        vec!["Save offline project".into(), "View simulation".into()]
-    } else {
-        vec!["View simulation".into()]
+    if simulation.get("format").and_then(Value::text)
+        == Some(crate::metapelite::coupled::RESULT_FORMAT)
+    {
+        with_state(|state| study_view::mount(state, document.clone()));
+        return Ok(());
+    }
+    let choice = unsafe {
+        let dialog = alert(title, &message);
+        send!(dialog, "addButtonWithTitle:" => Obj, string("View simulation") => Obj);
+        send!(dialog, "addButtonWithTitle:" => Obj, string("Research paper…") => Obj);
+        if allow_save {
+            send!(dialog, "addButtonWithTitle:" => Obj, string("Save offline project") => Obj);
+        }
+        send!(dialog, "addButtonWithTitle:" => Obj, string("Close") => Obj);
+        let response = send!(dialog, "runModal" => isize);
+        release(dialog);
+        response
     };
-    if let Some(choice) = choose(title, &message, &actions) {
-        if allow_save && choice == 0 {
+    match choice {
+        1000 => present_experiment(simulation),
+        1001 => paper_view::open(document)?,
+        1002 if allow_save => {
             let panel = unsafe { send!(class(c"NSSavePanel"), "savePanel" => Obj) };
             unsafe {
                 send!(panel, "setNameFieldStringValue:" => (), string("project.json") => Obj);
@@ -1458,9 +2908,8 @@ fn review_project(document: &Value, allow_save: bool) -> Result<(), String> {
             if let Some(path) = panel_path(panel) {
                 crate::experiment::save(&path, document)?;
             }
-        } else {
-            present_experiment(simulation);
         }
+        _ => {}
     }
     Ok(())
 }
@@ -1551,31 +3000,18 @@ fn present_experiment(result: &Value) {
                 ferric * 100.0
             )
         } else if format == Some(metabasite::RESULT_FORMAT) {
-            "Acebuches amphibolite · calibrated fixed bulk\nFour capsule experiments constrain the plotted P–T waypoints.".into()
+            let bulk = result.get("bulk");
+            let material = bulk
+                .and_then(|v| v.get("material"))
+                .and_then(Value::text)
+                .unwrap_or("Metabasite experimental bulk");
+            let interpretation = bulk
+                .and_then(|v| v.get("interpretation"))
+                .and_then(Value::text)
+                .unwrap_or("Calibrated fixed bulk. The waypoints represent separate capsules.");
+            format!("{material}\n{interpretation}")
         } else if format == Some(coupled::RESULT_FORMAT) {
-            let mass = |key| {
-                1000.0
-                    * result
-                        .get("final_inventory")
-                        .and_then(|inventory| inventory.get(key))
-                        .and_then(Value::number)
-                        .unwrap_or_default()
-            };
-            let flags = result
-                .get("search_limit_frames")
-                .and_then(Value::number)
-                .unwrap_or_default();
-            let caution = if flags == 0.0 {
-                String::new()
-            } else {
-                format!("\n{flags:.0} frames reached the search limit.")
-            };
-            format!(
-                "{formation} · {bulk_id}\nRetained {:.3} g · Fluid {:.3} g · Melt {:.3} g per initial kg\nPhase modes shown before each extraction.{caution}",
-                mass("total_retained_kg"),
-                mass("total_extracted_fluid_kg"),
-                mass("total_extracted_melt_kg"),
-            )
+            format!("{bulk_id} · {formation}")
         } else if format == Some(whole_rock::RESULT_FORMAT) {
             format!(
                 "{formation} · Durham University XRF mean\nModeled equilibrium using the pinned water and oxidation assumptions."
@@ -1585,14 +3021,45 @@ fn present_experiment(result: &Value) {
                 "{formation} · {sample} · {mode:.2} vol% {mineral}\nEquilibrium in a closed Al₂SiO₅ pool along the prescribed path."
             )
         };
-        let action = loop {
-            match metamorphic_view::show(result, &note) {
-                metamorphic_view::Action::Diagram => {
-                    if let Err(error) = diagram_view::show(result) {
-                        experiment_notice("Open phase diagram", &error);
-                    }
+        let mut transect_step = 0;
+        let action = if format == Some(coupled::RESULT_FORMAT) {
+            let request = result.get("request");
+            let selected = with_state(|state| {
+                state
+                    .mapped_study
+                    .as_ref()
+                    .filter(|study| Some(&study.request) == request)
+                    .map_or(0, |study| study.transect_step)
+            });
+            match transect_view::show(result, &note, selected) {
+                Ok((action, step)) => {
+                    transect_step = step;
+                    with_state(|state| {
+                        if let Some(study) = state
+                            .mapped_study
+                            .as_mut()
+                            .filter(|study| Some(&study.request) == request)
+                        {
+                            study.transect_step = step;
+                        }
+                    });
+                    action
                 }
-                action => break action,
+                Err(error) => {
+                    experiment_notice("Review coupled transect", &error);
+                    metamorphic_view::Action::Done
+                }
+            }
+        } else {
+            loop {
+                match metamorphic_view::show(result, &note) {
+                    metamorphic_view::Action::Diagram => {
+                        if let Err(error) = diagram_view::show(result) {
+                            experiment_notice("Open phase diagram", &error);
+                        }
+                    }
+                    action => break action,
+                }
             }
         };
         match action {
@@ -1626,17 +3093,31 @@ fn present_experiment(result: &Value) {
                         state.center(site.lat, site.lon);
                         state.camera.zoom = state.camera.zoom.max(4.0);
                         state.selection = Selection::Point(site.lat, site.lon);
-                        state.mapped_study = Some(MappedStudy {
-                            body: Body::Earth,
-                            site,
-                            name: formation.to_owned(),
-                            credit,
-                            request: request.clone(),
-                        });
+                        if !state
+                            .mapped_study
+                            .as_ref()
+                            .is_some_and(|study| &study.request == request)
+                        {
+                            state.mapped_study = Some(MappedStudy {
+                                body: Body::Earth,
+                                site,
+                                name: formation.to_owned(),
+                                credit,
+                                request: request.clone(),
+                                transect_step,
+                            });
+                        }
                         state.mode = Mode::Atlas;
                         state.plate_view = false;
                         state.plate_playback = false;
-                        state.status = "Mapped metamorphic scenario".into();
+                        state.status = if format == Some(coupled::RESULT_FORMAT) {
+                            format!(
+                                "Measured assay {bulk_id} · modeled step {}",
+                                transect_step + 1
+                            )
+                        } else {
+                            "Mapped metamorphic scenario".into()
+                        };
                     });
                 }
                 false
@@ -1656,11 +3137,11 @@ fn present_experiment(result: &Value) {
     if save {
         let panel = unsafe {
             let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
-            send!(panel, "setNameFieldStringValue:" => (), string("mantlume-experiment.json") => Obj);
+            send!(panel, "setNameFieldStringValue:" => (), string("palikoi-experiment.json") => Obj);
             panel
         };
         if let Some(path) = panel_path(panel) {
-            let saved = experiment::save(&path, &result);
+            let saved = experiment::save(&path, result);
             with_state(|state| {
                 state.status = match saved {
                     Ok(()) => "Saved the experiment report.".into(),
@@ -2034,7 +3515,7 @@ fn export() {
     let panel = unsafe {
         let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
         send!(panel, "setTitle:" => (), string("Save Palikoi export") => Obj);
-        send!(panel, "setNameFieldStringValue:" => (), string(&format!("mantlume.{}", format.extension())) => Obj);
+        send!(panel, "setNameFieldStringValue:" => (), string(&format!("palikoi.{}", format.extension())) => Obj);
         panel
     };
     let Some(path) = panel_path(panel) else {
@@ -2080,27 +3561,52 @@ fn capture(view: Obj, path: &std::path::Path) -> bool {
 extern "C" fn tick(view: Obj, _: Sel, _: Obj) {
     let (changed, qa) = with_state(|state| {
         let mut changed = false;
+        if !state.uses_online_imagery() {
+            state.online_imagery.update(None, false);
+        }
+        let dragging = state.drag.is_some_and(|drag| drag.moved);
+        if state.online_imagery.poll(dragging) && state.uses_online_imagery() {
+            state.atlas_cache = None;
+            changed = true;
+        }
         if state.playback {
             state.run_index = (state.run_index + 1).min(state.run.points.len() - 1);
             state.playback = state.run_index + 1 < state.run.points.len();
             changed = true;
         }
         if state.plate_playback {
-            state.plate_age = (state.plate_age + 0.5).min(120.);
-            state.plate_playback = state.plate_age < 120.;
-            changed = true;
+            let age = state.plate_display_age();
+            let (_, last) = state.plate_limits();
+            let step = if state.plate_model().is_some() {
+                0.2
+            } else {
+                0.5
+            };
+            state.plate_age = (state.plate_age + step).min(last);
+            state.plate_playback = state.plate_age < last;
+            changed |= state.plate_display_age() != age || !state.plate_playback;
         }
         let qa = state.qa_capture.as_ref().and_then(|path| {
             state.qa_count += 1;
-            (state.qa_count % 9 == 0).then(|| (state.qa_count / 9, path.clone()))
+            if state.qa_site.is_some() {
+                let ready = state.online_imagery.detail_ready() || !state.online_imagery.enabled;
+                ((ready && state.qa_count > 12) || state.qa_count >= 870).then(|| (0, path.clone()))
+            } else {
+                (state.qa_count % 9 == 0).then(|| (state.qa_count / 9, path.clone()))
+            }
         });
         (changed, qa)
     });
-    if changed {
+    let catalog_changed = public_catalog::poll();
+    let paper_changed = paper_view::poll();
+    let thin_section_changed = thin_section::poll();
+    let assistant_changed = study_assistant::poll();
+    if changed || catalog_changed || paper_changed || thin_section_changed || assistant_changed {
         redraw(view);
     }
     if let Some((step, path)) = qa {
         let name = match step {
+            0 => "site",
             1 => "atlas-earth",
             2 => "simulation",
             3 => "crystal",
@@ -2120,6 +3626,30 @@ extern "C" fn tick(view: Obj, _: Sel, _: Obj) {
             if !capture(view, &target) {
                 eprintln!("Capture failed for {}", target.display());
             }
+        }
+        if step == 0 {
+            with_state(|state| {
+                let source = state
+                    .online_imagery
+                    .frame
+                    .as_ref()
+                    .map(|frame| frame.provider().name());
+                let coverage = if state
+                    .online_imagery
+                    .frame
+                    .as_ref()
+                    .is_some_and(|frame| frame.partial())
+                {
+                    " · partial tile coverage"
+                } else {
+                    ""
+                };
+                eprintln!(
+                    "{} · {}{coverage}",
+                    state.body.name(),
+                    source.unwrap_or("local map")
+                );
+            });
         }
         match step {
             1 => {
@@ -2179,10 +3709,50 @@ extern "C" fn tick(view: Obj, _: Sel, _: Obj) {
     }
 }
 
+fn migrate_panel_preferences() {
+    unsafe {
+        let bundle = send!(class(c"NSBundle"), "mainBundle" => Obj);
+        let bundle_id = send!(bundle, "bundleIdentifier" => Obj);
+        if rust_string(bundle_id) != "com.bnelabs.palikoi" {
+            return;
+        }
+        let defaults = send!(class(c"NSUserDefaults"), "standardUserDefaults" => Obj);
+        let marker = string("PalikoiMigratedPanelPreferencesV1");
+        if send!(defaults, "boolForKey:" => i8, marker => Obj) != 0 {
+            return;
+        }
+
+        let old_id = string("com.bnelabs.mantlume");
+        let previous = send!(defaults, "persistentDomainForName:" => Obj, old_id => Obj);
+        let current = send!(defaults, "persistentDomainForName:" => Obj, bundle_id => Obj);
+        for name in [
+            "NSOSPLastRootDirectory",
+            "NSWindow Frame GoToSheet",
+            "NSNavPanelExpandedSizeForOpenMode",
+            "NSNavPanelExpandedSizeForSaveMode",
+            "NSNavPanelExpandedStateForSaveMode",
+            "NSNavLastUserSetHideExtensionButtonState",
+        ] {
+            let key = string(name);
+            let existing = send!(current, "objectForKey:" => Obj, key => Obj);
+            let saved = send!(previous, "objectForKey:" => Obj, key => Obj);
+            if existing.is_null() && !saved.is_null() {
+                send!(defaults, "setObject:forKey:" => (), saved => Obj, key => Obj);
+            }
+        }
+        send!(defaults, "setBool:forKey:" => (), 1_i8 => i8, marker => Obj);
+    }
+}
+
 pub fn launch() -> Result<(), String> {
     let _pool = Pool::new();
-    let state = State::new()?;
+    migrate_panel_preferences();
+    let mut state = State::new()?;
+    if let Some(site) = state.qa_site.filter(|_| state.qa_capture.is_some()) {
+        focus_imagery_site(&mut state, site);
+    }
     STATE.with_borrow_mut(|slot| *slot = Some(state));
+    study_accessibility::register_elements();
     let view_class = register(
         c"PalikoiWorkspaceView",
         class(c"NSView"),
@@ -2208,6 +3778,26 @@ pub fn launch() -> Result<(), String> {
             (selector("mouseUp:\0"), mouse_up as *const (), c"v@:@"),
             (selector("scrollWheel:\0"), scroll as *const (), c"v@:@"),
             (selector("keyDown:\0"), keyboard as *const (), c"v@:@"),
+            (
+                selector("isAccessibilityElement\0"),
+                yes as *const (),
+                c"B@:",
+            ),
+            (
+                selector("accessibilityRole\0"),
+                study_accessibility::role as *const (),
+                c"@@:",
+            ),
+            (
+                selector("accessibilityLabel\0"),
+                study_accessibility::label as *const (),
+                c"@@:",
+            ),
+            (
+                selector("accessibilityChildren\0"),
+                study_accessibility::children as *const (),
+                c"@@:",
+            ),
             (selector("tick:\0"), tick as *const (), c"v@:@"),
         ],
     );
@@ -2225,7 +3815,14 @@ pub fn launch() -> Result<(), String> {
         send!(app, "setActivationPolicy:" => bool, 0isize => isize);
         let delegate = send!(allocation(delegate_class), "init" => Obj);
         send!(app, "setDelegate:" => (), delegate => Obj);
-        let frame = Rect::new(0., 0., 1340., 840.);
+        let frame = if std::env::var_os("PALIKOI_QA_COMPACT")
+            .or_else(|| std::env::var_os("MANTLUME_QA_COMPACT"))
+            .is_some()
+        {
+            Rect::new(0., 0., 1000., 665.)
+        } else {
+            Rect::new(0., 0., 1340., 840.)
+        };
         let window = send!(allocation(class(c"NSWindow")), "initWithContentRect:styleMask:backing:defer:" => Obj,
             frame => Rect, 1usize | 2 | 4 | 8 => usize, 2usize => usize, false => bool);
         let view = send!(allocation(view_class), "initWithFrame:" => Obj, frame => Rect);

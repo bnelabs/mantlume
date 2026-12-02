@@ -59,7 +59,7 @@ def main():
     recipe = json.loads((ROOT / "tools/recipes/ontario-grenville.json").read_text(encoding="utf-8"))
     fixture = json.loads((ROOT / "tests/fixtures/whetstone-lake-egad071.json").read_text(encoding="utf-8"))
     args.destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=args.destination.parent, prefix="mantlume-whetstone-source-") as temporary:
+    with TemporaryDirectory(dir=args.destination.parent, prefix="palikoi-whetstone-source-") as temporary:
         base = Path(temporary)
         (base / "cgmc.gpkg").symlink_to(args.geopackage.resolve(strict=True))
         (base / "whetstone-assays.geojson").write_text(json.dumps(assays(fixture), ensure_ascii=False), encoding="utf-8")

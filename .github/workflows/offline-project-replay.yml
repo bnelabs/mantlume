@@ -8,12 +8,17 @@ on:
         required: true
         default: v0.2.0
         type: string
+      research_suite:
+        description: Verify the app with Earth, Moon, Mars, and research model controls
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   replay:
+    if: ${{ !inputs.research_suite }}
     runs-on: macos-15
     timeout-minutes: 10
     steps:
@@ -23,33 +28,122 @@ jobs:
           REPLAY_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          replay_dir=$(mktemp -d "$RUNNER_TEMP/mantlume-offline.XXXXXX")
+          replay_dir=$(mktemp -d "$RUNNER_TEMP/palikoi-offline.XXXXXX")
           gh release download "$REPLAY_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$replay_dir"
           cd "$replay_dir"
           shasum -a 256 -c SHA256SUMS.txt
           ditto -x -k *-macos-arm64.zip .
           tar -xzf earth-ontario-grenville.tar.gz
-          codesign --verify --deep --strict Mantlume.app
-          echo "MANTLUME_REPLAY_DIR=$replay_dir" >> "$GITHUB_ENV"
+          bundle=Palikoi.app
+          core=palikoi
+          if [[ ! -d "$bundle" ]]; then
+            bundle=Mantlume.app
+            core=mantlume
+          fi
+          codesign --verify --deep --strict "$bundle"
+          echo "PALIKOI_ARCHIVED_CORE=$replay_dir/$bundle/Contents/MacOS/$core" >> "$GITHUB_ENV"
+          echo "PALIKOI_REPLAY_DIR=$replay_dir" >> "$GITHUB_ENV"
 
       - name: Reopen on the runner with network access denied
         run: |
           set -euo pipefail
           sw_vers
           uname -m
-          cd "$MANTLUME_REPLAY_DIR"
-          export MANTLUME_ATLAS_PACKS="$PWD/earth-ontario-grenville"
+          cd "$PALIKOI_REPLAY_DIR"
+          export PALIKOI_ATLAS_PACKS="$PWD/earth-ontario-grenville"
+          export MANTLUME_ATLAS_PACKS="$PALIKOI_ATLAS_PACKS"
           policy='(version 1) (allow default) (deny network*)'
           sandbox-exec -p "$policy" python3 -c 'import errno, socket; sock = socket.socket(); assert sock.connect_ex(("127.0.0.1", 9)) in (errno.EACCES, errno.EPERM)'
-          sandbox-exec -p "$policy" Mantlume.app/Contents/MacOS/mantlume --version
+          sandbox-exec -p "$policy" "$PALIKOI_ARCHIVED_CORE" --version
           projects=(whetstone-g2-project.json)
           if [[ -f whetstone-g2-warm-boundary-project.json ]]; then
             projects+=(whetstone-g2-warm-boundary-project.json)
           fi
           for project in "${projects[@]}"; do
-            sandbox-exec -p "$policy" Mantlume.app/Contents/MacOS/mantlume project open \
+            sandbox-exec -p "$policy" "$PALIKOI_ARCHIVED_CORE" project open \
               "$project" replayed-project.json
             cmp "$project" replayed-project.json
             shasum -a 256 "$project" replayed-project.json
             python3 -c 'import json; p=json.load(open("replayed-project.json")); print(p["formation"]["name"], p["formation"]["code"], p["assay"]["record"]["attributes"]["assay"]["sample_id"], len(p["simulation"]["frames"]))'
           done
+
+  research:
+    if: ${{ inputs.research_suite }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out the release verification sources
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: ${{ inputs.release_tag }}
+          persist-credentials: false
+
+      - name: Acquire the published executable and study controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLAY_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          research=$(mktemp -d "$RUNNER_TEMP/palikoi-research.XXXXXX")
+          app_pattern="*-${REPLAY_RELEASE_TAG#v}-macos-arm64.zip"
+          plates="earth-zahirovic-2022-v1.0.0.zip"
+          buchan_pattern="*-west-buchan-study.zip"
+          gh release download "$REPLAY_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$research" \
+            --pattern SHA256SUMS.txt --pattern "$app_pattern" --pattern "$plates" --pattern "$buchan_pattern"
+
+          verify_asset() {
+            awk -v file="$1" '$2 == file {print; found++} END {exit found != 1}' SHA256SUMS.txt |
+              shasum -a 256 -c
+          }
+
+          cd "$research"
+          shopt -s nullglob
+          apps=($app_pattern)
+          studies=($buchan_pattern)
+          test "${#apps[@]}" = 1
+          test "${#studies[@]}" = 1
+          for asset in "${apps[0]}" "$plates" "${studies[0]}"; do
+            verify_asset "$asset"
+            ditto -x -k "$asset" .
+          done
+          bundle=Palikoi.app
+          core=palikoi
+          if [[ ! -d "$bundle" ]]; then
+            bundle=Mantlume.app
+            core=mantlume
+          fi
+          codesign --verify --strict "$bundle"
+          echo "PALIKOI_RESEARCH_CORE=$research/$bundle/Contents/MacOS/$core" >> "$GITHUB_ENV"
+
+          mkdir -p "$research/terrain"
+          relief="earth-relief-etopo2-v1.0.0.tar.gz"
+          gh release download v0.2.0-alpha.1 --repo "$GITHUB_REPOSITORY" --dir "$research/terrain" \
+            --pattern SHA256SUMS.txt --pattern "$relief"
+          (cd "$research/terrain" && verify_asset "$relief" && tar -xzf "$relief")
+
+          for tag in v0.2.0 v0.2.1 v0.5.0; do
+            control="$research/controls/$tag"
+            mkdir -p "$control"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$control" \
+              --pattern SHA256SUMS.txt --pattern 'whetstone-*-project.json' \
+              --pattern apollo-15555.json --pattern gale-jake-m.json --pattern '*.tar.gz'
+            (cd "$control" && for archive in *.tar.gz; do verify_asset "$archive"; tar -xzf "$archive"; done)
+          done
+          echo "PALIKOI_RESEARCH_DIR=$research" >> "$GITHUB_ENV"
+
+      - name: Replay the research controls with network access denied
+        env:
+          REPLAY_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          policy='(version 1) (allow default) (deny network*)'
+          sandbox-exec -p "$policy" python3 -c 'import errno, socket; sock = socket.socket(); assert sock.connect_ex(("192.0.2.1", 9)) in (errno.EACCES, errno.EPERM)'
+          app="$PALIKOI_RESEARCH_CORE"
+          reported=$(sandbox-exec -p "$policy" "$app" --version)
+          test "${reported#* }" = "${REPLAY_RELEASE_TAG#v}"
+          evidence="$PALIKOI_RESEARCH_DIR/evidence"
+          sandbox-exec -p "$policy" python3 -B tools/verify_research_release.py \
+            "$app" "$PALIKOI_RESEARCH_DIR" "$evidence"
+          cat "$evidence/research-verification.json"

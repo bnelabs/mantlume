@@ -2,7 +2,66 @@
 
 ## 0.9.0-alpha.7 · 2026-12-02
 
-- Adopted the Palikoi name. The first Windows and Linux downloads cover the CLI and local MCP server on x64 and ARM64 as a work-in-progress testing preview. Existing project and atlas formats remain supported.
+- Renamed the geoscience workbench Palikoi. Project and pack formats, MCP tool names and macOS bundle identifiers remain compatible.
+- Added the Windows and Linux CLI and MCP testing preview. Windows ZIPs, Linux archives, Ubuntu Debian packages and Fedora RPMs cover x64 and ARM64.
+
+## Unreleased
+
+## 0.9.0-alpha.8 · 2026-12-02
+
+- Aligned the native desktop, packaged CLI/MCP, reference inventory and manuscript workflow under Palikoi.
+- Adopted the Palikoi macOS bundle identifiers. Existing panel preferences, atlas settings, aliases and scientific formats remain supported.
+- Added a public Apple Silicon testing preview. Optional reference inputs remain separately supplied and are authenticated by SHA-256.
+
+### 2026-12-02 · Study workspace preview
+
+- Added a native map-led Study workspace with a collapsible layer catalog, per-record evidence, model and assistant views, and linked burial and measured heat-flow sections.
+- Added typed study reads, retained-water previews and approved replay through the CLI and MCP. Study observations and sensitivity receipts preserve evidence and content pins. The West Buchan sillimanite discrepancy remains visible.
+- Added loopback-only advisory study questions through the optional manuscript companion. The result can propose a water value for a new preview.
+- Added reproducible GFZ IHFC pilot preparation and the West Buchan, Dorset and Balfour study replay suite.
+- Added clean-tag packaging tools and first-launch documentation for the proposed Windows and Linux CLI/MCP downloads. Each platform still needs its recorded acceptance runs.
+
+### Earlier candidate changes
+
+- Adopted Apache 2.0 for Mantlume software and documentation. The macOS bundle carries the license, notices, data inventory and pinned CraftLibs attributions when the companion is included.
+- Added offline worksheet-row extraction through the optional CraftLibs companion, with workbook hashes, original cell references, stored values and separate formulas.
+- Updated the app guide, CLI help and README to describe the broader geoscience workbench.
+
+- Added selectable Macrostrat strata and survey metadata, PBDB fossil collections, BGS borehole sections and regional engineering geology, USGS fault traces, and BGS rock specimens. Imported layers preserve the original publisher response and digest.
+- Added Macrostrat and Australian ASTER map displays, BGS plane- and cross-polarized Kinnairdy previews, and offline imports for the two pinned GEOROC Anatolia–Iran Belt files.
+- Added MCP lookup by source feature ID and network-denied replay checks for the Grand Canyon, Dorset, Westminster, San Andreas and Kinnairdy controls.
+
+- Added `mantlume project export-transect` to replay a coupled project and export its georeferenced trajectory, phase codes and extraction totals as CSV.
+- Added per-step phase and component CSV tables with a shared step index, solver status and explicit pre- and post-extraction units.
+- New `mantlume-project/2` saves pin each referenced manifest and layer file by SHA-256. `project open` still accepts `mantlume-project/1`, and `project migrate` verifies a saved project before writing a content-pinned copy.
+- Replay diagnostics identify the missing pack, changed pack material, differing source record, model or algorithm version, or specific calculated field.
+- An empty `MANTLUME_ATLAS_PACKS` override now selects no packs, so replay can identify the specific pack it requires.
+- Added the **Data sources** catalog and local atlas-pack picker, including a reproducible 1:500,000 swisstopo country pack with source geology and tectonic lines.
+- Added the ICS 2026/06 Earth timescale to the plate timeline and the linked native Whetstone views. A shared selection updates pressure–temperature, phase weights and fluid and melt inventories. It follows the measured assay to the map and resumes the selected model step.
+- Added native terrain sections and coordinate–distance CSV export with grid cell indices, source datum and distinct missing and outside-grid statuses.
+- Added offline subsurface sections for three IODP Expedition 313 boreholes. The native view, CLI and MCP retain 612 core runs, 87 interpreted boundary records, depth references, citations and source digests.
+- Added a native manuscript editor with reorderable sections, linked figures and tables, custom equations and attachments. The optional CraftLibs companion exports editable Word and PDF with Cite Them Right Harvard citations, a LaTeX copy, evidence and pressure–temperature playback. The paper can gather observations from locally installed packs within an adjustable radius. An opt-in local model can draft additional prose for author review.
+- Added the Mantlume dedication in the Guide and a matching layered planetary mark for the app and macOS icon.
+- Strengthened atomic project and export writes with a best-effort directory flush after publication and a macOS file-flush fallback on filesystems that lack full sync.
+- Added an optional North Lake Van geology source with 45 corrected K–Ar ages. Selecting a dated specimen shows its 2σ range over the official ICS epochs and ages.
+- Added Earth imagery that sharpens as the view zooms, with Sentinel-2 satellite data and finer swisstopo and USGS aerial layers where available. Close offline views use a local coordinate grid and installed layers.
+- Added body-specific planetary imagery from NASA Trek, the Murray Lab CTX service and Lunaserv. The atlas switches to lunar NAC imagery at Apollo 15 and 17 and to the controlled HiRISE orthomosaic at Jezero within the covered areas.
+- Added the USGS 1:75,000 Jezero and Nili Planum geology pack with independently selectable units, contacts, linear features and surface features, and the authors' registration limits.
+- Added publisher catalogs for geological surveys, research archives and planetary missions. Imported dated sample tables keep row citations and source metadata while displaying ages in Ma and elevations in metres. Users can select the field separator and decimal convention.
+- Added direct NASA PDS collection and product metadata, and Geoscience Australia interpreted ages, Lu–Hf specimen summaries and Lu–Hf analytical spots. Browse individual publisher records, save the original JSON, and save Australian selections as offline atlas layers.
+- Added six national and one pan-European geology catalogs. Dated table imports also accept Arabic-Indic, Persian, Devanagari and fullwidth digits, Indian digit grouping and apostrophe grouping.
+- Added the frozen 500-researcher screen across six Earth and planetary subfields, with 1,087 papers and 155 exact DataCite dataset links. Researchers, papers and dataset metadata are individually searchable. The 18 Keskin Erzurum–Kars ages retain original locality descriptions, units, uncertainties and Earth age context.
+- Added HiRISE detail at Curiosity’s Gale Crater site from NASA Mars Trek through the publisher’s finest advertised tile matrix.
+- Prepared the version 1.1.0 zircon-age pack with 21,789 measurements across 16 cited studies, using Wu, Fang and Ji v2.1. Added the CC BY 3.0 Toluca whole-rock assay table and verified conservative bulk mixing in the app, CLI and MCP.
+- Added the independent 16LZWX2 amphibolite capsule benchmark with observed phase modes, analytical uncertainty and probe chemistry. The native comparison plots measured and predicted melt and the verification records held-out errors and sensitivity above the original calibration pressure.
+- Added the Buchan source preset with 91 monazite analyses across three isotope-system layers, seven whole-rock assays, source grain identifiers and published uncertainty. The native picker pages through all matching records in the active layers.
+- Added the offline Kinnairdy–Maunderlea transect with BGS bedrock and sample data pinned, and verified phase agreement and temperature, water, oxidation and drainage sensitivity.
+- Added an optional EarthByte 3.0 reconstruction pack with 411 whole-Ma plate topology frames, selectable boundary categories and ICS age controls. The native, CLI and MCP outputs retain source identity, plate IDs, reference frame and SHA-256 pins.
+- Added fractional-age point reconstruction with an explicit plate ID, finite-pole brackets and the selected moving-to-fixed rotation chain. Compared 42,340 positions and all 411 topology frames against PyGPlates 1.0.0.
+- Made date-table pack export available on headless hosts by sharing the manifest JSON writer.
+- Versioned portable metapelite Gibbs minimization and thermal arithmetic. Replay uses the recorded model for archived projects. `project upgrade-model` verifies the original and writes a new pinned project with a digest and numerical comparison.
+- Added the offline research verifier for published project editions, plate model pins, four terrain profiles, dated age imports, laboratory and Buchan controls, and all three MCP protocol versions.
+- Recorded bundled data citations, source terms and SHA-256 identifiers in a versioned release manifest. The candidate verifier locates the full pinned scientific input files in the macOS binary and checks the inventory copied into the signed bundle.
 
 ## 0.5.0
 

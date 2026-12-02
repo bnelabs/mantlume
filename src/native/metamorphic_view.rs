@@ -27,22 +27,30 @@ struct Sample {
     waypoint: bool,
 }
 
-struct ModePoint {
-    time: f64,
-    masses: Vec<f64>,
-    boundary: bool,
+pub(super) struct ModePoint {
+    pub(super) time: f64,
+    pub(super) masses: Vec<f64>,
+    pub(super) boundary: bool,
     waypoint: bool,
 }
 
-struct ModePlot {
+pub(super) struct ModePlot {
     labels: Vec<String>,
-    points: Vec<ModePoint>,
+    pub(super) points: Vec<ModePoint>,
     live: bool,
 }
 
 enum Plot {
     Polymorphs(Vec<Sample>),
-    Modes(ModePlot),
+    Modes(ModePlot, &'static str),
+    CapsuleMelt(Vec<CapsuleMelt>),
+}
+
+struct CapsuleMelt {
+    id: String,
+    temperature: f64,
+    measured: Option<(f64, f64)>,
+    modeled: Option<f64>,
 }
 
 thread_local! {
@@ -52,10 +60,135 @@ thread_local! {
 extern "C" fn draw(_: Obj, _: Sel, _: Rect) {
     let painter = Painter::current();
     PLOT.with_borrow(|plot| match plot {
-        Some(Plot::Modes(plot)) => draw_modes(&painter, plot),
+        Some(Plot::Modes(plot, axis)) => draw_modes(&painter, plot, axis),
         Some(Plot::Polymorphs(path)) => draw_polymorphs(&painter, path),
+        Some(Plot::CapsuleMelt(capsules)) => draw_capsule_melt(&painter, capsules),
         None => {}
     });
+}
+
+fn draw_capsule_melt(painter: &Painter, capsules: &[CapsuleMelt]) {
+    const MODEL: Color = Color::rgb(104, 213, 195);
+    let chart = Rect::new(45.0, 31.0, WIDTH - 63.0, 143.0);
+    let peak = capsules.iter().fold(30.0_f64, |maximum, capsule| {
+        maximum
+            .max(capsule.modeled.unwrap_or_default())
+            .max(capsule.measured.map_or(0.0, |(value, sd)| value + sd))
+    });
+    let step = (peak / 30.0).ceil() * 10.0;
+    let y = |percent: f64| chart.bottom() - chart.h() * percent / (3.0 * step);
+    painter.rounded(Rect::new(0.0, 0.0, WIDTH, HEIGHT), 8.0, BASE, None);
+    painter.title(
+        "Melt in condensed phases (wt%)",
+        13.0,
+        7.0,
+        11.5,
+        0.45,
+        TEXT,
+    );
+    for i in 0..=3 {
+        let value = f64::from(i) * step;
+        let at = y(value);
+        painter.line(
+            Point {
+                x: chart.x(),
+                y: at,
+            },
+            Point {
+                x: chart.right(),
+                y: at,
+            },
+            GRID,
+            0.7,
+        );
+        painter.title(&format!("{value:.0}"), 15.0, at - 7.0, 10.5, 0.2, TEXT);
+    }
+    for (i, capsule) in capsules.iter().enumerate() {
+        let x = chart.x() + chart.w() * (i as f64 + 0.5) / capsules.len() as f64;
+        let observed_x = x - 8.0;
+        if let Some((value, sd)) = capsule.measured {
+            let bottom = y(value - sd);
+            let top = y(value + sd);
+            painter.line(
+                Point {
+                    x: observed_x,
+                    y: bottom,
+                },
+                Point {
+                    x: observed_x,
+                    y: top,
+                },
+                TEXT,
+                1.2,
+            );
+            for end in [bottom, top] {
+                painter.line(
+                    Point {
+                        x: observed_x - 3.5,
+                        y: end,
+                    },
+                    Point {
+                        x: observed_x + 3.5,
+                        y: end,
+                    },
+                    TEXT,
+                    1.2,
+                );
+            }
+            painter.circle(
+                Point {
+                    x: observed_x,
+                    y: y(value),
+                },
+                3.4,
+                TEXT,
+                None,
+            );
+        } else {
+            painter.circle(
+                Point {
+                    x: observed_x,
+                    y: y(0.0),
+                },
+                3.4,
+                BASE,
+                Some(TEXT),
+            );
+        }
+        if let Some(value) = capsule.modeled {
+            painter.circle(
+                Point {
+                    x: x + 8.0,
+                    y: y(value),
+                },
+                4.2,
+                MODEL,
+                None,
+            );
+        }
+        painter.centered(
+            &capsule.id,
+            Rect::new(x - 39.0, 183.0, 78.0, 14.0),
+            10.5,
+            0.4,
+            TEXT,
+        );
+        painter.centered(
+            &format!("{:.0} °C", capsule.temperature),
+            Rect::new(x - 39.0, 198.0, 78.0, 14.0),
+            10.5,
+            0.15,
+            TEXT,
+        );
+    }
+    for (x, fill, border, label) in [
+        (157.0, TEXT, None, "Measured ± 1σ"),
+        (266.0, MODEL, None, "Modeled"),
+        (343.0, BASE, Some(TEXT), "No melt detected"),
+    ] {
+        painter.circle(Point { x, y: 225.0 }, 3.6, fill, border);
+        painter.title(label, x + 9.0, 217.0, 10.5, 0.3, TEXT);
+    }
 }
 
 fn draw_polymorphs(painter: &Painter, path: &[Sample]) {
@@ -165,7 +298,7 @@ fn draw_polymorphs(painter: &Painter, path: &[Sample]) {
     }
 }
 
-const PHASE_COLORS: [Color; 12] = [
+pub(super) const PHASE_COLORS: [Color; 12] = [
     Color::rgb(62, 129, 157),
     Color::rgb(190, 161, 106),
     Color::rgb(79, 150, 129),
@@ -194,7 +327,7 @@ fn mode_entries(frame: &Value) -> impl Iterator<Item = (&str, &str, f64)> {
     })
 }
 
-fn mode_plot(frames: &[Value], live: bool) -> ModePlot {
+pub(super) fn mode_plot(frames: &[Value], live: bool) -> ModePlot {
     let mut peak = BTreeMap::<&str, (&str, f64)>::new();
     for frame in frames {
         for (code, name, mass) in mode_entries(frame) {
@@ -250,7 +383,7 @@ fn mode_plot(frames: &[Value], live: bool) -> ModePlot {
     }
 }
 
-fn draw_modes(painter: &Painter, plot: &ModePlot) {
+fn draw_modes(painter: &Painter, plot: &ModePlot, axis: &str) {
     let graph = Rect::new(44.0, 25.0, WIDTH - 61.0, 137.0);
     painter.rounded(Rect::new(0.0, 0.0, WIDTH, HEIGHT), 8.0, BASE, None);
     painter.title(
@@ -347,7 +480,7 @@ fn draw_modes(painter: &Painter, plot: &ModePlot) {
             TEXT,
         );
     }
-    painter.title("Elapsed time", 14.0, 184.0, 10.5, 0.25, TEXT);
+    painter.title(axis, 14.0, 184.0, 10.5, 0.25, TEXT);
     painter.title(
         if plot.live {
             "│  Search limit reached"
@@ -388,6 +521,7 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
         live || metabasite || coupled || format == Some(crate::whole_rock::RESULT_FORMAT);
     let mut path = Vec::with_capacity(frames.len());
     let mut waypoints = String::new();
+    let mut capsules = Vec::<CapsuleMelt>::new();
     let mut count = 0;
     for frame in frames {
         let Some(temperature) = frame.get("temperature_c").and_then(Value::number) else {
@@ -397,6 +531,26 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
             continue;
         };
         let waypoint = frame.get("waypoint").and_then(Value::text);
+        if let Some(capsule) = frame.get("experimental_capsule")
+            && let Some(id) = capsule.get("id").and_then(Value::text)
+            && !capsules.iter().any(|existing| existing.id == id)
+        {
+            let measured = match capsule.get("modes").and_then(|modes| modes.get("liq")) {
+                Some(Value::Array(mode)) => match mode.as_slice() {
+                    [mean, sigma] => mean.number().zip(sigma.number()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            capsules.push(CapsuleMelt {
+                id: id.to_owned(),
+                temperature,
+                measured,
+                modeled: frame
+                    .get("condensed_melt_wt_percent")
+                    .and_then(Value::number),
+            });
+        }
         path.push(Sample {
             temperature,
             pressure,
@@ -411,10 +565,15 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
                     .into_iter()
                     .map(|(_, name, wt)| format!("{name} {wt:.1}%"))
                     .collect();
-                let time = frame
-                    .get("elapsed_myr")
-                    .and_then(Value::number)
-                    .unwrap_or_default();
+                let time = if metabasite {
+                    String::new()
+                } else {
+                    let elapsed = frame
+                        .get("elapsed_myr")
+                        .and_then(Value::number)
+                        .unwrap_or_default();
+                    format!(" · {elapsed:.1} Myr")
+                };
                 let band = match frame.get("equilibrium").and_then(Value::text) {
                     Some("phase-boundary") => " · near phase boundary",
                     Some("search-limit") => " · search limit reached",
@@ -427,9 +586,25 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
                 };
                 let _ = writeln!(
                     waypoints,
-                    "{count}. {waypoint} · {time:.1} Myr · {pressure:.3} GPa · {temperature:.1} °C{band}\n   {}",
+                    "{count}. {waypoint}{time} · {pressure:.3} GPa · {temperature:.1} °C{band}\n   {}",
                     details
                 );
+                if let Some(id) = frame
+                    .get("experimental_capsule")
+                    .and_then(|capsule| capsule.get("id"))
+                    .and_then(Value::text)
+                    && let Some(capsule) = capsules.iter().find(|capsule| capsule.id == id)
+                    && let Some(modeled) = capsule.modeled
+                {
+                    let measured = capsule.measured.map_or_else(
+                        || "undetected".to_owned(),
+                        |(mean, sigma)| format!("{mean:.0} ± {sigma:.0} wt%"),
+                    );
+                    let _ = writeln!(
+                        waypoints,
+                        "   Melt by mass · observed {measured} · modeled {modeled:.1} wt% of condensed phases"
+                    );
+                }
                 continue;
             }
             let phase = match frame.get("stable_phases") {
@@ -446,8 +621,15 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
             );
         }
     }
-    let plot = if whole_rock {
-        Plot::Modes(mode_plot(frames, live || coupled))
+    let plot = if !capsules.is_empty() {
+        Plot::CapsuleMelt(capsules)
+    } else if whole_rock {
+        let axis = if metabasite {
+            "Capsule sequence"
+        } else {
+            "Elapsed time"
+        };
+        Plot::Modes(mode_plot(frames, live || coupled), axis)
     } else {
         Plot::Polymorphs(path)
     };
@@ -481,7 +663,7 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
         let heading = if live {
             "Whole-rock phase assemblages"
         } else if metabasite {
-            "Acebuches amphibolite assemblages"
+            "Amphibolite capsule assemblages"
         } else if coupled {
             "Coupled burial and exhumation"
         } else if whole_rock {

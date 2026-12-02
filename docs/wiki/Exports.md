@@ -40,3 +40,19 @@ The OBJ geometry can be exported using `palikoi simulate --output calcite.obj`. 
 ## Whole-rock JSON
 
 Whole-rock paths contain pressure in GPa, temperature in °C, phase weights in percent of the modeled wet bulk, and solid volume percentages. The embedded `request` replays through `palikoi experiment`. A phase-diagram JSON contains `path_request`, axes, the sampled path and sections for the original and swept compositions. Its nodes are ordered by pressure row and temperature column, starting at the lowest coordinates. Each cell status covers the four adjacent nodes on these axes. Replay its `path_request` through `palikoi phase-diagram`. [Diagram method](Methods.md#sampled-pressuretemperature-diagrams)
+
+The development build exports trajectory, phase and component CSV tables for saved coupled projects. The command verifies the project offline before exporting. The tables share a step index and record the solver status and source identifiers. [Commands, join keys and CSV units](Projects.md#export-a-coupled-trajectory)
+
+The terrain-section CSV records distance, coordinates, the containing native grid cell, elevation, datum and coverage status for each sample. [Terrain section and CSV fields](Atlas-Packs.md#terrain-sections)
+
+From a replay-verified project, **Research paper** exports Word and LaTeX drafts, editable equations, source-linked figures and supplements through the optional Palikoi Paper companion. [Paper evidence and supported simulations](Research-Papers.md)
+
+## Read Excel evidence with CraftLibs
+
+The optional Palikoi Paper companion reads selected worksheet rows offline using the pinned `craft-xlsx` reader. Name a worksheet and give its inclusive, one-based row range. The JSON records the workbook SHA-256, worksheet identity, original cell addresses, stored value types, formulas and reader warnings.
+
+```sh
+mantlume-paper extract-workbook results.xlsx Trajectory 1 12 > trajectory-cells.json
+```
+
+A cell with a formula retains its stored result and formula separately. The reader never evaluates formulas. A scientific importer must validate the worksheet schema, units and applicability before a cell becomes a model input. Retain the original workbook and the extraction for reproducibility. The core app continues to write the existing scientific CSV, XLSX and JSON contracts. The companion uses CraftLibs for the editable manuscript, Word and PDF output, figures and atomic bundle writes. [CraftLibs workbook reader](https://raw.githubusercontent.com/storytold/craft-libs/58cc5b81edbfaaea017e72936f219cb3be603657/crates/xlsx/README.md) · [Manuscripts and companion build](Research-Papers.md)

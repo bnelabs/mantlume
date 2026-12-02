@@ -4,6 +4,7 @@ use crate::data::Body;
 use crate::export;
 use crate::json::{self, Value};
 use crate::packs::{self, Dataset, Layer, Pack};
+use crate::scalar_math::ScalarMath;
 use crate::science;
 use std::collections::HashSet;
 use std::fs::File;
@@ -25,6 +26,10 @@ pub(crate) fn read_request(path: &Path) -> Result<Value, String> {
 }
 
 pub(crate) fn read_json(path: &Path, limit: u64, kind: &str) -> Result<Value, String> {
+    json::parse(read_json_text(path, limit, kind)?.trim_start_matches('\u{feff}'))
+}
+
+pub(crate) fn read_json_text(path: &Path, limit: u64, kind: &str) -> Result<String, String> {
     let mut text = String::new();
     File::open(path)
         .and_then(|file| file.take(limit + 1).read_to_string(&mut text))
@@ -35,7 +40,7 @@ pub(crate) fn read_json(path: &Path, limit: u64, kind: &str) -> Result<Value, St
             limit / 1_000_000
         ));
     }
-    json::parse(text.trim_start_matches('\u{feff}'))
+    Ok(text)
 }
 
 pub(crate) fn save(path: &Path, result: &Value) -> Result<(), String> {
@@ -165,7 +170,7 @@ pub(crate) fn feature_id(entry: &Value) -> Result<u32, String> {
 }
 
 pub(crate) struct Reference<'a> {
-    pack: &'a Pack,
+    pub(crate) pack: &'a Pack,
     pub(crate) layer: &'a Layer,
 }
 
@@ -236,6 +241,7 @@ fn observation(
     site: Option<Coordinate>,
     installed: &[&Pack],
     body: Body,
+    math: ScalarMath,
 ) -> Result<Value, String> {
     fields(entry, "evidence", &["pack", "version", "layer", "purpose"])?;
     let site = required_site(site)?;
@@ -245,7 +251,10 @@ fn observation(
         ("source", dataset.provenance()),
         (
             "observation",
-            dataset.layer.at(site.lat, site.lon).unwrap_or(Value::Null),
+            dataset
+                .layer
+                .at_with_math(site.lat, site.lon, math)
+                .unwrap_or(Value::Null),
         ),
     ]))
 }
@@ -255,16 +264,28 @@ pub(crate) fn observations(
     installed: &[&Pack],
     body: Body,
 ) -> Result<Value, String> {
+    observations_with_math(request, installed, body, ScalarMath::Legacy)
+}
+
+pub(crate) fn observations_with_math(
+    request: &Value,
+    installed: &[&Pack],
+    body: Body,
+    math: ScalarMath,
+) -> Result<Value, String> {
     let site = request.get("site").map(locate).transpose()?;
-    let evidence = request
-        .get("evidence")
-        .map_or(Ok(&[] as &[Value]), |value| list(value, "evidence", 0, 32))?;
     Ok(Value::Array(
-        evidence
+        observation_references(request)?
             .iter()
-            .map(|entry| observation(entry, site, installed, body))
+            .map(|entry| observation(entry, site, installed, body, math))
             .collect::<Result<_, _>>()?,
     ))
+}
+
+pub(crate) fn observation_references(request: &Value) -> Result<&[Value], String> {
+    request
+        .get("evidence")
+        .map_or(Ok(&[]), |value| list(value, "evidence", 0, 32))
 }
 
 fn geothermal(
@@ -344,17 +365,35 @@ pub(crate) fn run<'a>(
     request: &Value,
     packs: impl IntoIterator<Item = &'a Pack>,
 ) -> Result<Value, String> {
+    replay_with_math(request, packs, None)
+}
+
+pub(crate) fn replay_with_math<'a>(
+    request: &Value,
+    packs: impl IntoIterator<Item = &'a Pack>,
+    recorded: Option<crate::scalar_math::ScalarMath>,
+) -> Result<Value, String> {
+    use crate::metapelite::{self, coupled};
     let installed: Vec<_> = packs.into_iter().collect();
     match label(request, "format")? {
         FORMAT => run_calcite(request, &installed),
         crate::sulfate::FORMAT => crate::sulfate::run(request, &installed),
         crate::petrology::FORMAT => crate::petrology::run(request, &installed),
         crate::mars_norm::FORMAT => crate::mars_norm::run(request, &installed),
+        crate::toluca_mixing::FORMAT => crate::toluca_mixing::run(request),
         crate::metabasite::FORMAT => crate::metabasite::run(request, &installed),
-        crate::metapelite::coupled::FORMAT => crate::metapelite::coupled::run(request, &installed),
+        coupled::FORMAT => coupled::run(
+            request,
+            &installed,
+            metapelite::select_model(request, recorded)?,
+        ),
         crate::metamorphic::FORMAT => crate::metamorphic::run(request, &installed),
         crate::whole_rock::FORMAT => crate::whole_rock::run(request, &installed),
-        crate::metapelite::FORMAT => crate::metapelite::run(request, &installed),
+        metapelite::FORMAT => metapelite::run_version(
+            request,
+            &installed,
+            metapelite::select_model(request, recorded)?,
+        ),
         format => Err(format!("Unsupported experiment format {format}.")),
     }
 }

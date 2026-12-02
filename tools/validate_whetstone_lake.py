@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the Whetstone Lake fixture through Mantlume and report field residuals."""
+"""Replay the Whetstone Lake fixture through Palikoi and report field residuals."""
 
 import argparse
 import json
@@ -175,7 +175,7 @@ def replay(executable, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mantlume", type=Path, help="Path to the locally built Mantlume executable")
+    parser.add_argument("palikoi", type=Path, help="Path to the locally built Palikoi executable")
     parser.add_argument("output", type=Path, help="Output directory for requests, model results and comparisons")
     args = parser.parse_args()
-    replay(args.mantlume.resolve(strict=True), args.output.resolve())
+    replay(args.palikoi.resolve(strict=True), args.output.resolve())

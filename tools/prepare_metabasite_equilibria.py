@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Acebuches closed-system grid with the preparation-only sampler."""
+"""Build pinned closed-system grids with the preparation-only sampler."""
 
 import argparse
 import hashlib
@@ -18,11 +18,11 @@ WATER_G_PER_100G = 0.65
 FERRIC_FRACTION = 0.10
 
 
-def prepare_weights(assay):
+def prepare_weights(assay, water=WATER_G_PER_100G, ferric=FERRIC_FRACTION):
     iron = 2 * assay["Fe2O3_total"] / 159.687
     oxides = [assay[name] for name in COMPONENTS[:4]]
-    oxides += [iron * 71.844, assay["K2O"], assay["Na2O"], assay["TiO2"], iron * 15.999 * FERRIC_FRACTION / 2]
-    return oxides + [WATER_G_PER_100G / 100 * sum(oxides)]
+    oxides += [iron * 71.844, assay["K2O"], assay["Na2O"], assay["TiO2"], iron * 15.999 * ferric / 2]
+    return oxides + [water / 100 * sum(oxides)]
 
 
 def run_reference(sampler, weights, points):
@@ -37,6 +37,9 @@ def run_reference(sampler, weights, points):
         word, p, t, *bulk = lines[0].split()
         if word != "state":
             raise ValueError("Unexpected reference output: " + lines[0])
+        pressure, temperature = points[len(states)]
+        if not (math.isclose(float(p) / 10, pressure) and math.isclose(float(t), temperature)):
+            raise ValueError(f"Unexpected reference coordinates: {p} kbar and {t} C")
         inventories = {}
         for line in lines[1:]:
             word, code, mode, density, *comp = line.split()
@@ -66,12 +69,32 @@ def run_reference(sampler, weights, points):
     return states
 
 
-def prepare(sampler, table, metadata, controls):
-    field = json.loads((ROOT / "tests/fixtures/acebuches-lopez-castro.json").read_text())
+def starting_water_from_amphibole(field):
+    """Dry oxide masses, 23 anhydrous oxygen atoms and one structural H2O."""
+    control = field["runs"][0]
+    amphibole = next(row for row in control["compositions"] if row["phase"] == "amp")
+    mass = dict(zip(field["probe_oxide_columns"], amphibole["mean"], strict=True))
+    oxides = {
+        "SiO2": (60.0843, 2), "TiO2": (79.866, 2), "Al2O3": (101.9613, 3), "FeO": (71.844, 1),
+        "MnO": (70.937, 1), "MgO": (40.3044, 1), "CaO": (56.0774, 1),
+        "Na2O": (61.9789, 1), "K2O": (94.196, 1),
+    }
+    dry_mass = sum(mass[code] for code in oxides)
+    anhydrous_oxygen = sum(mass[code] * oxygen / mw for code, (mw, oxygen) in oxides.items())
+    structural_water = anhydrous_oxygen / 23 * 18.01528
+    water_wt_percent = control["modes"]["amp"][0] * structural_water / (dry_mass + structural_water)
+    return 100 * water_wt_percent / (100 - water_wt_percent)
+
+
+def prepare(sampler, table, metadata, controls, series):
+    independent = series == "16lzwx2"
+    fixture = "16lzwx2-wang.json" if independent else "acebuches-lopez-castro.json"
+    field = json.loads((ROOT / "tests/fixtures" / fixture).read_text())
     assay = field["reported_bulk_wt_percent"]
-    weights = prepare_weights(assay)
-    p0, dp, np = PRESSURE
-    t0, dt, nt = TEMPERATURE
+    water = starting_water_from_amphibole(field) if independent else WATER_G_PER_100G
+    weights = prepare_weights(assay, water)
+    p0, dp, np = (1.5, 0.01, 1) if independent else PRESSURE
+    t0, dt, nt = (800.0, 5.0, 41) if independent else TEMPERATURE
     nodes = [(p0 + ip * dp, t0 + it * dt) for it in range(nt) for ip in range(np)]
     states = run_reference(sampler, weights, nodes)
     codes = sorted({code for state in states for code in state})
@@ -84,15 +107,27 @@ def prepare(sampler, table, metadata, controls):
             payload.extend(struct.pack("<B12f", codes.index(code), *parts))
         offsets.append(len(payload))
     table.write_bytes(header + struct.pack(f"<{len(offsets)}I", *offsets) + payload)
+    excluded = {"MnO": assay["MnO"]}
+    if independent:
+        excluded["P2O5"] = assay["P2O5"]
+    modeled = dict(assay, MnO=0.0)
+    modeled.pop("P2O5", None)
+    note = (
+        "Structural water from R159 amphibole with two OH sites and reported 60 wt% amphibole. "
+        "The bulk ferric fraction is an assumed input. No melt-run measurements set these inputs."
+        if independent else
+        "Bound-water scenario guided by SL-1 melt amount. Starting bulk water and Fe3+/total Fe were unreported."
+    )
     manifest = {
-        "format": "mantlume-fixed-bulk-equilibrium-grid/2", "id": "acebuches-amphibolite",
+        "format": "mantlume-fixed-bulk-equilibrium-grid/2",
+        "id": "eastern-himalaya-16lzwx2" if independent else "acebuches-amphibolite",
         "material": field["material"], "assay": {"source": field["source"], "reported_wt_percent": assay,
-                  "wt_percent": dict(assay, MnO=0.0), "excluded_wt_percent": {"MnO": assay["MnO"]}},
+                  "wt_percent": modeled, "excluded_wt_percent": excluded},
         "assumptions": {
             "ferric_fraction_of_total_iron": FERRIC_FRACTION,
             "water_g_added_to_reported_dry_oxide_basis": weights[-1],
-            "water_g_per_100g_dry_modeled": WATER_G_PER_100G,
-            "notes": "Bound-water scenario guided by SL-1 melt amount. Starting bulk water and Fe3+/total Fe were unreported.",
+            "water_g_per_100g_dry_modeled": water,
+            "notes": note,
         },
         "engine": {"name": "MAGEMin", "version": "2.1.0", "revision": "129845602aa559731b6b0146e4581bd0e75a2642",
                    "database": "mb (tc_ds62)", "solution_models": "https://doi.org/10.1111/jmg.12211",
@@ -102,10 +137,15 @@ def prepare(sampler, table, metadata, controls):
         "volume_method": "Phase mass divided by its MAGEMin density in kg/m3, converted to cm3 per kg modeled bulk.",
         "table_sha256": hashlib.sha256(table.read_bytes()).hexdigest(),
     }
+    if independent:
+        manifest["interpretation"] = (
+            "Held-out experimental comparison at 1.50 GPa, above the 1.30 GPa calibration range "
+            "of the Green et al. activity–composition models. The table supports one pressure."
+        )
     metadata.write_text(json.dumps(manifest, indent=2) + "\n")
     if controls is not None:
-        samples = [(p0 + (ip + .5) * dp, t0 + (it + .5) * dt)
-                   for it in range(nt - 1) for ip in range(np - 1)]
+        pressures = [p0] if np == 1 else [p0 + (ip + .5) * dp for ip in range(np - 1)]
+        samples = [(p, t0 + (it + .5) * dt) for it in range(nt - 1) for p in pressures]
         support = run_reference(sampler, weights, samples)
         controls.write_text(json.dumps([{"pressure_gpa": p, "temperature_c": t, "phases": data}
                                        for (p,t), data in zip(samples, support, strict=True)]) + "\n")
@@ -118,5 +158,6 @@ if __name__ == "__main__":
     parser.add_argument("table", type=Path)
     parser.add_argument("metadata", type=Path)
     parser.add_argument("--controls", type=Path)
+    parser.add_argument("--series", choices=("acebuches", "16lzwx2"), default="acebuches")
     args = parser.parse_args()
-    prepare(args.sampler, args.table, args.metadata, args.controls)
+    prepare(args.sampler, args.table, args.metadata, args.controls, args.series)

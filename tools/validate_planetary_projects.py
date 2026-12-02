@@ -26,7 +26,7 @@ CONTROLS = (
 
 def validate(binary, pack_root, output):
     output.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, MANTLUME_ATLAS_PACKS=os.pathsep.join(str(pack_root / pack) for pack, *_ in CONTROLS))
+    env = dict(os.environ, PALIKOI_ATLAS_PACKS=os.pathsep.join(str(pack_root / pack) for pack, *_ in CONTROLS))
 
     def run(*arguments):
         return subprocess.check_output([binary, *map(str, arguments)], env=env)

@@ -1,0 +1,167 @@
+{
+  "https://anms.rsl.wustl.edu/arcgis/rest/services/apollo/apollo15_vec/mapserver/0": {
+    "accessed": "2 December 2026",
+    "authors": "NASA",
+    "details": "Table 1c",
+    "kind": "dataset",
+    "publication": "Lunar Sample Compendium",
+    "title": "Lunar Sample Compendium, sample 15555",
+    "url": "https://curator.jsc.nasa.gov/lunar/lsc/15555.pdf"
+  },
+  "https://astrogeology.usgs.gov/search/map/mars_msl_gale_merged_dem_1m": {
+    "accessed": "2 December 2026",
+    "authors": "U.S. Geological Survey",
+    "details": "1 m digital elevation model",
+    "kind": "dataset",
+    "publication": "USGS Astrogeology Science Center",
+    "title": "Mars MSL Gale merged digital elevation model"
+  },
+  "https://data.lroc.im-ldi.com/lroc/view_rdr_product/nac_dtm_apollo15_2_e260n0036": {
+    "accessed": "2 December 2026",
+    "authors": "Arizona State University",
+    "details": "NAC_DTM_APOLLO15_2_E260N0036",
+    "kind": "dataset",
+    "publication": "Lunar Reconnaissance Orbiter Camera",
+    "title": "LROC NAC Apollo 15 digital terrain model"
+  },
+  "https://doi.org/10.1002/2013je004481": {
+    "accessed": "2 December 2026",
+    "authors": "Schmidt, M.E.; Campbell, J.L.; Gellert, R.; Perrett, G.M.",
+    "details": "119(1), pp. 64–81",
+    "kind": "journal",
+    "publication": "Journal of Geophysical Research: Planets",
+    "title": "Geochemical diversity in first rocks examined by the Curiosity Rover in Gale Crater: Evidence for and significance of an alkali and volatile‐rich igneous source",
+    "year": "2014"
+  },
+  "https://doi.org/10.1007/s00410-024-02118-z": {
+    "accessed": "2 December 2026",
+    "authors": "Haupt, C.P.; Renggli, C.J.; Rohrbach, A.; Berndt, J.",
+    "details": "179(5), article 45",
+    "kind": "journal",
+    "publication": "Contributions to Mineralogy and Petrology",
+    "title": "Trace element partitioning in the lunar magma ocean: an experimental study",
+    "year": "2024"
+  },
+  "https://doi.org/10.1029/2000je001368": {
+    "accessed": "2 December 2026",
+    "authors": "Ryder, G.; Schuraytz, B.C.",
+    "details": "106(E1), pp. 1435–1451",
+    "kind": "journal",
+    "publication": "Journal of Geophysical Research: Planets",
+    "title": "Chemical variation of the large Apollo 15 olivine-normative mare basalt rock samples",
+    "year": "2001"
+  },
+  "https://doi.org/10.1029/2022gc010427": {
+    "accessed": "2 December 2026",
+    "authors": "Riel, N.; Kaus, B.J.P.; Green, E.C.R.; Berlie, N.",
+    "details": "23(7), article e2022GC010427",
+    "kind": "journal",
+    "publication": "Geochemistry, Geophysics, Geosystems",
+    "title": "MAGEMin, an Efficient Gibbs Energy Minimizer: Application to Igneous Systems",
+    "year": "2022"
+  },
+  "https://doi.org/10.1093/petrology/25.4.894": {
+    "accessed": "2 December 2026",
+    "authors": "England, P.C.; Thompson, A.B.",
+    "details": "25(4), pp. 894–928",
+    "kind": "journal",
+    "publication": "Journal of Petrology",
+    "title": "Pressure–Temperature–Time Paths of Regional Metamorphism I. Heat Transfer during the Evolution of Regions of Thickened Continental Crust",
+    "year": "1984"
+  },
+  "https://doi.org/10.1093/petrology/egad071": {
+    "accessed": "2 December 2026",
+    "authors": "Forshaw, J.B.; Pattison, D.R.M.",
+    "details": "64(10), article egad071",
+    "kind": "journal",
+    "publication": "Journal of Petrology",
+    "title": "Bulk Compositional Influence on Diverse Metapelitic Mineral Assemblages in the Whetstone Lake Area, Ontario",
+    "year": "2023"
+  },
+  "https://doi.org/10.1111/j.1525-1314.2010.00923.x": {
+    "accessed": "2 December 2026",
+    "authors": "Holland, T.J.B.; Powell, R.",
+    "details": "29(3), pp. 333–383",
+    "kind": "journal",
+    "publication": "Journal of Metamorphic Geology",
+    "title": "An improved and extended internally consistent thermodynamic dataset for phases of petrological interest, involving a new equation of state for solids",
+    "year": "2011"
+  },
+  "https://doi.org/10.1126/science.1239463": {
+    "accessed": "2 December 2026",
+    "authors": "Stolper, E.M.; Baker, M.B.; Newcombe, M.E.; Schmidt, M.E.",
+    "details": "341(6153), article 1239463",
+    "kind": "journal",
+    "publication": "Science",
+    "title": "The Petrochemistry of Jake_M: A Martian Mugearite",
+    "year": "2013"
+  },
+  "https://doi.org/10.1126/science.1242777": {
+    "accessed": "2 December 2026",
+    "authors": "Grotzinger, J.P.; Sumner, D.Y.; Kah, L.C.; Stack, K.",
+    "details": "343(6169), article 1242777",
+    "kind": "journal",
+    "publication": "Science",
+    "title": "A Habitable Fluvio-Lacustrine Environment at Yellowknife Bay, Gale Crater, Mars",
+    "year": "2014"
+  },
+  "https://doi.org/10.1144/jgs2021-040": {
+    "accessed": "2 December 2026",
+    "authors": "Pattison, D.R.M.; Goldsmith, S.A.",
+    "details": "179(1), article jgs2021-040",
+    "kind": "journal",
+    "publication": "Journal of the Geological Society",
+    "title": "Metamorphism of the Buchan type-area, NE Scotland and its relation to the adjacent Barrovian domain",
+    "year": "2022"
+  },
+  "https://doi.org/10.4095/pf995j5tgu": {
+    "accessed": "2 December 2026",
+    "authors": "Lawley, C.J.M.; Giddy, P.; Katz, L.; Chu, N.",
+    "details": "Open File 9169",
+    "kind": "dataset",
+    "publication": "Geological Survey of Canada",
+    "title": "Canada geological map compilation",
+    "year": "2024"
+  },
+  "https://doi.org/10.6084/m9.figshare.16515396.v1": {
+    "accessed": "2 December 2026",
+    "authors": "Pattison, D.R.M.; Goldsmith, S.A.",
+    "details": "Version 1",
+    "kind": "dataset",
+    "publication": "Geological Society of London",
+    "title": "Supplementary measurements for the metamorphism of the Buchan type-area",
+    "year": "2021"
+  },
+  "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/methods.md": {
+    "accessed": "2 December 2026",
+    "authors": "Palikoi",
+    "kind": "software",
+    "title": "Palikoi model methods and numerical contracts"
+  },
+  "https://hdl.handle.net/1880/114190": {
+    "accessed": "2 December 2026",
+    "authors": "Forshaw, J.B.",
+    "kind": "thesis",
+    "publication": "Doctoral thesis, University of Calgary",
+    "title": "Bulk compositional control on the metamorphism of pelitic rocks with an emphasis on the Whetstone Lake area, southeastern Ontario",
+    "year": "2021"
+  },
+  "https://pds-geosciences.wustl.edu/msl/msl-m-apxs-4_5-rdr-v1/mslapx_1xxx/data": {
+    "accessed": "2 December 2026",
+    "authors": "NASA Planetary Data System",
+    "details": "Jake_M, APA_401575435RWP00460042100_______P1 V1.1",
+    "kind": "dataset",
+    "publication": "PDS Geosciences Node",
+    "title": "Mars Science Laboratory Alpha Particle X-Ray Spectrometer reduced data"
+  },
+  "https://services.arcgis.com/v01gqwm5qqnysaai/arcgis/rest/services/map_features_i723/featureserver/64": {
+    "accessed": "2 December 2026",
+    "authors": "Howard, K.A.",
+    "details": "Map I-723, sheet 2, 1:50,000",
+    "kind": "dataset",
+    "publication": "U.S. Geological Survey",
+    "title": "Geologic map of part of the Apennine–Hadley region of the Moon, Apollo 15 pre-mission map",
+    "url": "https://doi.org/10.3133/i723",
+    "year": "1971"
+  }
+}

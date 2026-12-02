@@ -10,8 +10,6 @@ use std::sync::OnceLock;
 pub(crate) const FORMAT: &str = "mantlume-whole-rock-path/1";
 pub(crate) const RESULT_FORMAT: &str = "mantlume-whole-rock-path-result/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/glen-roy-whole-rock-path.json");
-const MANIFEST: &str = include_str!("../assets/glen-roy-whole-rock.json");
-const TABLE: &[u8] = include_bytes!("../assets/glen-roy-whole-rock.mtp");
 const MAGIC: &[u8] = b"MTLPT001\n";
 const MAGIC_VOLUME: &[u8] = b"MTLPT002\n";
 const COMPONENT_COUNT: usize = 11;
@@ -28,7 +26,7 @@ impl Axis {
     fn read(input: &Value) -> Result<Self, String> {
         let count = number(input, "count")?;
         let step = number(input, "step")?;
-        if !(2.0..=1024.0).contains(&count) || count.fract() != 0.0 || step <= 0.0 {
+        if !(1.0..=1024.0).contains(&count) || count.fract() != 0.0 || step <= 0.0 {
             return Err("Invalid equilibrium grid axis.".into());
         }
         Ok(Self {
@@ -47,6 +45,9 @@ impl Axis {
         let coordinate = (point - self.start) / self.step;
         if !(-1e-8..=limit + 1e-8).contains(&coordinate) {
             return None;
+        }
+        if self.count == 1 {
+            return Some((0, 0.0));
         }
         let snapped = coordinate.round();
         let coordinate = if (coordinate - snapped).abs() <= 1e-8 {
@@ -84,14 +85,14 @@ pub(crate) struct Grid {
     temperature: Axis,
     oxides: [String; COMPONENT_COUNT],
     fractions: [f64; COMPONENT_COUNT],
-    names: Vec<&'static str>,
+    names: Vec<String>,
     offsets: Vec<usize>,
-    data: &'static [u8],
+    data: Box<[u8]>,
     has_volumes: bool,
 }
 
 impl Grid {
-    pub(crate) fn read(manifest: &str, table: &'static [u8]) -> Result<Self, String> {
+    pub(crate) fn read(manifest: &str, table: &[u8]) -> Result<Self, String> {
         let manifest = json::parse(manifest)?;
         let grid = field(&manifest, "grid")?;
         let pressure = Axis::read(field(grid, "pressure_gpa")?)?;
@@ -117,17 +118,21 @@ impl Grid {
             .strip_prefix(if has_volumes { MAGIC_VOLUME } else { MAGIC })
             .ok_or(invalid)?;
         let (&size, mut payload) = payload.split_first().ok_or(invalid)?;
-        let mut names = Vec::with_capacity(usize::from(size));
+        let mut names: Vec<String> = Vec::with_capacity(usize::from(size));
         for _ in 0..size {
             let (&length, remainder) = payload.split_first().ok_or(invalid)?;
             let (code, next) = remainder
                 .split_at_checked(usize::from(length))
                 .ok_or(invalid)?;
             let code = std::str::from_utf8(code).map_err(|_| invalid)?;
-            if code.is_empty() || names.last().is_some_and(|previous| *previous >= code) {
+            if code.is_empty()
+                || names
+                    .last()
+                    .is_some_and(|previous| previous.as_str() >= code)
+            {
                 return Err(invalid.into());
             }
-            names.push(code);
+            names.push(code.to_owned());
             payload = next;
         }
         let (index, data) = payload
@@ -155,7 +160,7 @@ impl Grid {
             fractions,
             names,
             offsets,
-            data,
+            data: data.into(),
             has_volumes,
         })
     }
@@ -289,7 +294,7 @@ impl Grid {
                             } else {
                                 Value::object(corner.phases.iter().map(|phase| {
                                     (
-                                        self.names[phase.id],
+                                        self.names[phase.id].as_str(),
                                         (100.0 * phase.components.iter().sum::<f64>()).into(),
                                     )
                                 }))
@@ -310,7 +315,7 @@ impl Grid {
         Value::Array(
             phases
                 .iter()
-                .map(|phase| self.names[phase.id].into())
+                .map(|phase| self.names[phase.id].as_str().into())
                 .collect(),
         )
     }
@@ -324,7 +329,7 @@ impl Grid {
             phases
                 .iter()
                 .map(|phase| {
-                    let code = self.names[phase.id];
+                    let code = self.names[phase.id].as_str();
                     let grams = phase.components.iter().sum::<f64>() * 100.0;
                     let components = self
                         .oxides
@@ -450,6 +455,11 @@ pub(crate) fn phase_name(code: &str) -> &str {
     }
 }
 
+fn load_glen_roy_grid() -> Result<Grid, String> {
+    use crate::reference_data::{GLEN_ROY_MANIFEST, GLEN_ROY_TABLE};
+    Grid::read(&GLEN_ROY_MANIFEST.text()?, &GLEN_ROY_TABLE.read()?)
+}
+
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
     fields(
         request,
@@ -469,7 +479,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     }
     static GRID: OnceLock<Result<Grid, String>> = OnceLock::new();
     let grid = GRID
-        .get_or_init(|| Grid::read(MANIFEST, TABLE))
+        .get_or_init(|| load_glen_roy_grid())
         .as_ref()
         .map_err(Clone::clone)?;
     let (formation, samples) = metamorphic::glen_roy_study(request)?;
@@ -556,8 +566,9 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires local reference inputs"]
     fn all_bundled_equilibria_close_the_measured_bulk() {
-        let grid = Grid::read(MANIFEST, TABLE).unwrap();
+        let grid = load_glen_roy_grid().unwrap();
         assert_eq!(grid.pressure.count * grid.temperature.count, 12_231);
         for t in 0..grid.temperature.count {
             for p in 0..grid.pressure.count {
@@ -571,6 +582,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires local reference inputs"]
     fn measured_bulk_yields_joint_phases_and_keeps_boundary_assemblages_separate() {
         let request = json::parse(EXAMPLE).unwrap();
         let result = run(&request, &[]).unwrap();

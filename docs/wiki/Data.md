@@ -37,6 +37,36 @@ Versions 0.2.0-alpha.1 and alpha.2 add separately downloadable source geology an
 
 The current UI uses a sphere per body. Display mosaics and GIS layers can use distinct control networks and resolutions, particularly on small bodies. Numerical DEMs, terrain meshes, high-resolution imagery and full polygon attributes belong in purpose-built data packs. Earthquakes and plate lines are separate observations. The sample CSV workflow preserves source descriptions and does not infer assay values from nearby events or rock classes.
 
+## Earth site imagery
+
+In the macOS atlas, the Earth **Surface imagery** view loads increasingly detailed tiles as you zoom. Go to a place or coordinates to open its regional view. The source and scale bar appear on the map. The imagery is spatial context for the installed survey and specimen records.
+
+| Provider | Display coverage |
+| --- | --- |
+| Sentinel-2 cloudless by EOX IT Services GmbH | Global land and coastal imagery to the limits of the Web Mercator tile service, using modified Copernicus Sentinel data from 2016 and 2017. The underlying mosaic is 10 m and uses CC BY 4.0. [Mosaic and attribution](https://new.eox.at/2017/08/sentinel-2-global-cloudless-mosaic/) · [Service capabilities](https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml) |
+| SWISSIMAGE, ©swisstopo | Uses the current Swiss orthophoto mosaic at sites covered by the service. The source product is 10 cm in the plains and main valleys and 25 cm in the Alps. Display detail follows the selected WMTS level. [Product](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10) · [Open data terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) |
+| The National Map, USDA and USGS | Uses the cached aerial imagery service in the contiguous United States footprint. Effective resolution depends on location and the service's available levels. [USGS imagery services](https://www.usgs.gov/faqs/what-are-urls-imagery-services-national-map-and-are-they-cached-or-dynamic) · [Map service metadata](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer?f=pjson) |
+| Macrostrat | **Macrostrat map tiles** selects the CC BY 4.0 cartographic tiles. The displayed metres per tile pixel depend on latitude and zoom. Inspect an imported polygon for its nominal survey scale, original source and age bounds. [Map tile service](https://macrostrat.org/docs/data-services#map-tiles) |
+| National ASTER Map, Geoscience Australia and CSIRO | **Australian ASTER…** offers AlOH group content, MgOH group composition and the thermal quartz index. Their colors indicate source band ratios. ASTER input bands sample at 15 m in VNIR, 30 m in SWIR and 90 m in thermal infrared. DEA advertises a 1-arcsecond geographic grid for these three products and marks source value 0 as null. The WMS display pixels follow the requested view and retain the service's transparency mask. Open the layer name to view its product legend. [National ASTER products](https://www.ga.gov.au/scientific-topics/disciplines/spectral-geology) · [Product notes](https://data.dea.ga.gov.au/ASTER_Geoscience_Map_of_Australia/Australian%20ASTER%20Geoscience%20Product%20Notes%20FINALx.pdf) · [DEA coverage metadata example](https://ows.dea.ga.gov.au/wcs?SERVICE=WCS&VERSION=1.0.0&REQUEST=DescribeCoverage&COVERAGE=aster_aloh_group_content) |
+
+Select **Online imagery** on the map to turn off requests. Use `MANTLUME_ONLINE_IMAGERY=0` when launching the app to start with local imagery. Browsing sends visible tile addresses to the corresponding imagery provider. The app caches requested tiles in memory for the session. The bundled globe remains available at overview scale and close local views draw a coordinate grid with installed survey geometry and observations. Local project replay, sample queries, terrain profiles and calculations use their referenced files.
+
+## Planetary site imagery
+
+Choose **Data sources → Explore planetary imagery**, or select a body and zoom into the map. Tile grids use east longitude and planetary latitude. Source pixel sizes describe the published products and vary with latitude and coverage. Each view names the product it loaded.
+
+| Body | Online imagery |
+| --- | --- |
+| Moon | LRO WAC global mosaic at 303 pixels per degree, roughly 100 m at the equator. LRO NAC mosaics processed at 50 cm around the Apollo 15 and Apollo 17 landing sites. [NASA Moon Trek catalogue](https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=moon) |
+| Mars | Caltech Murray Lab CTX beta01 mosaic at about 5 m per pixel and MOLA shaded relief for coarse views. The near-global CTX mosaic is uncontrolled. Jezero uses the controlled 25 cm HiRISE orthomosaic. Gale uses the Mars Trek HiRISE mosaic with a finest served grid spacing of approximately 0.64 m at the equator. [NASA Mars Trek catalogue](https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=mars) · [Jezero terrain-relative navigation products](https://astrogeology.usgs.gov/search/map/mars-2020-jezero-crater-landing-site-products) · [Gale tile matrix](https://trek.nasa.gov/tiles/Mars/EQ/curiosity_hirise_mosaic/1.0.0/WMTSCapabilities.xml) |
+| Venus | Magellan left-look SAR mosaic at about 75 m per pixel in surveyed areas, served through Lunaserv. A 2 km Magellan mosaic provides a preview while the finer radar tiles load. [USGS source](https://astrogeology.usgs.gov/search/map/venus_magellan_sar_fmap_left_look_global_mosaic_75m) · [Lunaserv](https://wms.im-ldi.com/) |
+| Mercury | MESSENGER MDIS global BDR mosaic at 166 m per pixel. [NASA Mercury Trek catalogue](https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=mercury) |
+| Ceres | Dawn framing camera color-shaded relief at 60 source pixels per degree, about 137 m at the equator. Service tile sampling is up to 16,384 pixels across the equator. [NASA Ceres Trek catalogue](https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=ceres) |
+| Vesta | Dawn framing camera image mosaic blending high- and low-altitude mapping. Image spacing and coverage vary by location. [NASA Vesta Trek catalogue](https://trek.nasa.gov/tiles/apidoc/trekAPI.html?body=vesta) |
+| Io | Galileo and Voyager color mosaic published through Lunaserv. The highest-resolution mode shows the available mission coverage with a nominal tile sampling of about 0.7 km per pixel at the equator. [LROC service overview](https://lroc.im-ldi.com/news/531) |
+
+Scale bars use spherical mean or nominal body radii and are approximate at the map centre. The frame cache is capped at 32 MiB of decoded tiles. A rendered frame uses up to 16 MiB of source mosaic pixels. Requests begin at site zooms and use the current viewport; offline map records remain readable. [JPL planetary parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html) · [JPL satellite parameters](https://ssd.jpl.nasa.gov/sats/phys_par/sep.html)
+
 ## Earth data to acquire next
 
 | Family and provider | Use and constraints |
@@ -51,6 +81,17 @@ The current UI uses a sphere per body. Display mosaics and GIS layers can use di
 | [LEPR and TraceDs](https://www.iedadata.org/services/data-access) | Experimental phase relations and partition coefficients, essential for petrology model calibration and checking phase appearance. Preserve runs, pressure, temperature, starting compositions, melt water, redox state, material and measurement uncertainties. |
 | [Water Quality Portal](https://www.waterqualitydata.us/) and [GEMStat](https://gemstat.org/) | Measured aqueous chemistry, environmental boundary conditions and lab qualifiers. Global participation varies. A useful sample requires the right analytes, event date, measured pH and a defensible conversion to molality. |
 | [COD](https://www.crystallography.net/cod/) and [RRUFF / AMCSD](https://rruff.info/) | Crystal records, diffraction and spectra. Cite measured composition, pressure, temperature, structure refinement and use rights for each record. A crystal model can be linked to a phase name and experimental conditions through a persistent identifier. |
+
+## Volcanic observations from Mehmet Keskin’s studies
+
+| Study | Evidence for the atlas |
+| --- | --- |
+| Lebedev, Sharkov, Keskin and Oyan (2010), north of Lake Van | The corrected paper has 45 WGS84 specimen coordinates, groundmass K–Ar ages and 2σ uncertainties. The local North Lake Van pack reads these as dated field observations. [Correction](https://doi.org/10.1134/S1028334X10110309) · [Pack preparation](Atlas-Packs.md#north-lake-van-dated-specimens) |
+| Keskin, Pearce and Mitchell (1998), with Keskin et al. (2006), Erzurum–Kars | Whole-rock major and trace chemistry, K–Ar ages and additional Sr–Nd–Pb–O isotope measurements. Table 1 in the 2006 paper distinguishes measured ages and approximate stratigraphic assignments. The checked GEOROC extract groups the 291 whole-rock records under six regional positions. Specimen map matches need finer location evidence. [1998 paper](https://doi.org/10.1016/S0377-0273%2898%2900063-8) · [2006 paper](https://doi.org/10.1130/2006.2409%2823%29) |
+| Oyan et al. (2017), northeast of Lake Van | Quaternary lava whole-rock chemistry, isotopes and radiometric ages. The GEOROC extract groups 30 whole-rock records under one location. Individual map joins depend on original coordinates and verified sample IDs. [Study](https://research.itu.edu.tr/en/publications/petrology-and-geochemistry-of-the-quaternary-mafic-volcanism-to-t/) |
+| Lebedev et al. (2016), Tendürek | K–Ar dating and whole-rock geochemistry in two companion papers. The dated eruptive phases are intervals. GEOROC lists 93 chemistry records at one regional coordinate. [Geochronology](https://doi.org/10.1134/S0869591116020041) · [Geochemistry](https://doi.org/10.1134/S0869591116030048) |
+
+GEOROC counts use the Anatolia–Iran Belt files of its September 2026 compilation, version 13. The compilation uses CC BY-SA 4.0 and requires credit to the original studies. The linked observations support a regional igneous and volcanic history. The experimental phase, pressure, temperature and mode data needed to validate a metamorphic model are a separate research requirement. [GEOROC compilation](https://doi.org/10.25625/RZZ9VM) · [Citation and data terms](https://georoc.eu/georoc/cite.asp)
 
 ## Planetary data to acquire next
 
@@ -76,5 +117,7 @@ Start the next volume with Earth formation geometry, numerical land and ocean re
 ## Attribution and reuse
 
 NASA products carry their individual mission and partner credits under NASA's published media guidelines. Some partners retain independent rights. GLiM is distributed under CC BY 3.0. PB2002 linework is attributed under ODC-By 1.0 as distributed by Nordpil and csterling. Credit the originating authors and dataset providers when redistributing derived layers. USGS and NOAA records are distributed by their named programs. Check U.S. federal source metadata for imagery or external contributions that carry separate terms. The COD calcite record carries its deposit citation. [NASA guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/) · [COD terms](https://www.crystallography.net/cod/)
+
+The optional plate reconstruction pack derives its finite poles and resolved geometry from Zahirovic et al., EarthByte dataset release 3.0 under CC BY 4.0. Its manifest carries the dataset and paper DOIs, the publisher archive and source file hashes, and the name and version of the preparation engine. [Dataset and reuse terms](https://doi.org/10.5281/zenodo.14188878) · [Preparation and transformations](Plate-Reconstruction.md)
 
 Asset versions are fixed by the release and its Git tree. NASA-led mission data follow NASA's data policy and any product-specific terms. Body rotations and scientific maps are rendered locally from the packaged files. External data links direct users to publisher archives for new versions and full-depth access. [NASA science data policy](https://science.data.nasa.gov/about/license)

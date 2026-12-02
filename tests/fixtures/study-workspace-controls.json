@@ -1,0 +1,30 @@
+{
+  "format": "mantlume-study-workspace-controls/1",
+  "buchan": {
+    "assay": "43945",
+    "bedrock": "SOHI",
+    "context_specimen": "S93839",
+    "observed_phase_count": 6,
+    "matched_baseline": 5,
+    "matched_sensitivity": 3,
+    "baseline_peak_temperature_c": 541.786561440783,
+    "baseline_water_g_per_100g_dry": 1.5,
+    "sensitivity_water_g_per_100g_dry": 0.75,
+    "nearest_tested_heat_flow_m": 152380.295
+  },
+  "dorset": {
+    "site": {"latitude": 50.633331, "longitude": -2.35},
+    "collection": "col:1612",
+    "survey_unit": "WWAK",
+    "overlap_ma": {"older_ma": 154.8, "younger_ma": 149.2},
+    "occurrences": 10
+  },
+  "balfour": {
+    "site": {"latitude": 56.1667, "longitude": -3.25},
+    "record": "R24-005025",
+    "heat_flow_mw_m2": 36.3,
+    "uncertainty_mw_m2": 0.9,
+    "workbook_row": 5031,
+    "workbook_sha256": "2e9ceca59d2927fe7f984698b05249e5778f629d73fe5e397c1bc710cee3222d"
+  }
+}

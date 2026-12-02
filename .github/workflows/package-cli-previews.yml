@@ -1,8 +1,6 @@
 name: Package CLI previews
 
 on:
-  push:
-    branches: ['codex/cli-testing']
   workflow_dispatch:
 
 permissions:
@@ -13,7 +11,6 @@ env:
 
 jobs:
   native:
-    if: github.ref_name == 'codex/cli-testing'
     strategy:
       fail-fast: false
       matrix:
@@ -164,4 +161,74 @@ jobs:
         with:
           name: cli-preview-${{ matrix.target }}
           path: ${{ env.DIST }}
+          if-no-files-found: error
+
+  macos-preview:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      PALIKOI_ATLAS_PACKS: ""
+      PALIKOI_REFERENCE_DATA: ""
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: "3.13.17"
+          architecture: arm64
+      - name: Test, build and sign the Apple Silicon app
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          rustup toolchain install "$RUST_VERSION-aarch64-apple-darwin" --profile minimal
+          export RUSTUP_TOOLCHAIN="$RUST_VERSION-aarch64-apple-darwin"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/desktop-build"
+          cargo test --locked --offline
+          cargo build --release --locked --offline
+          binary="$CARGO_TARGET_DIR/release/palikoi"
+          version=$("$binary" --version)
+          version="${version#Palikoi }"
+          test -z "$(git status --porcelain)"
+          if ! git tag --points-at HEAD | grep -Fx "v$version"; then git tag "v$version"; fi
+          test "$(lipo -archs "$binary")" = arm64
+          mkdir "$RUNNER_TEMP/app-stage" "$RUNNER_TEMP/desktop-download"
+          bash tools/package_macos.sh "$binary" "$RUNNER_TEMP/app-stage/Palikoi.app"
+          dist="$RUNNER_TEMP/desktop-download"
+          archive="palikoi-$version-macos-arm64.zip"
+          ditto -c -k --keepParent "$RUNNER_TEMP/app-stage/Palikoi.app" "$dist/$archive"
+          python3 -B tools/verify_macos_preview.py record "$RUNNER_TEMP/app-stage/Palikoi.app/Contents/MacOS/palikoi" "$version" "$dist"
+          (cd "$dist" && shasum -a 256 "$archive" build-info.json > SHA256SUMS.txt)
+          python3 -B tools/verify_macos_preview.py check "$dist" "$RUNNER_TEMP/extracted" > "$dist/macos-15-smoke.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: macos-preview-arm64
+          path: ${{ runner.temp }}/desktop-download
+          if-no-files-found: error
+
+  macos-preview-replay:
+    needs: macos-preview
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: "3.13.17"
+          architecture: arm64
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: macos-preview-arm64
+          path: ${{ runner.temp }}/macos-preview
+      - name: Launch the exact download on a second Apple Silicon host
+        run: |
+          python3 -B tools/verify_macos_preview.py check "$RUNNER_TEMP/macos-preview" "$RUNNER_TEMP/extracted" > "$RUNNER_TEMP/macos-26-smoke.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: macos-preview-second-host
+          path: ${{ runner.temp }}/macos-26-smoke.json
           if-no-files-found: error

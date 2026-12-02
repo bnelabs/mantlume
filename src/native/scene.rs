@@ -1,3 +1,4 @@
+use super::atlas_imagery::ImageryFrame;
 use super::ffi::{Color, Painter, Point, Rect};
 use crate::crystal::Crystal;
 use crate::data::{self, Body};
@@ -87,6 +88,7 @@ fn sample(image: &Raster, latitude: f64, longitude: f64) -> [f64; 4] {
 
 pub struct GlobeLayers<'a> {
     pub base: Option<&'a Raster>,
+    pub imagery: Option<&'a ImageryFrame>,
     pub geology: Option<&'a data::GeologicMap>,
     pub lithology: bool,
     pub ocean_color: bool,
@@ -100,8 +102,14 @@ pub fn globe(
     layers: GlobeLayers<'_>,
     dragging: bool,
 ) -> Raster {
-    let limit = if dragging { 460.0 } else { 960.0 };
-    let scale = (limit / bounds.w().max(bounds.h())).min(1.25);
+    let (limit, density) = if dragging {
+        (510.0, 1.0)
+    } else if layers.imagery.is_some() {
+        (1680.0, 2.0)
+    } else {
+        (960.0, 1.25)
+    };
+    let scale = (limit / bounds.w().max(bounds.h())).min(density);
     let mut raster = Raster::new(
         (bounds.w() * scale).ceil().max(1.0) as usize,
         (bounds.h() * scale).ceil().max(1.0) as usize,
@@ -136,11 +144,22 @@ pub fn globe(
                 continue;
             }
             let depth = (1.0 - length).sqrt();
-            let (latitude, longitude) = (east * px - north * py + front * depth).geo();
-            let mut rgb = layers.base.map_or([26., 37., 51., 255.], |image| {
-                sample(image, latitude, longitude)
+            let vector = east * px - north * py + front * depth;
+            let (latitude, longitude) = vector.geo();
+            let detailed = layers
+                .imagery
+                .and_then(|image| image.sample(latitude, vector.1, longitude));
+            let mut rgb = detailed.unwrap_or_else(|| {
+                layers.base.map_or([26., 37., 51., 255.], |image| {
+                    sample(image, latitude, longitude)
+                })
             });
-            if earth && layers.ocean_color && rgb[2] > rgb[0] * 1.23 && rgb[0] < 80. {
+            if detailed.is_none()
+                && earth
+                && layers.ocean_color
+                && rgb[2] > rgb[0] * 1.23
+                && rgb[0] < 80.
+            {
                 let weight = (1.0 - rgb[0] / 80.0).max(0.0);
                 rgb[1] += 16.0 * weight;
                 rgb[2] += 37.0 * weight;
@@ -176,7 +195,11 @@ pub fn globe(
                 }
             }
             let incidence = (-0.32 * px - 0.43 * py + 0.844 * depth).max(0.0);
-            let light = 0.49 + incidence * 0.56;
+            let (light, offset) = if detailed.is_some() {
+                (1.0, 0.0)
+            } else {
+                (0.49 + incidence * 0.56, 2.0)
+            };
             let haze = if earth {
                 (1.0 - depth).powi(4) * (0.12 + 0.18 * incidence)
             } else {
@@ -184,7 +207,7 @@ pub fn globe(
             };
             for i in 0..3 {
                 pixel[i] =
-                    to_color((rgb[i] * light + 2.) * (1. - haze) + [75., 147., 210.][i] * haze);
+                    to_color((rgb[i] * light + offset) * (1. - haze) + [75., 147., 210.][i] * haze);
             }
         }
     }
