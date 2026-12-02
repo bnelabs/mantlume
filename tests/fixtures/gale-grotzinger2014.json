@@ -1,0 +1,21 @@
+{
+  "format": "mantlume-published-map-trace/1",
+  "source": "Grotzinger et al. (2014), Figure 1B, Science 343, 1242777",
+  "doi": "https://doi.org/10.1126/science.1242777",
+  "source_pdf": "https://ntrs.nasa.gov/api/citations/20150008374/downloads/20150008374.pdf",
+  "source_pdf_sha256": "a17c6f288dc8d8085902ce9dbde63860129a22ecce68c205af9527a44acc445f",
+  "pixel_coordinates": "NASA NTRS PDF page 2 rendered at 144 dpi (1224 by 1584), origin at the upper left of the sheet",
+  "longitude_control": [[500, 137.25], [921, 137.50]],
+  "latitude_control": [[1121, -4.50], [1374, -4.65]],
+  "units": [
+    {"id": 1, "code": "HP", "name": "Hummocky Plains", "color": [144, 175, 140], "description": "Clast-rich plains including the early Curiosity traverse. Float observations indicate surface context.", "outline": [[791, 1261], [809, 1254], [822, 1249], [840, 1246], [851, 1250], [854, 1260], [846, 1265], [843, 1275], [831, 1280], [817, 1290], [794, 1293], [786, 1287], [781, 1275]]},
+    {"id": 2, "code": "HP", "name": "Hummocky Plains", "color": [144, 175, 140], "description": "Clast-rich plains including the early Curiosity traverse.", "outline": [[644, 1279], [655, 1274], [672, 1285], [694, 1279], [708, 1292], [723, 1319], [754, 1324], [766, 1341], [753, 1368], [735, 1380], [717, 1372], [704, 1355], [676, 1354], [652, 1340], [613, 1331], [616, 1313], [631, 1301]]},
+    {"id": 3, "code": "HP", "name": "Hummocky Plains", "color": [144, 175, 140], "description": "Hummocky surface mapped east of Yellowknife Bay.", "outline": [[907, 1212], [925, 1195], [945, 1191], [965, 1196], [974, 1191], [985, 1206], [991, 1235], [974, 1253], [950, 1254], [933, 1245], [919, 1228]]},
+    {"id": 4, "code": "AF", "name": "Alluvial Fan", "color": [238, 197, 148], "description": "Mapped lower part of the Peace Vallis alluvial fan.", "outline": [[535, 971], [580, 979], [611, 993], [651, 1001], [683, 1001], [703, 1012], [733, 1031], [758, 1048], [783, 1081], [807, 1107], [795, 1122], [774, 1128], [765, 1139], [756, 1121], [746, 1150], [731, 1159], [710, 1156], [701, 1176], [681, 1180], [660, 1190], [620, 1192], [583, 1208], [554, 1213], [532, 1196], [548, 1163], [553, 1123], [566, 1098], [579, 1076], [571, 1049], [568, 1018], [557, 991]]},
+    {"id": 5, "code": "BF", "name": "Bedded Fractured", "color": [205, 148, 59], "description": "Light-toned, bedded and fractured terrain downslope of the fan.", "outline": [[832, 1105], [821, 1130], [830, 1152], [830, 1171], [853, 1191], [868, 1198], [871, 1217], [865, 1246], [848, 1236], [819, 1238], [798, 1248], [777, 1253], [765, 1251], [744, 1264], [724, 1249], [708, 1252], [689, 1239], [663, 1253], [636, 1247], [610, 1245], [616, 1225], [647, 1209], [672, 1211], [696, 1196], [719, 1184], [746, 1184], [772, 1171], [797, 1146], [809, 1117]]},
+    {"id": 6, "code": "CS", "name": "Cratered Surface", "color": [152, 70, 76], "description": "Surface with high retained crater density west of Bradbury Landing.", "outline": [[533, 1241], [552, 1227], [564, 1235], [558, 1253], [577, 1258], [590, 1244], [603, 1248], [614, 1265], [632, 1261], [643, 1274], [632, 1283], [614, 1291], [597, 1299], [586, 1314], [563, 1320], [551, 1309], [548, 1292], [535, 1289], [531, 1274], [543, 1271], [538, 1257]]},
+    {"id": 7, "code": "CS", "name": "Cratered Surface", "color": [152, 70, 76], "description": "Cratered terrain in the vicinity of Yellowknife Bay.", "outline": [[890, 1219], [903, 1227], [910, 1246], [922, 1257], [932, 1265], [918, 1280], [895, 1294], [872, 1303], [854, 1282], [848, 1275], [861, 1271], [869, 1250]]},
+    {"id": 8, "code": "RT", "name": "Rugged Terrain", "color": [219, 207, 102], "description": "Topographically variable terrain along the southern traversable margin.", "outline": [[797, 1298], [812, 1296], [827, 1288], [844, 1290], [852, 1298], [861, 1303], [851, 1315], [829, 1322], [819, 1344], [804, 1352], [785, 1354], [777, 1363], [766, 1357], [775, 1331]]},
+    {"id": 9, "code": "SR", "name": "Striated Terrain", "color": [121, 152, 181], "description": "A striated south-edge exposure on the printed map.", "outline": [[759, 1357], [771, 1365], [773, 1371], [760, 1377], [752, 1383], [747, 1374], [751, 1364]]}
+  ]
+}

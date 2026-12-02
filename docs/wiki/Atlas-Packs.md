@@ -25,8 +25,12 @@ The interface uses display colors chosen by Mantlume. At world zoom it simplifie
 | **Moon · NASA LRO LOLA** | Global `LDEM_16`, at 16 pixels per degree (about 1.9 km at the equator), with heights in metres relative to the 1,737,400 m reference sphere. Original samples have a 0.5 m quantization. |
 | **Mars · USGS SIM 3292** | Seven layers from the 1:20 million GIS, including 1,311 source unit polygons, 3,800 contact records (3,709 with line geometry), 3,593 mapped structures, unit labels, nine historical landing sites, contact-border records and 22 regional map footprints. Footprints identify source map extents. Unit descriptions are joined from the publication. |
 | **Mars · NASA MGS MOLA** | Global `MEGT90N000EB`, at 16 pixels per degree (about 3.7 km at the equator), in metres relative to the Martian areoid. |
+| **Moon · Apollo 15 Hadley–Apennine** | 176 USGS I-723 polygons at 1:50,000, a 5 m LROC height grid and two Station 9A assays. |
+| **Mars · Gale and Bradbury** | Nine georeferenced contours from a published Gale geomorphic map, a native 1 m height window and three Curiosity APXS observations. |
 
 On Earth, the global compilation includes some names alongside generalized rock domains. For survey-scale inspection, enable the regional bedrock layer for the area. Its footprint reflects its publisher's coverage and may end at a coastline or jurisdiction boundary. Coordinate lookup can return an empty set beyond that footprint. [Coverage goals](Coverage-Goals.md)
+
+A regional north-up elevation grid can declare outer pixel edges as `bounds_east_degrees` in `[west, south, east, north]` order. The pack stores original cell ordering and missing values. Distances between pixels may vary with latitude as recorded by the source projection. The native display uses regional height where a cell has data and the active coarser coverage elsewhere. [Regional grid products, scales and limits](Planetary-Projects.md)
 
 ## Command line and MCP
 

@@ -1,0 +1,31 @@
+{
+  "format": "mantlume-project-setup/1",
+  "title": "Apollo 15 basalt 15555 at Hadley Rille",
+  "body": "Moon",
+  "assay": {"pack": "moon-apollo15-hadley", "version": "1.0.0", "layer": "apollo15-trace-assays", "feature_id": 232, "sample_id": "15555"},
+  "formation": {"pack": "moon-apollo15-hadley", "version": "1.0.0", "layer": "i723-landing-units", "feature_id": 173, "unit_code": "EIm"},
+  "terrain": {"pack": "moon-apollo15-hadley", "version": "1.0.0", "layer": "lroc-apollo15-dtm", "datum": "Height relative to the 1,737,400 m lunar reference sphere"},
+  "experiment": {
+    "format": "mantlume-trace-petrology/1",
+    "partition_data": [
+      {
+        "id": "chv-e282-cpx", "mineral": "clinopyroxene",
+        "source": "Haupt et al. (2024), Table 4, CHV-E282, https://doi.org/10.1007/s00410-024-02118-z",
+        "temperature_c": 1200, "pressure_gpa": 0.0001, "oxygen_fugacity_iw": -1,
+        "coefficients": {"La": 0.016, "Ce": 0.027, "Nd": 0.067, "Sm": 0.1, "Eu": 0.054, "Yb": 0.168, "Lu": 0.171, "Hf": 0.04, "Ta": 0.0013, "Th": 0.0019},
+        "coefficient_errors": {"La": 0.002, "Ce": 0.002, "Nd": 0.009, "Sm": 0.02, "Eu": 0.006, "Yb": 0.009, "Lu": 0.009, "Hf": 0.004, "Ta": 0.0004, "Th": 0.0004}
+      },
+      {
+        "id": "chv-e282-pig", "mineral": "pigeonite",
+        "source": "Haupt et al. (2024), Table 4, CHV-E282, https://doi.org/10.1007/s00410-024-02118-z",
+        "temperature_c": 1200, "pressure_gpa": 0.0001, "oxygen_fugacity_iw": -1,
+        "coefficients": {"La": 0.0021, "Ce": 0.004, "Nd": 0.008, "Sm": 0.011, "Eu": 0.009, "Yb": 0.07, "Lu": 0.073, "Hf": 0.008, "Ta": 0.0012, "Th": 0.001},
+        "coefficient_errors": {"La": 0.0006, "Ce": 0.001, "Nd": 0.002, "Sm": 0.003, "Eu": 0.003, "Yb": 0.01, "Lu": 0.01, "Hf": 0.003, "Ta": 0.0002, "Th": 0.001}
+      }
+    ],
+    "cases": [
+      {"name": "10% batch melting, CHV-E282 pyroxenes", "process": "batch-melting", "melt_fraction": 0.1, "modes": [{"partition": "chv-e282-cpx", "mass_fraction": 0.6576923076923078}, {"partition": "chv-e282-pig", "mass_fraction": 0.3423076923076923}]},
+      {"name": "10% fractional melting, CHV-E282 pyroxenes", "process": "fractional-melting", "melt_fraction": 0.1, "modes": [{"partition": "chv-e282-cpx", "mass_fraction": 0.6576923076923078}, {"partition": "chv-e282-pig", "mass_fraction": 0.3423076923076923}]}
+    ]
+  }
+}

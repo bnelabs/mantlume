@@ -1,0 +1,18 @@
+{
+  "source": "Stolper et al. (2013), Science 341, 1239463, Table 1. https://doi.org/10.1126/science.1239463",
+  "basis": "Published three-spot rounded dry average and reported norms in weight percent",
+  "request": {
+    "format": "mantlume-mars-cipw/1",
+    "body": "Mars",
+    "assay": {
+      "sample_id": "Jake_M published mean",
+      "source": "Stolper et al. (2013), Table 1 average column, https://doi.org/10.1126/science.1239463",
+      "oxides_wt_percent": {"SiO2": 51.6, "TiO2": 0.65, "Al2O3": 15.7, "Cr2O3": 0.04, "FeO": 10.8, "MnO": 0.18, "MgO": 4.4, "CaO": 6.7, "Na2O": 7.0, "K2O": 2.12, "P2O5": 0.68}
+    },
+    "ferric_fractions": [0.0, 0.15]
+  },
+  "norms": [
+    {"plagioclase": 32.3, "orthoclase": 12.5, "nepheline": 17.4, "clinopyroxene": 20.0, "olivine": 14.9, "ilmenite": 1.2, "magnetite": 0.0, "apatite": 1.6, "chromite": 0.06, "plagioclase_an_mol_percent": 15.2},
+    {"plagioclase": 34.4, "orthoclase": 12.5, "nepheline": 16.2, "clinopyroxene": 19.8, "olivine": 11.6, "ilmenite": 1.2, "magnetite": 2.6, "apatite": 1.6, "chromite": 0.06, "plagioclase_an_mol_percent": 14.2}
+  ]
+}

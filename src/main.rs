@@ -6,6 +6,7 @@ mod experiment;
 mod export;
 mod geometry;
 mod json;
+mod mars_norm;
 mod metamorphic;
 mod metapelite;
 mod packs;

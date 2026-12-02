@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Added Apollo 15 and Curiosity regional packs and saved projects. Each links a georeferenced assay to its mapped unit, a source elevation cell and an offline calculation.
+- Preserved native 5 m lunar terrain and a native 1 m Martian elevation window, with original product IDs, datums, footprints and missing data.
+- Added a dry CIPW calculation for the Jake_M APXS assay and compared its phase weights and plagioclase composition with the published benchmark.
+
 ## 0.2.0
 
 - Added a restorable project format with a selected assay, its collection point, the containing geological survey polygon, the model inputs and the calculated result.

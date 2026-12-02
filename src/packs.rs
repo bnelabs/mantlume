@@ -66,6 +66,7 @@ pub struct Layer {
     pub title: String,
     pub source: String,
     pub source_url: String,
+    pub source_product: Option<String>,
     pub source_crs: String,
     pub license: String,
     pub coverage: String,
@@ -162,6 +163,7 @@ fn row(lat: f64) -> usize {
 
 pub struct Grid {
     bytes: Vec<u8>,
+    bounds: Option<Extent>,
     pub width: usize,
     pub height: usize,
     pub units: String,
@@ -353,6 +355,10 @@ impl Layer {
             title: required(entry, "title")?.into(),
             source: required(entry, "source")?.into(),
             source_url: required(entry, "source_url")?.into(),
+            source_product: entry
+                .get("source_product")
+                .map(|_| required(entry, "source_product").map(str::to_owned))
+                .transpose()?,
             source_crs: required(entry, "source_crs")?.into(),
             license: required(entry, "license")?.into(),
             coverage: required(entry, "coverage")?.into(),
@@ -384,19 +390,33 @@ impl Layer {
                     ("vertices", (data.vertices as f64).into()),
                 ]),
             ),
-            Dataset::Grid(data) => (
-                Kind::Grid,
-                Value::object([
-                    ("width", (data.width as f64).into()),
-                    ("height", (data.height as f64).into()),
-                    ("units", data.units.as_str().into()),
-                    ("datum", data.datum.as_str().into()),
-                    (
-                        "quantity",
-                        data.quantity.as_deref().map_or(Value::Null, Value::from),
-                    ),
-                ]),
-            ),
+            Dataset::Grid(data) => {
+                let mut stats = std::collections::BTreeMap::from(
+                    [
+                        ("width", (data.width as f64).into()),
+                        ("height", (data.height as f64).into()),
+                        ("units", data.units.as_str().into()),
+                        ("datum", data.datum.as_str().into()),
+                        (
+                            "quantity",
+                            data.quantity.as_deref().map_or(Value::Null, Value::from),
+                        ),
+                    ]
+                    .map(|(key, value)| (key.to_owned(), value)),
+                );
+                if let Some(bounds) = data.bounds {
+                    stats.insert(
+                        "bounds_east_degrees".into(),
+                        Value::Array(
+                            [bounds.west, bounds.south, bounds.east, bounds.north]
+                                .into_iter()
+                                .map(Value::Number)
+                                .collect(),
+                        ),
+                    );
+                }
+                (Kind::Grid, Value::Object(stats))
+            }
         };
         let mut fields = std::collections::BTreeMap::from(
             [
@@ -416,6 +436,9 @@ impl Layer {
         );
         if let Some(schema) = &self.record_schema {
             fields.insert("record_schema".into(), schema.as_str().into());
+        }
+        if let Some(product) = &self.source_product {
+            fields.insert("source_product".into(), product.as_str().into());
         }
         Value::Object(fields)
     }
@@ -757,6 +780,11 @@ fn ring_at(mut vertices: impl Iterator<Item = (f64, f64)>, x: f64, y: f64) -> Lo
 }
 
 impl Grid {
+    #[cfg(target_os = "macos")]
+    pub fn regional(&self) -> bool {
+        self.bounds.is_some()
+    }
+
     fn read(bytes: Vec<u8>, entry: &Value) -> Result<Self, String> {
         let mut reader = Reader {
             bytes: &bytes,
@@ -767,16 +795,32 @@ impl Grid {
         }
         let width = reader.u32()? as usize;
         let height = reader.u32()? as usize;
+        let bounds = entry.get("bounds_east_degrees").map(|value| {
+            let invalid = "Grid bounds need [west, south, east, north] in east-positive degrees, without crossing the longitude seam.";
+            let Value::Array(values) = value else { return Err(invalid); };
+            let [west, south, east, north] = values.as_slice() else { return Err(invalid); };
+            let [Some(west), Some(south), Some(east), Some(north)] =
+                [west, south, east, north].map(Value::number) else {
+                return Err(invalid);
+            };
+            if !valid_coordinate(south, west) || !valid_coordinate(north, east)
+                || west >= east || south >= north {
+                return Err(invalid);
+            }
+            Ok(Extent { west, south, east, north })
+        }).transpose()?;
         if height < 2
+            || width < 2
             || width > 100_000
-            || width != height.saturating_mul(2)
+            || height > 100_000
+            || (bounds.is_none() && width != height.saturating_mul(2))
             || width
                 .checked_mul(height)
                 .and_then(|p| p.checked_mul(2))
                 .and_then(|s| s.checked_add(16))
                 != Some(bytes.len())
         {
-            return Err("Invalid global grid dimensions or byte count.".into());
+            return Err("Invalid grid dimensions or byte count.".into());
         }
         let number = |key, default: f64| {
             entry
@@ -794,6 +838,7 @@ impl Grid {
         }
         Ok(Self {
             bytes,
+            bounds,
             width,
             height,
             scale,
@@ -810,8 +855,19 @@ impl Grid {
     }
 
     pub fn sample(&self, lat: f64, lon: f64) -> Option<f64> {
-        let x = (((lon + 180.).rem_euclid(360.) / 360.) * self.width as f64) as usize;
-        let y = ((((90. - lat) / 180.) * self.height as f64) as usize).min(self.height - 1);
+        let (x_fraction, y_fraction) = if let Some(bounds) = self.bounds {
+            if !bounds.contains(lon, lat) {
+                return None;
+            }
+            (
+                (lon - bounds.west) / (bounds.east - bounds.west),
+                (bounds.north - lat) / (bounds.north - bounds.south),
+            )
+        } else {
+            ((lon + 180.).rem_euclid(360.) / 360., (90. - lat) / 180.)
+        };
+        let x = ((x_fraction * self.width as f64) as usize).min(self.width - 1);
+        let y = ((y_fraction * self.height as f64) as usize).min(self.height - 1);
         let start = 16 + 2 * (y * self.width + x);
         let value = i16::from_le_bytes(self.bytes[start..start + 2].try_into().unwrap());
         (value != i16::MIN).then_some(f64::from(value) * self.scale + self.offset)
@@ -883,6 +939,23 @@ pub fn save_manifests(paths: impl IntoIterator<Item = PathBuf>) -> Result<(), St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn regional_grid_keeps_its_footprint_pixel_order_and_nodata() {
+        let entry = json::parse(r#"{"bounds_east_degrees":[3,25,4,27],"sample_scale":0.5,"sample_offset":-2000,"units":"m","datum":"lunar sphere"}"#).unwrap();
+        let mut bytes = GRID_MAGIC.to_vec();
+        bytes.extend(2_u32.to_le_bytes());
+        bytes.extend(2_u32.to_le_bytes());
+        for value in [0_i16, 2, i16::MIN, 6] {
+            bytes.extend(value.to_le_bytes());
+        }
+        let grid = Grid::read(bytes, &entry).unwrap();
+        assert_eq!(grid.sample(26.5, 3.25), Some(-2000.));
+        assert_eq!(grid.sample(26.5, 3.75), Some(-1999.));
+        assert_eq!(grid.sample(25.5, 3.25), None);
+        assert_eq!(grid.sample(25., 4.), Some(-1997.));
+        assert_eq!(grid.sample(26., 4.00001), None);
+    }
 
     #[test]
     fn multipart_polygon_preserves_holes_and_matches_edge() {

@@ -41,6 +41,7 @@ The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO 
 - [Scientific methods and numerical checks](docs/wiki/Methods.md)
 - [Whetstone Lake field comparison](docs/wiki/Whetstone-Lake.md)
 - [Map to assay and offline projects](docs/wiki/Projects.md)
+- [Apollo 15 and Curiosity regional projects](docs/wiki/Planetary-Projects.md)
 - [Manual and AI-assisted scenario experiments](docs/wiki/Scenario-Experiments.md)
 - [Expert workflows and interpretation](docs/wiki/Research-Workflows.md)
 - [MCP and agent integrations](docs/wiki/Agent-Integration.md)

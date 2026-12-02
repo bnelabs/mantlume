@@ -236,7 +236,7 @@ def write_vector(base, target, spec, body):
                 fields["assay"] = json.loads(assay) if isinstance(assay, str) else assay
             color_key = lookup_value(context, spec.get("color_fields", [])) or code or fields["label"]
             index = int.from_bytes(hashlib.sha256(color_key.encode()).digest()[:2], "little")
-            color = spec.get("color", PALETTE[index % len(PALETTE)])
+            color = spec.get("colors", {}).get(code, spec.get("color", PALETTE[index % len(PALETTE)]))
             payload = json_bytes(fields)
             feature_id = int(raw[spec["feature_id_field"]] if "feature_id_field" in spec else item.id)
             if not (0 <= feature_id <= 4_294_967_295):
@@ -273,18 +273,42 @@ def write_grid(base, target, spec):
     import rasterio
     from rasterio.windows import Window
     with rasterio.open(input_path) as dataset, target.open("wb") as output:
-        width, height = dataset.width, dataset.height
-        if width != height * 2 or tuple(dataset.bounds) != (-180., -90., 180., 90.):
+        window = Window(*spec.get("native_window", (0, 0, dataset.width, dataset.height)))
+        col, row, width, height = window.flatten()
+        metadata = {"width": width, "height": height}
+        scale, offset = 1.0, 0.0
+        if spec["input"] == "native-grid":
+            transform = dataset.transform
+            if transform.b != 0 or transform.d != 0 or transform.a <= 0 or transform.e >= 0:
+                raise ValueError("Expected a north-up native raster without rotation.")
+            if min(col, row) < 0 or min(width, height) < 2 or col + width > dataset.width or row + height > dataset.height:
+                raise ValueError("The native window must be inside the source raster.")
+            crs = CRS.from_user_input(dataset.crs.to_wkt())
+            if not crs.is_geographic and crs.coordinate_operation.method_name not in (
+                "Equidistant Cylindrical", "Equidistant Cylindrical (Spherical)",
+            ):
+                raise ValueError("Native grids require geographic or equidistant cylindrical axes.")
+            convert = Transformer.from_crs(crs, crs.geodetic_crs, always_xy=True)
+            left, bottom, right, top = dataset.window_bounds(window)
+            west, south = convert.transform(left, bottom, errcheck=True)
+            east, north = convert.transform(right, top, errcheck=True)
+            if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+                raise ValueError("A native grid cannot cross the geographic longitude seam.")
+            metadata.update(bounds_east_degrees=[west, south, east, north], source_crs=crs.to_wkt())
+            scale, offset = spec["sample_scale"], spec["sample_offset"]
+            if not math.isfinite(scale) or scale <= 0.0 or not math.isfinite(offset):
+                raise ValueError("Native encoding needs finite scaling and a positive increment.")
+        elif width != height * 2 or tuple(dataset.bounds) != (-180., -90., 180., 90.):
             raise ValueError("Expected a north-up global geographic raster.")
         output.write(GRID_MAGIC + struct.pack("<II", width, height))
         for y in range(0, height, 64):
-            data = dataset.read(1, window=Window(0, y, width, min(64, height-y)), masked=True)
-            filled = np.rint(data.astype(np.float64).filled(np.nan))
+            data = dataset.read(1, window=Window(col, row + y, width, min(64, height-y)), masked=True)
+            filled = np.rint((data.astype(np.float64).filled(np.nan) - offset) / scale)
             valid = np.isfinite(filled)
             if np.any((filled[valid] < -32767) | (filled[valid] > 32767)):
                 raise ValueError("Raster data exceed signed int16 range.")
             output.write(np.where(valid, filled, -32768).astype("<i2").tobytes())
-    return {"width": width, "height": height}
+    return metadata
 
 
 def build(base, destination, config):
@@ -296,10 +320,12 @@ def build(base, destination, config):
         print(f"Preparing {layer['id']}", flush=True)
         metadata = write_grid(base, destination / file, layer) if kind == "grid" else write_vector(base, destination / file, layer, config["body"])
         published = {key: layer[key] for key in (
-            "id", "title", "kind", "source", "source_url", "source_crs", "license", "coverage", "scale",
+            "id", "title", "kind", "source", "source_url", "source_product", "source_crs", "license", "coverage", "scale",
             "description", "default_enabled", "record_schema", "units", "datum", "quantity", "sample_scale", "sample_offset", "display_low", "display_high",
         ) if key in layer}
         published.setdefault("source_crs", metadata.get("source_crs"))
+        if "bounds_east_degrees" in metadata:
+            published["bounds_east_degrees"] = metadata["bounds_east_degrees"]
         published["file"] = file
         output_layers.append(published)
         print(json.dumps({key: val for key, val in metadata.items() if key != "source_crs"}), flush=True)

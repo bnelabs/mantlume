@@ -785,7 +785,7 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
             study.credit.as_str(),
             "",
             None,
-            "METAMORPHIC STUDY SITE",
+            "MAPPED STUDY SITE",
         ),
         Selection::Point(lat, lon) => (
             "Selected point",
@@ -933,12 +933,12 @@ fn inspector(ui: &mut Ui, state: &State, side: Rect) {
     if y + 77. < side.bottom() && study.is_some() {
         ui.button(
             Rect::new(x, y + 10., w, 34.),
-            "Open metamorphic path",
+            "Open linked simulation",
             Action::MappedExperiment,
             true,
         );
         ui.text(
-            "Reopen the sample and pressure–temperature path linked to this site.",
+            "Review the measured chemistry and model inputs for this site.",
             x,
             y + 51.,
             w,

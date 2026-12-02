@@ -1,0 +1,9 @@
+{
+  "format": "mantlume-project-setup/1",
+  "title": "Curiosity Jake_M APXS at Bradbury Rise",
+  "body": "Mars",
+  "assay": {"pack": "mars-gale-bradbury", "version": "1.0.0", "layer": "curiosity-apxs", "feature_id": 46, "sample_id": "Jake_M-JM1"},
+  "formation": {"pack": "mars-gale-bradbury", "version": "1.0.0", "layer": "gale-geomorphic-units", "feature_id": 1, "unit_code": "HP"},
+  "terrain": {"pack": "mars-gale-bradbury", "version": "1.0.0", "layer": "gale-bradbury-dtm", "datum": "Mars MOLA areoid"},
+  "experiment": {"format": "mantlume-mars-cipw/1", "ferric_fractions": [0, 0.15]}
+}

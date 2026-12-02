@@ -412,6 +412,14 @@ impl State {
         } else {
             None
         };
+        let mut elevation = self
+            .active_layers()
+            .filter_map(|layer| match &layer.dataset {
+                Dataset::Grid(grid) => Some(grid),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        elevation.sort_by_key(|grid| grid.regional());
         let image = scene::globe(
             bounds,
             Projection::new(self.camera, bounds),
@@ -421,13 +429,7 @@ impl State {
                 geology,
                 lithology: key.geology,
                 ocean_color: self.theme == Theme::Imagery,
-                height: self
-                    .active_layers()
-                    .filter_map(|layer| match &layer.dataset {
-                        Dataset::Grid(grid) => Some(grid),
-                        _ => None,
-                    })
-                    .last(),
+                height: &elevation,
             },
             dragging,
         );
@@ -1380,14 +1382,37 @@ fn review_project(document: &Value, allow_save: bool) -> Result<(), String> {
     let source = label(layer, "title")?;
     let units = label(field(assay_record, "measurements")?, "units")?;
     let simulation = field(document, "simulation")?;
+    let mut regional_zoom = 12.0;
+    let terrain_note = if let Some(terrain) = document.get("terrain") {
+        let layer = field(field(terrain, "source")?, "layer")?;
+        if let Some(Value::Array(bounds)) = field(layer, "stats")?.get("bounds_east_degrees")
+            && let [west, south, east, north] = bounds.as_slice()
+            && let [Some(west), Some(south), Some(east), Some(north)] =
+                [west, south, east, north].map(Value::number)
+        {
+            regional_zoom = (60.0 / (east - west).max(north - south)).clamp(12.0, 2300.0);
+        }
+        format!(
+            "\n{:.2} m · {} · {}",
+            crate::experiment::number(terrain, "elevation_m")?,
+            label(terrain, "datum")?,
+            label(layer, "scale")?
+        )
+    } else {
+        String::new()
+    };
     let message = format!(
-        "{formation_name} · {scale}\n{id} · {method} · {units}\nAnalytical uncertainty {uncertainty}\n{:.5}°, {:.5}°",
+        "{formation_name} · {scale}\n{id} · {method} · {units}\nAnalytical uncertainty {uncertainty}\n{:.5}°, {:.5}°{terrain_note}",
         site.lat, site.lon
     );
     with_state(|state| {
         state.choose_body(body);
         state.center(site.lat, site.lon);
-        state.camera.zoom = state.camera.zoom.max(12.0);
+        state.camera.zoom = if body == Body::Earth {
+            state.camera.zoom.max(regional_zoom)
+        } else {
+            regional_zoom
+        };
         state.selection = Selection::Point(site.lat, site.lon);
         state.mapped_study = Some(MappedStudy {
             body,
@@ -1601,6 +1626,31 @@ fn experiment_summary(result: &crate::json::Value) -> String {
     use crate::json::Value;
     use std::fmt::Write as _;
     let mut summary = String::new();
+    if result.get("format").and_then(Value::text) == Some(crate::mars_norm::RESULT_FORMAT)
+        && let Some(Value::Array(frames)) = result.get("frames")
+    {
+        for frame in frames {
+            let Some(iron) = frame.get("ferric_iron_fraction").and_then(Value::number) else {
+                continue;
+            };
+            let Some(norm) = frame.get("norm_wt_percent") else {
+                continue;
+            };
+            let weights = ["nepheline", "clinopyroxene", "olivine"]
+                .iter()
+                .filter_map(|mineral| {
+                    Some(format!("{mineral} {:.2} wt%", norm.get(mineral)?.number()?))
+                })
+                .collect::<Vec<_>>();
+            let _ = writeln!(
+                summary,
+                "{:.0}% ferric Fe · {}",
+                iron * 100.0,
+                weights.join(" · ")
+            );
+        }
+        return summary;
+    }
     let Some(Value::Array(cases)) = result.get("cases") else {
         return summary;
     };

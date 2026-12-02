@@ -90,7 +90,7 @@ pub struct GlobeLayers<'a> {
     pub geology: Option<&'a data::GeologicMap>,
     pub lithology: bool,
     pub ocean_color: bool,
-    pub height: Option<&'a Grid>,
+    pub height: &'a [&'a Grid],
 }
 
 pub fn globe(
@@ -158,9 +158,10 @@ pub fn globe(
                     *channel = *channel * 0.38 + f64::from(tint) * 0.62;
                 }
             }
-            if let Some(grid) = layers.height
-                && let Some(height) = grid.sample(latitude, longitude)
-            {
+            if let Some((grid, height)) = layers.height.iter().rev().find_map(|grid| {
+                grid.sample(latitude, longitude)
+                    .map(|height| (grid, height))
+            }) {
                 let level = ((height - grid.display_low) / (grid.display_high - grid.display_low))
                     .clamp(0., 1.);
                 let color = if level < 0.51 {

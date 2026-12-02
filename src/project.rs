@@ -4,7 +4,7 @@ use crate::data::Body;
 use crate::experiment::{self, Reference, feature_id, field, fields, label};
 use crate::json::Value;
 use crate::packs::{Dataset, Kind, Pack};
-use crate::{metapelite, petrology};
+use crate::{mars_norm, metapelite, petrology};
 use std::path::Path;
 
 pub(crate) const FORMAT: &str = "mantlume-project/1";
@@ -198,6 +198,18 @@ fn with_selected_assay(
                 ]),
             );
         }
+        (mars_norm::FORMAT, "apxs-oxides", "wt_percent") if body == Body::Mars => {
+            let mut input = std::collections::BTreeMap::from([
+                ("sample_id".into(), id.into()),
+                ("source".into(), source.into()),
+                ("oxides_wt_percent".into(), values.clone()),
+            ]);
+            if let Some(excluded) = measurements.get("excluded_wt_percent") {
+                input.insert("excluded_wt_percent".into(), excluded.clone());
+            }
+            request.insert("assay".into(), Value::Object(input));
+            request.insert("body".into(), body.name().into());
+        }
         _ => return Err("This measurement type and unit cannot supply the selected model.".into()),
     }
     Ok(Value::Object(request))
@@ -213,6 +225,7 @@ pub(crate) fn create(setup: &Value, installed: &[&Pack]) -> Result<Value, String
             "body",
             "assay",
             "formation",
+            "terrain",
             "experiment",
         ],
     )?;
@@ -227,18 +240,45 @@ pub(crate) fn create(setup: &Value, installed: &[&Pack]) -> Result<Value, String
         .ok_or_else(|| format!("Unknown atlas body {name}."))?;
     let unit = field(setup, "formation")?;
     let (site, assay_record) = bind_assay(field(setup, "assay")?, body, installed)?;
-    let formation = experiment::mapped_unit(unit, experiment::locate(&site)?, installed, body)?;
+    let coordinate = experiment::locate(&site)?;
+    let formation = experiment::mapped_unit(unit, coordinate, installed, body)?;
     let assay =
         assay_attributes(field(&assay_record, "record")?).expect("checked assay attributes");
     let request = with_selected_assay(field(setup, "experiment")?, assay, site, unit, body)?;
+    let terrain = setup
+        .get("terrain")
+        .map(|selection| -> Result<Value, String> {
+            fields(
+                selection,
+                "terrain reference",
+                &["pack", "version", "layer", "datum"],
+            )?;
+            let layer = Reference::resolve(selection, installed, body)?;
+            let datum = label(selection, "datum")?;
+            let value = layer.elevation(coordinate, datum)?;
+            Ok(Value::object([
+                ("source", layer.provenance()),
+                ("elevation_m", value.into()),
+                ("datum", datum.into()),
+                (
+                    "method",
+                    "native grid cell containing the assay map location".into(),
+                ),
+            ]))
+        })
+        .transpose()?;
     let result = experiment::run(&request, installed.iter().copied())?;
-    Ok(Value::object([
+    let mut document = Value::object([
         ("format", FORMAT.into()),
         ("setup", setup.clone()),
         ("formation", formation),
         ("assay", assay_record),
         ("simulation", result),
-    ]))
+    ]);
+    if let (Some(terrain), Value::Object(document)) = (terrain, &mut document) {
+        document.insert("terrain".into(), terrain);
+    }
+    Ok(document)
 }
 
 fn matches_simulation(expected: &Value, actual: &Value) -> bool {
@@ -264,12 +304,22 @@ pub(crate) fn reopen(saved: &Value, installed: &[&Pack]) -> Result<Value, String
     fields(
         saved,
         "saved project",
-        &["format", "setup", "formation", "assay", "simulation"],
+        &[
+            "format",
+            "setup",
+            "formation",
+            "assay",
+            "terrain",
+            "simulation",
+        ],
     )?;
     if label(saved, "format")? != FORMAT {
         return Err(format!("Use a saved {FORMAT} file."));
     }
     let actual = create(field(saved, "setup")?, installed)?;
+    if saved.get("terrain") != actual.get("terrain") {
+        return Err("The pinned terrain sample differs from the saved project.".into());
+    }
     for (key, message) in [
         (
             "formation",

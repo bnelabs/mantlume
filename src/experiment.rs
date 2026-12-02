@@ -204,7 +204,7 @@ impl<'a> Reference<'a> {
         ])
     }
 
-    fn elevation(&self, coordinate: Coordinate, datum: &str) -> Result<f64, String> {
+    pub(crate) fn elevation(&self, coordinate: Coordinate, datum: &str) -> Result<f64, String> {
         let Dataset::Grid(grid) = &self.layer.dataset else {
             return Err("Terrain needs a quantitative surface-elevation grid.".into());
         };
@@ -349,6 +349,7 @@ pub(crate) fn run<'a>(
         FORMAT => run_calcite(request, &installed),
         crate::sulfate::FORMAT => crate::sulfate::run(request, &installed),
         crate::petrology::FORMAT => crate::petrology::run(request, &installed),
+        crate::mars_norm::FORMAT => crate::mars_norm::run(request, &installed),
         crate::metamorphic::FORMAT => crate::metamorphic::run(request, &installed),
         crate::whole_rock::FORMAT => crate::whole_rock::run(request, &installed),
         crate::metapelite::FORMAT => crate::metapelite::run(request, &installed),
