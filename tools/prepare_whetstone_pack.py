@@ -22,7 +22,7 @@ def assays(fixture):
         excluded = {key: weights[key] for key in ("P2O5", "LOI")}
         identifier = specimen["field_id"]
         assay = {
-            "format": "mantlume-assay/1",
+            "format": "palikoi-assay/1",
             "sample_id": identifier,
             "name": f"Whetstone Lake {alias}",
             "analytical_row_id": specimen["assay_row"],

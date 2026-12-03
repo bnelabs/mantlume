@@ -7,7 +7,7 @@ use crate::packs::Pack;
 use crate::science::{analytical_log_k, bisect, davies_at, gamma};
 use std::collections::HashSet;
 
-pub(crate) const FORMAT: &str = "mantlume-sulfate-experiment/1";
+pub(crate) const FORMAT: &str = "palikoi-sulfate-experiment/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/sulfate-mixing.json");
 const MODEL: &str = "aqueous-sulfate-equilibrium/v1";
 const SOURCE: &str = "https://github.com/phreeqc-dev/phreeqc3/blob/v3.8.6/database/phreeqc.dat";
@@ -439,7 +439,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Value::object([
-        ("format", "mantlume-sulfate-experiment-result/1".into()),
+        ("format", "palikoi-sulfate-experiment-result/1".into()),
         ("model", MODEL.into()),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
         ("thermodynamic_source", SOURCE.into()),

@@ -28,7 +28,6 @@ resources="$app/Contents/Resources"
 icons="$staging/Palikoi.iconset"
 mkdir -p "$macos" "$resources" "$icons"
 install -m 755 "$binary" "$macos/palikoi"
-ln -s palikoi "$macos/mantlume"
 
 install -m 644 "$workspace/LICENSE" "$workspace/NOTICE" "$resources/"
 install -m 644 "$workspace/docs/release-data-sources.json" "$resources/ReleaseData.json"
@@ -44,7 +43,6 @@ iconutil -c icns "$icons" -o "$resources/Palikoi.icns"
 
 if [[ $# == 4 ]]; then
     install -m 755 "$3" "$macos/palikoi-paper"
-    ln -s palikoi-paper "$macos/mantlume-paper"
 
     editor="$app/Contents/Helpers/Palikoi Manuscript.app"
     mkdir -p "$editor/Contents/MacOS" "$editor/Contents/Resources"

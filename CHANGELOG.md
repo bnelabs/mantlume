@@ -94,7 +94,7 @@
 
 - Added `palikoi project export-transect` to replay a coupled project and export its georeferenced trajectory, phase codes and extraction totals as CSV.
 - Added per-step phase and component CSV tables with a shared step index, solver status and explicit pre- and post-extraction units.
-- New `mantlume-project/2` saves pin each referenced manifest and layer file by SHA-256. `project open` still accepts `mantlume-project/1`, and `project migrate` verifies a saved project before writing a content-pinned copy.
+- New `palikoi-project/2` saves pin each referenced manifest and layer file by SHA-256. `project open` still accepts `palikoi-project/1`, and `project migrate` verifies a saved project before writing a content-pinned copy.
 - Replay diagnostics identify the missing pack, changed pack material, differing source record, model or algorithm version, or specific calculated field.
 - An empty `PALIKOI_ATLAS_PACKS` override selects no packs, so replay can identify the specific pack it requires.
 - Added the **Data sources** catalog and local atlas-pack picker, including a reproducible 1:500,000 swisstopo country pack with source geology and tectonic lines.

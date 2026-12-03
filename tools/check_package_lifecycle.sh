@@ -15,7 +15,7 @@ test -f "${first[0]}"
 test -f "${second[0]}"
 os_name=$( . /etc/os-release && printf '%s' "$PRETTY_NAME" )
 printf '%s %s\n' "$os_name" "$(uname -m)"
-if command -v "$PRODUCT" || command -v mantlume; then exit 1; fi
+if command -v "$PRODUCT"; then exit 1; fi
 export PALIKOI_ATLAS_PACKS=''
 previous_version=${PREVIOUS_VERSION:-$VERSION}
 candidate_digest=$(sed -nE 's/^ *"standalone_binary_sha256": "([0-9a-f]+)".*/\1/p' "$candidate/build-info.json")
@@ -40,7 +40,6 @@ verify_installed() {
     version=$("$PRODUCT" --version)
     printf '%s\n' "$version"
     test "$version" = "${PRODUCT^} $expected_application"
-    test "$(mantlume --version)" = "$version"
     "$PRODUCT" simulate --frames 9 | grep -o '"model":[^,]*'
     local replies
     replies=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize"}' \
@@ -84,7 +83,6 @@ case "$format" in
     *) exit 2 ;;
 esac
 hash -r
-if command -v "$PRODUCT" || command -v mantlume; then exit 1; fi
+if command -v "$PRODUCT"; then exit 1; fi
 test ! -e "/usr/bin/$PRODUCT"
-test ! -e /usr/bin/mantlume
 echo 'Install, upgrade, and removal passed.'

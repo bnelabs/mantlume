@@ -23,10 +23,7 @@ impl Attachment {
     pub(super) fn open(path: PathBuf) -> Result<Self, String> {
         let is_layout = path.extension().and_then(|suffix| suffix.to_str()) == Some("json")
             && experiment::read_request(&path).is_ok_and(|value| {
-                matches!(
-                    study::text(&value, "format"),
-                    Some("palikoi-manuscript/1" | "mantlume-manuscript/1")
-                )
+                matches!(study::text(&value, "format"), Some("palikoi-manuscript/1"))
             });
         let evidence = is_layout.then(|| path.with_file_name("evidence.json"));
         let context = attachment_context(&path, evidence.as_deref())?;

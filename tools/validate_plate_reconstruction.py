@@ -79,7 +79,7 @@ def compare_points(binary, pack, work, model, events, sites):
     site_rows = []
     request = work / "request.json"
     while batch := list(itertools.islice(cases, 2400)):
-        request.write_text(json.dumps({"format": "mantlume-plate-point-request/1", "points": batch}))
+        request.write_text(json.dumps({"format": "palikoi-plate-point-request/1", "points": batch}))
         actual = cli(binary, "atlas", "reconstruct", pack, request)
         require(len(actual["points"]) == len(batch), "Reconstruction lost point requests")
         require(actual["model"]["source_archive_sha256"] == ARCHIVE_SHA256, "Source archive pin differs")
@@ -207,7 +207,7 @@ def check_api(binary, pack, work, manifest):
     identity = {"pack_id": manifest["id"], "version": manifest["version"]}
     points = [make_point(801, 69.875, -33.865, 151.209), make_point(9_000_001, 100, -17, 178)]
     request = work / "api-points.json"
-    request.write_text(json.dumps({"format": "mantlume-plate-point-request/1", "points": points}))
+    request.write_text(json.dumps({"format": "palikoi-plate-point-request/1", "points": points}))
     topology = cli(binary, "atlas", "plate-topology", pack, 410, "--geometry")
     rotations = cli(binary, "atlas", "reconstruct", pack, request)
     calls = (

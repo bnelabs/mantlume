@@ -8,8 +8,8 @@ use crate::experiment::{
 use crate::json::{self, Value};
 use crate::packs::Pack;
 
-pub(crate) const FORMAT: &str = "mantlume-metamorphic-path/1";
-pub(crate) const RESULT_FORMAT: &str = "mantlume-metamorphic-path-result/1";
+pub(crate) const FORMAT: &str = "palikoi-metamorphic-path/1";
+pub(crate) const RESULT_FORMAT: &str = "palikoi-metamorphic-path-result/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/glen-roy-metamorphic-path.json");
 const GLEN_ROY: &str = include_str!("../assets/glen-roy-metamorphic.json");
 pub(crate) const MIN_P: f64 = 0.1;

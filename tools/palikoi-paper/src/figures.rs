@@ -529,12 +529,12 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
     if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
         let analysis = &evidence["analysis"];
         match analysis["format"].as_str() {
-            Some("mantlume-coupled-transect-result/1") => return path_graphs(analysis, true),
-            Some("mantlume-metapelite-path-result/1") => return path_graphs(analysis, false),
-            Some("mantlume-trace-petrology-result/1") => {
+            Some("palikoi-coupled-transect-result/1") => return path_graphs(analysis, true),
+            Some("palikoi-metapelite-path-result/1") => return path_graphs(analysis, false),
+            Some("palikoi-trace-petrology-result/1") => {
                 return Ok((vec![trace_graph(analysis)?], Vec::new()));
             }
-            Some("mantlume-mars-cipw-result/1") => {
+            Some("palikoi-mars-cipw-result/1") => {
                 return Ok((vec![norm_graph(analysis)?], Vec::new()));
             }
             Some(
@@ -567,10 +567,10 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
     let result = &evidence["project"]["simulation"];
     let format = text(result, "/format")?;
     let (mut charts, playback) = match format {
-        "mantlume-coupled-transect-result/1" => path_graphs(result, true)?,
-        "mantlume-metapelite-path-result/1" => path_graphs(result, false)?,
-        "mantlume-trace-petrology-result/1" => (vec![trace_graph(result)?], Vec::new()),
-        "mantlume-mars-cipw-result/1" => (vec![norm_graph(result)?], Vec::new()),
+        "palikoi-coupled-transect-result/1" => path_graphs(result, true)?,
+        "palikoi-metapelite-path-result/1" => path_graphs(result, false)?,
+        "palikoi-trace-petrology-result/1" => (vec![trace_graph(result)?], Vec::new()),
+        "palikoi-mars-cipw-result/1" => (vec![norm_graph(result)?], Vec::new()),
         _ => return Err(format!("This version cannot chart {format}.").into()),
     };
     charts.push(assay_graph(evidence)?);
@@ -596,7 +596,7 @@ fn analysis_graphs(evidence: &Value) -> Vec<Graph> {
             Some(graph)
         };
     match analysis["format"].as_str() {
-        Some("mantlume-metabasite-path-result/1") => trace("Modeled metabasite melt fraction",
+        Some("palikoi-metabasite-path-result/1") => trace("Modeled metabasite melt fraction",
             "Calculated melt volume fraction at the supplied pressure and temperature states. Gaps mark unresolved equilibrium boundaries.",
             ("Temperature (°C)", "Melt volume (%)"), &analysis["frames"], ("temperature_c", "melt_vol_percent")).into_iter().collect(),
         Some("geochronology-weighted-mean/v1") => {

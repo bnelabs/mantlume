@@ -7,9 +7,9 @@ use std::path::{Component, Path, PathBuf};
 
 mod kinematics;
 
-const MODEL_FORMAT: &str = "mantlume-plate-model/1";
-pub(crate) const REQUEST_FORMAT: &str = "mantlume-plate-point-request/1";
-const ALGORITHM: &str = "mantlume-finite-plate-rotation/1";
+const MODEL_FORMAT: &str = "palikoi-plate-model/1";
+pub(crate) const REQUEST_FORMAT: &str = "palikoi-plate-point-request/1";
+const ALGORITHM: &str = "palikoi-finite-plate-rotation/1";
 const MAX_POINTS: usize = 12_000;
 
 pub(crate) struct Model {
@@ -304,7 +304,7 @@ impl Model {
     ) -> Result<Value, String> {
         let (snapshot, frame, pin) = self.read_frame(age)?;
         let mut fields = vec![
-            ("format", "mantlume-plate-topology-report/1".into()),
+            ("format", "palikoi-plate-topology-report/1".into()),
             ("pack", pack_pin.clone()),
             ("model", self.metadata.clone()),
             ("snapshot_sha256", pin.into()),
@@ -335,7 +335,7 @@ impl Model {
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Value::object([
-            ("format", "mantlume-plate-point-result/1".into()),
+            ("format", "palikoi-plate-point-result/1".into()),
             ("pack", pack_pin.clone()),
             ("model", self.metadata.clone()),
             (

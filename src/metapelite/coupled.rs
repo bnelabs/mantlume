@@ -18,8 +18,8 @@ use crate::scalar_math::ScalarMath;
 use crate::thermal::{Column, HeatBudget, bounded};
 use energetics::{EquilibriumFrame, Feedback, Removal};
 
-pub(crate) const FORMAT: &str = "mantlume-coupled-transect/1";
-pub(crate) const RESULT_FORMAT: &str = "mantlume-coupled-transect-result/1";
+pub(crate) const FORMAT: &str = "palikoi-coupled-transect/1";
+pub(crate) const RESULT_FORMAT: &str = "palikoi-coupled-transect-result/1";
 pub(crate) const ENERGETIC_MODEL: &str = energetics::MODEL;
 #[cfg(target_os = "macos")]
 pub(crate) const PROJECT_EXAMPLE: &str =

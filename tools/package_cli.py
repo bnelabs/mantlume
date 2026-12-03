@@ -24,7 +24,6 @@ TARGETS = {
 }
 VERSION = re.compile(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
 DEB_ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
-WINDOWS_ALIAS = b'@echo off\r\n"%~dp0palikoi.exe" %*\r\nexit /b %errorlevel%\r\n'
 
 
 def asset_name(version, target, package_format):
@@ -86,14 +85,12 @@ def deb(stage, binary, version, arch, destination, revision):
     data.mkdir(parents=True)
     control.mkdir()
     shutil.copy2(binary, data / "palikoi")
-    (data / "mantlume").symlink_to("palikoi")
     maintainer = check_output("git", "show", "-s", "--format=%an <%ae>", "HEAD")
     if "\n" in maintainer or re.fullmatch(r"[^<>]+ <[^<>\s]+@[^<>\s]+>", maintainer) is None:
         raise ValueError("The tagged commit must carry a valid package maintainer identity.")
     (control / "control").write_text(
         f"Package: palikoi\nVersion: {version}-{revision}\nArchitecture: {deb_arch}\n"
         f"Maintainer: {maintainer}\nHomepage: https://github.com/bnelabs/palikoi\n"
-        "Provides: mantlume\nConflicts: mantlume\nReplaces: mantlume\n"
         "Section: science\nPriority: optional\nDepends: libc6, libgcc-s1\n"
         "Description: offline geoscience workbench CLI and local MCP tools\n",
         encoding="utf-8",
@@ -119,22 +116,18 @@ Summary: Offline geoscience workbench CLI and local MCP tools
 License: Apache-2.0
 URL: https://github.com/bnelabs/palikoi
 BuildArch: {arch}
-Provides: mantlume = %{{version}}-%{{release}}
-Obsoletes: mantlume < %{{version}}-%{{release}}
 
 %description
 Palikoi inspects source evidence and replays scientific projects offline.
 
 %install
 install -D -m 0755 %{{_sourcedir}}/palikoi %{{buildroot}}%{{_bindir}}/palikoi
-ln -s palikoi %{{buildroot}}%{{_bindir}}/mantlume
 install -d %{{buildroot}}%{{_docdir}}/palikoi %{{buildroot}}%{{_licensedir}}/palikoi
 install -m 0644 %{{_sourcedir}}/documents/Downloads.md %{{_sourcedir}}/documents/release-data-sources.json %{{buildroot}}%{{_docdir}}/palikoi
 install -m 0644 %{{_sourcedir}}/documents/LICENSE %{{_sourcedir}}/documents/NOTICE %{{buildroot}}%{{_licensedir}}/palikoi
 
 %files
 %{{_bindir}}/palikoi
-%{{_bindir}}/mantlume
 %doc %{{_docdir}}/palikoi
 %license %{{_licensedir}}/palikoi
 """, encoding="utf-8")
@@ -182,10 +175,6 @@ def package(binary, target, output, formats, revision):
             content = stage / name
             docs(content)
             shutil.copy2(binary, content / archive_member)
-            if system == "windows":
-                (content / "mantlume.cmd").write_bytes(WINDOWS_ALIAS)
-            else:
-                (content / "mantlume").symlink_to(archive_member)
             (content / "build-info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
             destination = output / asset_name(version, target, "archive")
             if system == "windows":

@@ -271,9 +271,9 @@ fn route_receipt<'a>(
         "palikoi-paleostress/1" | "palikoi-structural-fabric/1" => "structural",
         "palikoi-seismic-catalog/1" | "palikoi-moment-tensor/1" => "seismicity",
         "palikoi-gnss-strain/1" | "palikoi-okada-slip-inversion/1" => "geodesy",
-        "mantlume-metapelite-path-result/1"
-        | "mantlume-coupled-transect-result/1"
-        | "mantlume-metabasite-path-result/1" => "pt_history",
+        "palikoi-metapelite-path-result/1"
+        | "palikoi-coupled-transect-result/1"
+        | "palikoi-metabasite-path-result/1" => "pt_history",
         other => {
             return Err(format!(
                 "Unsupported receipt format in receipts array: {other}."

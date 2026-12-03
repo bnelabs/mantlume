@@ -72,7 +72,7 @@ def main():
             "title": "Published zircon ages",
             "version": args.version,
             "body": "Earth",
-            "format": "mantlume-atlas/1",
+            "format": "palikoi-atlas/1",
             "coordinates": "geographic-east-positive",
             "layers": layers,
         }

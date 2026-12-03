@@ -718,9 +718,7 @@ impl OnlineImagery {
     pub(super) fn new() -> Self {
         let (sender, results) = mpsc::channel();
         Self {
-            enabled: std::env::var_os("PALIKOI_ONLINE_IMAGERY")
-                .or_else(|| std::env::var_os("MANTLUME_ONLINE_IMAGERY"))
-                .is_none_or(|value| value != "0"),
+            enabled: std::env::var_os("PALIKOI_ONLINE_IMAGERY").is_none_or(|value| value != "0"),
             frame: None,
             cache: HashMap::new(),
             requests: HashSet::new(),

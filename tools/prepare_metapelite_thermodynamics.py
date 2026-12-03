@@ -12,7 +12,7 @@ P = [2, 3.5, 6, 10]
 T = [420, 510, 570, 630, 680, 720]
 ORDER = (7, 9)
 ASSETS = {
-    "format": "mantlume-metapelite-thermo/1",
+    "format": "palikoi-metapelite-thermo/1",
     "reference": "MAGEMin 2.1.0 mp (tc_ds62)",
     "reference_release": "https://github.com/ComputationalThermodynamics/MAGEMin/releases/tag/v2.1.0",
     "reference_revision": "129845602aa559731b6b0146e4581bd0e75a2642",

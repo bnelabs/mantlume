@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-plate-replay-fixture/1",
+  "format": "palikoi-plate-replay-fixture/1",
   "reference": "Zahirovic et al. EarthByte 3.0, optimized mantle frame, validated against PyGPlates 1.0.0",
   "dataset": "https://doi.org/10.5281/zenodo.14188878",
   "pack_id": "earth-zahirovic-2022",

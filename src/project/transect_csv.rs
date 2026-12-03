@@ -91,9 +91,9 @@ pub(super) fn encode(project: &Value, table: Table) -> Result<String, String> {
             COMPONENT_COLUMNS,
             ",garnet_core_this_step_kg_per_initial_kg,cumulative_garnet_core_kg_per_initial_kg",
         ),
-        (Table::Trajectory, false) => ("mantlume-transect-csv/1", TRAJECTORY_COLUMNS, ""),
-        (Table::Phases, _) => ("mantlume-transect-phases-csv/1", PHASE_COLUMNS, ""),
-        (Table::Components, false) => ("mantlume-transect-components-csv/1", COMPONENT_COLUMNS, ""),
+        (Table::Trajectory, false) => ("palikoi-transect-csv/1", TRAJECTORY_COLUMNS, ""),
+        (Table::Phases, _) => ("palikoi-transect-phases-csv/1", PHASE_COLUMNS, ""),
+        (Table::Components, false) => ("palikoi-transect-components-csv/1", COMPONENT_COLUMNS, ""),
     };
     let provenance = [
         csv_text(format),

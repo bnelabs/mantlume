@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-portable-metapelite-controls/1",
+  "format": "palikoi-portable-metapelite-controls/1",
   "version": "metapelite-gibbs-minimization/v2",
   "document_digest": "UTF-8 compact sorted-key JSON after omitting simulation.app_version",
   "cases": [

@@ -5,7 +5,7 @@ use crate::experiment::{field, fields, label, list};
 use crate::json::Value;
 use crate::packs::sha256_hex;
 
-pub(crate) const FORMAT: &str = "mantlume-toluca-assay-mixing/1";
+pub(crate) const FORMAT: &str = "palikoi-toluca-assay-mixing/1";
 const DATA: &str = include_str!("../assets/pangaea/857521.tab");
 const DOI: &str = "https://doi.org/10.1594/PANGAEA.857521";
 const PAPER: &str = "https://doi.org/10.1016/j.chemgeo.2014.04.002";
@@ -204,7 +204,7 @@ pub(crate) fn run(request: &Value) -> Result<Value, String> {
         .map(|i| a.header[i].as_str().into())
         .collect();
     Ok(Value::object([
-        ("format", "mantlume-toluca-assay-mixing-result/1".into()),
+        ("format", "palikoi-toluca-assay-mixing-result/1".into()),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
         ("algorithm", "conservative-binary-whole-rock-mixing/v1".into()),
         ("body", "Earth".into()),

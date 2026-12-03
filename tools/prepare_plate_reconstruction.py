@@ -210,7 +210,7 @@ def write_topology(features, model, age, target):
                 ),
             })
     data = {
-        "format": "mantlume-plate-topology/1", "age_ma": age, "anchor_plate_id": ANCHOR,
+        "format": "palikoi-plate-topology/1", "age_ma": age, "anchor_plate_id": ANCHOR,
         "polygons": sorted(polygons, key=lambda polygon: (polygon["feature_id"], polygon["rings"])),
         "segments": sorted(segments, key=lambda segment: (segment["feature_id"], segment["points"])),
     }
@@ -246,7 +246,7 @@ def prepare(archive, output):
             if age % 50 == 0:
                 print(f"Resolved {age} Ma", flush=True)
         manifest = {
-            "format": "mantlume-atlas/1",
+            "format": "palikoi-atlas/1",
             "id": PACK_ID,
             "title": "EarthByte global plate reconstruction",
             "version": "1.0.0",
@@ -254,7 +254,7 @@ def prepare(archive, output):
             "coordinates": "geographic-east-positive",
             "layers": [],
             "plate_model": {
-                "format": "mantlume-plate-model/1",
+                "format": "palikoi-plate-model/1",
                 "source": "Zahirovic et al. (2022), EarthByte global plate model, data release 3.0",
                 "source_url": DATA_URL,
                 "paper_url": PAPER_URL,

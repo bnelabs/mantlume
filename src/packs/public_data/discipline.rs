@@ -20,11 +20,11 @@ pub(super) const USGS_FAULTS: &str = "https://services.arcgis.com/v01gqwM5QqNysA
 const BRITROCKS: &str = "https://webapps.bgs.ac.uk/data/britrocks/britrocks.cfc?method=viewSamples";
 pub(crate) const KINNAIRDY_SECTION: &str =
     "https://webapps.bgs.ac.uk/data/britrocks/britrocks.cfc?method=viewSamples&sampleId=113799";
-pub(crate) const MAP_SCHEMA: &str = "mantlume-macrostrat-map/1";
-pub(crate) const FOSSIL_SCHEMA: &str = "mantlume-pbdb-collections/1";
-pub(crate) const FAULT_SCHEMA: &str = "mantlume-usgs-qfaults/1";
-pub(crate) const ROCK_SCHEMA: &str = "mantlume-bgs-rock-collections/1";
-pub(crate) const ENGINEERING_SCHEMA: &str = "mantlume-bgs-engineering-bedrock/1";
+pub(crate) const MAP_SCHEMA: &str = "palikoi-macrostrat-map/1";
+pub(crate) const FOSSIL_SCHEMA: &str = "palikoi-pbdb-collections/1";
+pub(crate) const FAULT_SCHEMA: &str = "palikoi-usgs-qfaults/1";
+pub(crate) const ROCK_SCHEMA: &str = "palikoi-bgs-rock-collections/1";
+pub(crate) const ENGINEERING_SCHEMA: &str = "palikoi-bgs-engineering-bedrock/1";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Discipline {

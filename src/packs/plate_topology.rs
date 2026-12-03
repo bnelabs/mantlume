@@ -107,7 +107,7 @@ pub(super) fn containing_plate(frame: &Value, site: Vec3) -> Result<Option<u32>,
 impl Snapshot {
     pub(super) fn read(value: &Value, expected_age: u32, anchor: u32) -> Result<Self, String> {
         use super::plate_model::{array, integer};
-        if super::required(value, "format")? != "mantlume-plate-topology/1"
+        if super::required(value, "format")? != "palikoi-plate-topology/1"
             || integer(value, "age_ma")? != expected_age
             || integer(value, "anchor_plate_id")? != anchor
         {

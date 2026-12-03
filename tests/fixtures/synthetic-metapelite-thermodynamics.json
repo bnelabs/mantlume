@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-metapelite-thermo/1",
+  "format": "palikoi-metapelite-thermo/1",
   "reference": "Palikoi analytical test fixture, authored for numerical verification",
   "reference_release": "synthetic/1",
   "reference_revision": "1",

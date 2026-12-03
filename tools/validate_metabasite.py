@@ -58,7 +58,7 @@ def numerical_report(binary, probes, output, bulk_reference="acebuches-amphiboli
         knots = [{"name": "off-grid check", "elapsed_myr": n,
                   "pressure_gpa": p["pressure_gpa"], "temperature_c": p["temperature_c"]}
                  for n, p in enumerate(batch)]
-        probe_request.write_text(json.dumps({"format": "mantlume-metabasite-path/1",
+        probe_request.write_text(json.dumps({"format": "palikoi-metabasite-path/1",
                                     "bulk_reference": bulk_reference, "steps_per_segment": 1,
                                     "path": {"source": "Direct MAGEMin 2.1.0 off-grid comparisons", "knots": knots}}))
         frames = run(binary, probe_request)["frames"]

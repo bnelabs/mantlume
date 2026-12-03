@@ -533,9 +533,9 @@ pub(crate) fn analysis(saved: &Value, installed: &[&Pack]) -> Result<Value, Stri
         | petrology::RESULT_FORMAT
         | crate::whole_rock::RESULT_FORMAT
         | crate::metamorphic::RESULT_FORMAT
-        | "mantlume-calcite-experiment-result/1"
-        | "mantlume-sulfate-experiment-result/1"
-        | "mantlume-toluca-assay-mixing-result/1" => {
+        | "palikoi-calcite-experiment-result/1"
+        | "palikoi-sulfate-experiment-result/1"
+        | "palikoi-toluca-assay-mixing-result/1" => {
             let request = field(saved, "request")?;
             let rebuilt = crate::experiment::replay_with_math(
                 request,

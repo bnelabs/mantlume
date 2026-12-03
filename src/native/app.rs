@@ -547,44 +547,8 @@ extern "C" fn tick(view: Obj, _: Sel, _: Obj) {
     }
 }
 
-fn migrate_panel_preferences() {
-    unsafe {
-        let bundle = send!(class(c"NSBundle"), "mainBundle" => Obj);
-        let bundle_id = send!(bundle, "bundleIdentifier" => Obj);
-        if rust_string(bundle_id) != "com.bnelabs.palikoi" {
-            return;
-        }
-        let defaults = send!(class(c"NSUserDefaults"), "standardUserDefaults" => Obj);
-        let marker = string("PalikoiMigratedPanelPreferencesV1");
-        if send!(defaults, "boolForKey:" => i8, marker => Obj) != 0 {
-            return;
-        }
-
-        let old_id = string("com.bnelabs.mantlume");
-        let previous = send!(defaults, "persistentDomainForName:" => Obj, old_id => Obj);
-        let current = send!(defaults, "persistentDomainForName:" => Obj, bundle_id => Obj);
-        for name in [
-            "NSOSPLastRootDirectory",
-            "NSWindow Frame GoToSheet",
-            "NSNavPanelExpandedSizeForOpenMode",
-            "NSNavPanelExpandedSizeForSaveMode",
-            "NSNavPanelExpandedStateForSaveMode",
-            "NSNavLastUserSetHideExtensionButtonState",
-        ] {
-            let key = string(name);
-            let existing = send!(current, "objectForKey:" => Obj, key => Obj);
-            let saved = send!(previous, "objectForKey:" => Obj, key => Obj);
-            if existing.is_null() && !saved.is_null() {
-                send!(defaults, "setObject:forKey:" => (), saved => Obj, key => Obj);
-            }
-        }
-        send!(defaults, "setBool:forKey:" => (), 1_i8 => i8, marker => Obj);
-    }
-}
-
 pub fn launch() -> Result<(), String> {
     let _pool = Pool::new();
-    migrate_panel_preferences();
     let mut state = State::new()?;
     if let Some(site) = state.qa_site.filter(|_| state.qa_capture.is_some()) {
         focus_imagery_site(&mut state, site);
@@ -663,10 +627,7 @@ pub fn launch() -> Result<(), String> {
         send!(app, "setActivationPolicy:" => bool, 0isize => isize);
         let delegate = send!(allocation(delegate_class), "init" => Obj);
         send!(app, "setDelegate:" => (), delegate => Obj);
-        let frame = if std::env::var_os("PALIKOI_QA_COMPACT")
-            .or_else(|| std::env::var_os("MANTLUME_QA_COMPACT"))
-            .is_some()
-        {
+        let frame = if std::env::var_os("PALIKOI_QA_COMPACT").is_some() {
             Rect::new(0., 0., 1000., 665.)
         } else {
             Rect::new(0., 0., 1340., 840.)

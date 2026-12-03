@@ -489,7 +489,7 @@ impl Diagram {
             ]);
         } else {
             fields.extend([
-                ("format", "mantlume-metapelite-diagram-result/1".into()),
+                ("format", "palikoi-metapelite-diagram-result/1".into()),
                 ("method", METHOD.into()),
                 ("order", "pressure then temperature, both increasing".into()),
                 (

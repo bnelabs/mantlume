@@ -6,7 +6,6 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 pub(crate) const FORMAT: &str = "palikoi-manuscript/1";
-const LEGACY_FORMAT: &str = "mantlume-manuscript/1";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Block {
@@ -857,7 +856,7 @@ impl Manuscript {
             self.analysis_sha256.is_none()
                 && self.project_sha256 == text(evidence, "/pinned_project_canonical_sha256")?
         };
-        if !matches!(self.format.as_str(), FORMAT | LEGACY_FORMAT) || !matches_digest {
+        if self.format != FORMAT || !matches_digest {
             return Err("This manuscript layout belongs to a different verified project.".into());
         }
         if self.study_area_sha256.as_deref() != evidence["study_area_sha256"].as_str() {

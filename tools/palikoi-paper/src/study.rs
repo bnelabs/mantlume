@@ -5,13 +5,13 @@ use std::fmt::Write as _;
 
 pub(crate) fn model_scope(format: &str) -> &'static str {
     match format {
-        "mantlume-coupled-transect-result/1" => {
+        "palikoi-coupled-transect-result/1" => {
             "The simulation prescribes burial rates, thermal boundary conditions and escape coefficients. The one-dimensional thermal column omits latent heat and lateral transport. Mass closure assesses the numerical bookkeeping. Geological interpretation requires independent pressure, temperature and age constraints."
         }
-        "mantlume-metapelite-path-result/1" => {
+        "palikoi-metapelite-path-result/1" => {
             "The modeled phase library has a calibration range of 0.20–1.00 GPa and 420–720 °C. The result depends on the prescribed path, water content and ferric-iron fraction. The saved solver status and phase-composition residuals identify numerical limits."
         }
-        "mantlume-trace-petrology-result/1" => {
+        "palikoi-trace-petrology-result/1" => {
             "The cases hold mineral modes and coefficients constant within each idealized process. Coefficient sensitivity is recorded where the source provides uncertainty. The assumed melt fraction and mineral modes constrain the interpretation."
         }
         _ => {
@@ -22,7 +22,7 @@ pub(crate) fn model_scope(format: &str) -> &'static str {
 
 pub(crate) fn results(result: &Value, format: &str) -> Result<String> {
     match format {
-        "mantlume-coupled-transect-result/1" | "mantlume-metapelite-path-result/1" => {
+        "palikoi-coupled-transect-result/1" | "palikoi-metapelite-path-result/1" => {
             let frames = array(result, "/frames")?;
             let mut temp = (f64::INFINITY, f64::NEG_INFINITY);
             let mut pressure = (f64::INFINITY, f64::NEG_INFINITY);
@@ -46,7 +46,7 @@ pub(crate) fn results(result: &Value, format: &str) -> Result<String> {
                 pressure.1,
                 limits,
             );
-            if format == "mantlume-coupled-transect-result/1" {
+            if format == "palikoi-coupled-transect-result/1" {
                 let fluid = number(result, "/final_inventory/total_extracted_fluid_kg")?;
                 let melt = number(result, "/final_inventory/total_extracted_melt_kg")?;
                 let residual = number(result, "/maximum_inventory_residual_kg")?;
@@ -57,7 +57,7 @@ pub(crate) fn results(result: &Value, format: &str) -> Result<String> {
             }
             Ok(value)
         }
-        "mantlume-trace-petrology-result/1" => {
+        "palikoi-trace-petrology-result/1" => {
             let cases = array(result, "/cases")?;
             let mut description =
                 format!("The replay evaluated {} partitioning cases.", cases.len());
@@ -72,7 +72,7 @@ pub(crate) fn results(result: &Value, format: &str) -> Result<String> {
             }
             Ok(description)
         }
-        "mantlume-mars-cipw-result/1" => {
+        "palikoi-mars-cipw-result/1" => {
             let frames = array(result, "/frames")?;
             let mut description = format!(
                 "The replay evaluated {} ferric-iron scenarios.",
@@ -390,7 +390,7 @@ pub(crate) fn tables(evidence: &Value) -> Result<BTreeMap<&'static str, Rows>> {
     }
     if matches!(
         format,
-        "mantlume-coupled-transect-result/1" | "mantlume-metapelite-path-result/1"
+        "palikoi-coupled-transect-result/1" | "palikoi-metapelite-path-result/1"
     ) {
         let frames = array(result, "/frames")?;
         let peak = frames
@@ -437,7 +437,7 @@ pub(crate) fn tables(evidence: &Value) -> Result<BTreeMap<&'static str, Rows>> {
             }
         }
         tables.insert("results", rows);
-    } else if format == "mantlume-trace-petrology-result/1" {
+    } else if format == "palikoi-trace-petrology-result/1" {
         let mut rows = vec![row(&[
             "Case",
             "Melt mass fraction",
@@ -451,7 +451,7 @@ pub(crate) fn tables(evidence: &Value) -> Result<BTreeMap<&'static str, Rows>> {
             ]);
         }
         tables.insert("results", rows);
-    } else if format == "mantlume-mars-cipw-result/1" {
+    } else if format == "palikoi-mars-cipw-result/1" {
         let mut rows = vec![row(&[
             "Ferric Fe / total Fe",
             "Plagioclase (wt%)",

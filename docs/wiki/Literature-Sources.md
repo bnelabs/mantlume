@@ -2,7 +2,7 @@
 
 Open **Data sources → Browse public databases** to find publishers and archives by coverage and record level. The catalog includes Earth surveys, NASA PDS and Solar System Treks, ESA's Planetary Science Archive, JAXA DARTS, GEOROC, EarthChem and the global zircon database. The catalog is also available through `palikoi atlas sources` and the local MCP tool `list_geology_sources`.
 
-Catalog responses use `palikoi_import` for the instructions for bringing a source into the workbench. Archived catalog output can carry `mantlume_import` for the same instructions.
+Catalog responses use `palikoi_import` for the instructions for bringing a source into the workbench.
 
 ## Collect selected records
 

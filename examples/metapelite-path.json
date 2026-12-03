@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-metapelite-path/1",
+  "format": "palikoi-metapelite-path/1",
   "site": {"latitude": 56.9937284, "longitude": -4.68949223},
   "formation": {"reference": "bgs-glen-roy-50k", "version": "9.25", "feature_id": 365520, "unit_code": "DALS"},
   "bulk": {

@@ -122,7 +122,7 @@ def validate(binary, sampler, probes, output):
             for row in comparisons if row["held_out"]),
     }
     report = {
-        "format": "mantlume-capsule-verification/1", "app_version": result["app_version"],
+        "format": "palikoi-capsule-verification/1", "app_version": result["app_version"],
         "model": result["model"], "bulk": result["bulk"], "experimental_reference": result["experimental_reference"],
         "method": {
             "modes": "Model mass renormalized over condensed phases. Published BSE-derived mass modes are unchanged.",

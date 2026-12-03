@@ -2,7 +2,7 @@
   "source": "Stolper et al. (2013), Science 341, 1239463, Table 1. https://doi.org/10.1126/science.1239463",
   "basis": "Published three-spot rounded dry average and reported norms in weight percent",
   "request": {
-    "format": "mantlume-mars-cipw/1",
+    "format": "palikoi-mars-cipw/1",
     "body": "Mars",
     "assay": {
       "sample_id": "Jake_M published mean",

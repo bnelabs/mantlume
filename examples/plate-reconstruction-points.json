@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-plate-point-request/1",
+  "format": "palikoi-plate-point-request/1",
   "points": [
     {"label": "Cape Town", "latitude": -33.925, "longitude": 18.424, "plate_id": 701, "age_ma": 70},
     {"label": "Sydney", "latitude": -33.865, "longitude": 151.209, "plate_id": 801, "age_ma": 10},

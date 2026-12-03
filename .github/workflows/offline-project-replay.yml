@@ -36,10 +36,6 @@ jobs:
           tar -xzf earth-ontario-grenville.tar.gz
           bundle=Palikoi.app
           core=palikoi
-          if [[ ! -d "$bundle" ]]; then
-            bundle=Mantlume.app
-            core=mantlume
-          fi
           codesign --verify --deep --strict "$bundle"
           echo "PALIKOI_ARCHIVED_CORE=$replay_dir/$bundle/Contents/MacOS/$core" >> "$GITHUB_ENV"
           echo "PALIKOI_REPLAY_DIR=$replay_dir" >> "$GITHUB_ENV"
@@ -51,7 +47,6 @@ jobs:
           uname -m
           cd "$PALIKOI_REPLAY_DIR"
           export PALIKOI_ATLAS_PACKS="$PWD/earth-ontario-grenville"
-          export MANTLUME_ATLAS_PACKS="$PALIKOI_ATLAS_PACKS"
           policy='(version 1) (allow default) (deny network*)'
           sandbox-exec -p "$policy" python3 -c 'import errno, socket; sock = socket.socket(); assert sock.connect_ex(("127.0.0.1", 9)) in (errno.EACCES, errno.EPERM)'
           sandbox-exec -p "$policy" "$PALIKOI_ARCHIVED_CORE" --version
@@ -108,10 +103,6 @@ jobs:
           done
           bundle=Palikoi.app
           core=palikoi
-          if [[ ! -d "$bundle" ]]; then
-            bundle=Mantlume.app
-            core=mantlume
-          fi
           codesign --verify --strict "$bundle"
           echo "PALIKOI_RESEARCH_CORE=$research/$bundle/Contents/MacOS/$core" >> "$GITHUB_ENV"
 

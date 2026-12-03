@@ -75,11 +75,10 @@ jobs:
               test "$#" = 1
               pacman -U --noconfirm "$1"
               test "$(palikoi --version)" = "Palikoi $VERSION"
-              test "$(mantlume --version)" = "Palikoi $VERSION"
               palikoi simulate --frames 9 | grep -F "\"model\""
               printf "%s\n" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}" | palikoi mcp | grep -F protocolVersion
               pacman -R --noconfirm palikoi-bin
-              if command -v palikoi || command -v mantlume; then exit 1; fi
+              if command -v palikoi; then exit 1; fi
               echo "Arch x86_64 recipe, install and removal passed."
             ' | tee -a "$recipe/arch-x86_64.log"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

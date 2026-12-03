@@ -450,7 +450,7 @@ mod tests {
                 "simulation":{
                     "equilibrium_model":"metapelite-gibbs-minimization/v2",
                     "request":{
-                        "format":"mantlume-coupled-transect/1",
+                        "format":"palikoi-coupled-transect/1",
                         "bulk":{"oxides_wt_percent":{"SiO2":60.0}},
                         "conditions":{"h2o_g_per_100g_dry":2.0}
                     }

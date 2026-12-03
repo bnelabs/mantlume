@@ -41,10 +41,8 @@ pub(super) fn import() {
                     Some(crate::qa::FORMAT) => Ok(saved),
                     Some(
                         study::RECEIPT
-                        | study::LEGACY_RECEIPT
                         | study::OBSERVATIONS
                         | study::OBSERVATIONS_V1
-                        | study::LEGACY_OBSERVATIONS
                         | study::ANALYSIS,
                     ) => study::replay(&saved, &installed),
                     Some(
@@ -115,7 +113,7 @@ pub(super) fn import() {
                 }
                 if matches!(
                     document.get("format").and_then(Value::text),
-                    Some(study::OBSERVATIONS | study::OBSERVATIONS_V1 | study::LEGACY_OBSERVATIONS)
+                    Some(study::OBSERVATIONS | study::OBSERVATIONS_V1)
                 ) {
                     if let Err(error) =
                         with_state(|state| study_view::restore_observations(state, &document))

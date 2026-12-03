@@ -47,7 +47,7 @@ Combined result figures use the archived subsidence, thermal, P–T, phase, extr
 
 The template response contains a `manuscript` object and a list of available model and evidence blocks. Pass the edited `manuscript` object as a standalone JSON file. The bundle stores it as `manuscript.json`. A relative attachment path resolves against the layout's folder. Preserve the project, its installed pack editions and source terms with the export.
 
-New exports use `palikoi-paper-evidence/1`, `palikoi-manuscript/1` and `palikoi-paper-bundle/1`. Palikoi Paper reads saved evidence and layouts with the original `mantlume-*/1` labels and checks the same project and study-area digests. A layout saved from the current editor uses the Palikoi identifier. Use matching core and Paper builds when exporting new evidence.
+New exports and editor layouts use `palikoi-paper-evidence/1`, `palikoi-manuscript/1` and `palikoi-paper-bundle/1`. Use matching core and Paper builds when exporting new evidence.
 
 ## Hypothesis comparisons
 

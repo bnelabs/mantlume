@@ -1,6 +1,6 @@
 # Downloads and first launch
 
-**[Download Palikoi v0.9.0](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0)** (latest release). The legacy macOS archive published under the original Mantlume name remains at [v0.5.0](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0). [All releases](https://github.com/bnelabs/palikoi/releases)
+**[Download Palikoi v0.9.0](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0)** (latest release). The earlier macOS archive remains at [v0.5.0](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0). [All releases](https://github.com/bnelabs/palikoi/releases)
 
 | Target | Archive or package | Interface | Preview verification |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ The ad hoc preview build carries a local integrity signature. A downloaded previ
 
 After matching the checksum, extract the ZIP. From its folder in PowerShell run `.\palikoi.exe --version` or `.\palikoi.exe --help`. If SmartScreen identifies the verified publisher as unknown, **More info → Run anyway** is available on some unmanaged devices. If Smart App Control or administrator policy blocks the executable, request a signed or administrator-approved build. [Microsoft SmartScreen documentation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) · [Smart App Control](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
-New Windows archives include a `mantlume.cmd` command-line alias. Use `palikoi.exe` for MCP configurations and other tools that launch the executable directly. Update any saved `mantlume.exe` paths when upgrading.
+Use `palikoi.exe` directly for MCP configurations and automated workflows.
 
 ## Prepare a release
 

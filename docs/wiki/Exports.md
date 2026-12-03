@@ -49,7 +49,7 @@ From a replay-verified project, **Research paper** exports Word and LaTeX drafts
 
 ## Read Excel evidence with CraftLibs
 
-The optional Palikoi Paper companion reads selected worksheet rows offline using the pinned `craft-xlsx` reader. Name a worksheet and give its inclusive, one-based row range. The `palikoi-workbook-extract/1` JSON records the workbook SHA-256, worksheet identity, original cell addresses, stored value types, formulas and reader warnings. Earlier extracts use the `mantlume-workbook-extract/1` identifier.
+The optional Palikoi Paper companion reads selected worksheet rows offline using the pinned `craft-xlsx` reader. Name a worksheet and give its inclusive, one-based row range. The `palikoi-workbook-extract/1` JSON records the workbook SHA-256, worksheet identity, original cell addresses, stored value types, formulas and reader warnings.
 
 ```sh
 palikoi-paper extract-workbook results.xlsx Trajectory 1 12 > trajectory-cells.json

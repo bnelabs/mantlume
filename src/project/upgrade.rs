@@ -30,7 +30,7 @@ pub(crate) fn upgrade_model(
     crate::export::atomic_create(destination, |file| file.write_all(document.as_bytes()))
         .map_err(|err| format!("Save new project {}: {err}", destination.display()))?;
     Ok(Value::object([
-        ("format", "mantlume-project-model-upgrade/1".into()),
+        ("format", "palikoi-project-model-upgrade/1".into()),
         ("source_sha256", sha256_hex(content.as_bytes()).into()),
         ("portable_sha256", sha256_hex(document.as_bytes()).into()),
         ("source_model", label(result, "model")?.into()),

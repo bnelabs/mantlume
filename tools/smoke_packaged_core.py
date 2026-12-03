@@ -33,20 +33,10 @@ def smoke(binary, version, build_info):
     assert "offline geoscience workbench" in run("--help")
     simulation = json.loads(run("simulate", "--frames", "81"))
     assert len(simulation["points"]) == 81
-    alias = binary.with_name(f"mantlume{binary.suffix}")
     binary_hash = digest(binary)
     if build_info is not None:
         metadata = json.loads(build_info.read_text(encoding="utf-8"))
         assert binary_hash == metadata["standalone_binary_sha256"]
-        wrapper = alias.with_suffix(".cmd")
-        if binary.suffix == ".exe" and wrapper.is_file():
-            assert not alias.exists()
-            command = ("/d", "/c", f".\\{wrapper.name}")
-            assert run(*command, "--version", executable="cmd.exe", cwd=wrapper.parent).strip() == expected
-            assert json.loads(run(*command, "simulate", "--frames", "81", executable="cmd.exe", cwd=wrapper.parent)) == simulation
-        else:
-            assert digest(alias) == binary_hash
-            assert run("--version", executable=alias).strip() == expected
     for protocol in PROTOCOLS:
         messages = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": protocol}},
@@ -79,7 +69,7 @@ def smoke(binary, version, build_info):
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "os": platform.platform(), "machine": platform.machine(), "version": version,
         "cli": "passed", "mcp_protocols": PROTOCOLS, "simulation_matches_cli": True,
-        "binary_sha256": binary_hash, "legacy_alias_checked": build_info is not None,
+        "binary_sha256": binary_hash,
     }, indent=2))
 
 

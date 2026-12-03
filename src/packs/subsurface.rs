@@ -12,10 +12,10 @@ use std::path::Path;
 
 pub(crate) const PACK_ID: &str = "earth-iodp313-new-jersey";
 pub(crate) const LAYER_ID: &str = "borehole-logs";
-pub(crate) const SCHEMA: &str = "mantlume-iodp313-logs/1";
-pub(crate) const INDEX_SCHEMA: &str = "mantlume-bgs-sobi-index/1";
+pub(crate) const SCHEMA: &str = "palikoi-iodp313-logs/1";
+pub(crate) const INDEX_SCHEMA: &str = "palikoi-bgs-sobi-index/1";
 pub(crate) const INDEX_DEPTH: &str = "Reported borehole length in metres from the borehole start; collar elevation and inclination are unspecified";
-pub(crate) const SECTION_FORMAT: &str = "mantlume-subsurface-section/1";
+pub(crate) const SECTION_FORMAT: &str = "palikoi-subsurface-section/1";
 const ALGORITHM: &str = "spherical-great-circle-borehole-columns/1";
 pub(crate) const LICENSE: &str = "CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/";
 pub(crate) const PORTAL: &str = "https://iodp.pangaea.de/front_content.php?idcat=313";

@@ -98,7 +98,7 @@ pub(crate) fn save(
             } else {
                 let packs = installed()?;
                 let packs = packs.iter().collect::<Vec<_>>();
-                if matches!(format, "mantlume-project/1" | "mantlume-project/2") {
+                if matches!(format, "palikoi-project/1" | "palikoi-project/2") {
                     let project = project::reopen(&saved, &packs)?;
                     map = crate::project::paper_evidence::viewer_map(&project, &packs)?;
                     (project, "Project replay verified")

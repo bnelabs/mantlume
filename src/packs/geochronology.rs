@@ -4,8 +4,8 @@ use crate::experiment::{Coordinate, field, label, number};
 use crate::json::Value;
 use crate::timescale;
 
-pub(super) const FORMAT: &str = "mantlume-geochronology/1";
-pub(super) const EXCHANGE_FORMAT: &str = "mantlume-geochronology/2";
+pub(super) const FORMAT: &str = "palikoi-geochronology/1";
+pub(super) const EXCHANGE_FORMAT: &str = "palikoi-geochronology/2";
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) struct DatedSample {

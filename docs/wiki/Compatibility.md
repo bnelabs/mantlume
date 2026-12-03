@@ -1,8 +1,8 @@
 # Compatibility and release verification
 
-Palikoi was previously released as Mantlume. The new distributions provide `palikoi` and the legacy `mantlume` command. Use `PALIKOI_ATLAS_PACKS` for new configurations. The workbench reads the historic configuration variable and preferences. The preferred configuration path is `~/Library/Application Support/Palikoi` on macOS, `%LOCALAPPDATA%\Palikoi` on Windows and `${XDG_CONFIG_HOME:-~/.config}/palikoi` on Linux.
+Palikoi distributions provide the `palikoi` command and read `PALIKOI_ATLAS_PACKS`. The configuration path is `~/Library/Application Support/Palikoi` on macOS, `%LOCALAPPDATA%\Palikoi` on Windows and `${XDG_CONFIG_HOME:-~/.config}/palikoi` on Linux.
 
-New macOS bundles use `com.bnelabs.palikoi` and `com.bnelabs.palikoi.manuscript`. Each imports older file-dialog preferences once, preserving values already stored under the new identifier. The core keeps the published project and pack identifiers and exact content hashes. New Study and Paper outputs use Palikoi format identifiers, with reader support for the previously published editions. [Study formats](Study-Workspace.md) · [Paper formats](Research-Papers.md)
+New macOS bundles use `com.bnelabs.palikoi` and `com.bnelabs.palikoi.manuscript`. The core keeps the published project and pack identifiers and exact content hashes, and Study and Paper outputs use Palikoi format identifiers. [Study formats](Study-Workspace.md) · [Paper formats](Research-Papers.md)
 
 The macOS and CLI previews use the same source. They read exact local calibration and observation files and optional planetary overviews from the Palikoi Reference Data folder. Begin a new session after adding files. [Set up and check reference data](Release-Data.md#set-up-local-reference-data)
 
@@ -14,13 +14,13 @@ The 0.9.0-alpha.6 candidate carries the versioned data inventory in its signed b
 
 | Contract | Candidate behavior | Verification |
 | --- | --- | --- |
-| `mantlume-project/1` | Reopens previously saved Earth, Apollo 15 and Curiosity evidence. | Compare the released source records and calculated fields against replay. |
-| `mantlume-project/2` | Pins each referenced atlas pack manifest and layer by SHA-256. `project migrate` and `migrate_project` verify the supplied project and return the same pinned copy. | Reopen the migrated document byte for byte. Reject missing packs, changed survey data and modified calculated results. |
+| `palikoi-project/1` | Reopens previously saved Earth, Apollo 15 and Curiosity evidence. | Compare the released source records and calculated fields against replay. |
+| `palikoi-project/2` | Pins each referenced atlas pack manifest and layer by SHA-256. `project migrate` and `migrate_project` verify the supplied project and return the same pinned copy. | Reopen the migrated document byte for byte. Reject missing packs, changed survey data and modified calculated results. |
 | Metapelite model versions | `project open` uses the saved equilibrium model. `project upgrade-model` verifies the archived v1 project and calculates a new v2 project with a separate digest report. | Compare fresh and reopened v2 results and retain the verified original archive. |
 | Coupled energetics | `burial-column-equilibrium-extraction/v3` selects the optional heat and garnet-core ledgers. Existing v1 and portable v2 coupled projects replay on their recorded algorithms. | Compare archived replay bytes with the pre-change executable and check the v3 energy and mass ledgers. |
-| `mantlume-atlas/1` | Runs installed Earth, Moon and Mars packs from extracted files. An optional Earth plate-model entry binds rotation and topology inputs. | Verify pack digests and run selected queries from the app, CLI and MCP. |
+| `palikoi-atlas/1` | Runs installed Earth, Moon and Mars packs from extracted files. An optional Earth plate-model entry binds rotation and topology inputs. | Verify pack digests and run selected queries from the app, CLI and MCP. |
 | Transect tables | `project export-transect` writes trajectory, phase and component tables that join on `step_index`. The v3 trajectory and component tables have new format identifiers and append heat and core columns. | Compare archived tables with the published projects and the new columns with the v3 JSON ledger. |
-| Phase diagrams | `mantlume-metapelite-diagram-result/1` is the default rectangular grid. `palikoi-metapelite-adaptive-diagram/1` carries explicit sampled points and indexed leaf cells. | Compare matching CLI/MCP requests and check deterministic node ordering with the synthetic calibration. |
+| Phase diagrams | `palikoi-metapelite-diagram-result/1` is the default rectangular grid. `palikoi-metapelite-adaptive-diagram/1` carries explicit sampled points and indexed leaf cells. | Compare matching CLI/MCP requests and check deterministic node ordering with the synthetic calibration. |
 | Plate CLI and MCP | `atlas reconstruct` and `reconstruct_plate_points` accept exact plate IDs and finite ages in Ma. `atlas plate-topology` and `read_plate_topology` read whole-Ma frames. | Compare the shared outputs offline and verify all frames against the pinned reference. |
 | MCP stdio | Negotiates 2025-03-26, 2025-06-18 and 2025-11-25. New model tools advertise their required pack identity and input schemas. | Check initialization, tool discovery and matched CLI results for new tools. [MCP commands](Agent-Integration.md) |
 
@@ -42,10 +42,10 @@ Keep the following identifiers as the canonical names for their existing edition
 
 | Exchange | Canonical identifiers |
 | --- | --- |
-| Reference data and timescale | `mantlume-release-data-sources/1`, `mantlume-earth-timescale/1` |
-| Transect and terrain CSVs | `mantlume-transect-csv/1`, `mantlume-transect-phases-csv/1`, `mantlume-transect-components-csv/1`, `mantlume-terrain-profile-csv/1` |
-| Subsurface | `mantlume-subsurface-section/1`, `mantlume-bgs-sobi-index/1`, `mantlume-iodp313-logs/1` |
-| Earth publisher layers | `mantlume-macrostrat-map/1`, `mantlume-pbdb-collections/1`, `mantlume-usgs-qfaults/1`, `mantlume-bgs-rock-collections/1`, `mantlume-bgs-engineering-bedrock/1` |
+| Reference data and timescale | `palikoi-release-data-sources/1`, `palikoi-earth-timescale/1` |
+| Transect and terrain CSVs | `palikoi-transect-csv/1`, `palikoi-transect-phases-csv/1`, `palikoi-transect-components-csv/1`, `palikoi-terrain-profile-csv/1` |
+| Subsurface | `palikoi-subsurface-section/1`, `palikoi-bgs-sobi-index/1`, `palikoi-iodp313-logs/1` |
+| Earth publisher layers | `palikoi-macrostrat-map/1`, `palikoi-pbdb-collections/1`, `palikoi-usgs-qfaults/1`, `palikoi-bgs-rock-collections/1`, `palikoi-bgs-engineering-bedrock/1` |
 
 ## Reproduce a release check
 

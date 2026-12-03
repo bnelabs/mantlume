@@ -41,7 +41,7 @@ def cli(binary, *args):
 def verify_data_manifest(binary):
     manifest = ROOT / "docs/release-data-sources.json"
     data = read_json(manifest)
-    require(data["format"] == "mantlume-release-data-sources/1", "Unknown release data manifest format.")
+    require(data["format"] == "palikoi-release-data-sources/1", "Unknown release data manifest format.")
     contents = binary.parent.parent
     bundled = contents / "Resources/ReleaseData.json"
     packaged = contents.name == "Contents" and contents.parent.suffix == ".app"
@@ -359,7 +359,7 @@ def verify(binary, stage, output, portable=None):
         "buchan_host_regeneration", lambda: verify_study(binary, stage / "West Buchan", output)
     )
     report = {
-        "format": "mantlume-research-verification/1",
+        "format": "palikoi-research-verification/1",
         "scope": "Offline CLI and MCP verification of the staged release controls",
         "candidate": candidate,
         "binary_sha256": sha256(binary),

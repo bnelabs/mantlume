@@ -135,7 +135,7 @@ def read_features(workbook, transform):
         measured_ferrous = data[16][column - 1]
         sulfur = data[17][column - 1]
         assay = {
-            "format": "mantlume-assay/1", "sample_id": sample["sample_id"],
+            "format": "palikoi-assay/1", "sample_id": sample["sample_id"],
             "source": f"{CITATION}, Table S3, {SUPPLEMENT}. Analysis methods, {METHODS}",
             "analysis_method": (
                 "XRF whole rock and separately determined ferrous Fe (Hudson 1975, Supplementary Document S1 §1.1)"
@@ -185,12 +185,12 @@ def prepare(workbook_path, grid_path, output):
         configuration["layers"].append(layer(
             system, f"Monazite · {isotope} apparent ages", color, "91 analyses at nine specimen locations",
             "Table S13 ratios, apparent ages in Ma, 2σ error and discordance. Original specimen context from Table S1.",
-            record_schema="mantlume-geochronology/1", default_enabled=system == "206pb-238u",
+            record_schema="palikoi-geochronology/1", default_enabled=system == "206pb-238u",
         ))
     configuration["layers"].append(layer(
         "whole-rock", "Buchan whole-rock XRF", [239, 158, 127], "Four dated coastal specimens and three west Buchan assays",
         "Original XRF major oxides from Table S3, specimen locations and observed assemblage flags from Table S1.",
-        record_schema="mantlume-assay/1", assay_field="assay", default_enabled=True,
+        record_schema="palikoi-assay/1", assay_field="assay", default_enabled=True,
     ))
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="palikoi-buchan-", dir=output.parent) as temporary:

@@ -47,7 +47,7 @@ def validate(binary, buchan, britain, output):
     assert reference_path.read_bytes() == replay.read_bytes()
     replay.unlink()
     reference = read_json(reference_path)
-    assert reference["format"] == "mantlume-project/2" and len(reference["pack_pins"]) == 2
+    assert reference["format"] == "palikoi-project/2" and len(reference["pack_pins"]) == 2
     assay = reference["assay"]["record"]["attributes"]
     original = assay["original"]
     assert original["grid_reference"] == "NJ611498" and original["location_source_row"] == 54
@@ -109,7 +109,7 @@ def validate(binary, buchan, britain, output):
             "approximate_regional_cooling_ma": 460, "regional_cooling_doi": "10.1144/gsjgs.152.2.0383",
         },
     }
-    report = {"format": "mantlume-buchan-verification/1", "app_version": reference["simulation"]["app_version"],
+    report = {"format": "palikoi-buchan-verification/1", "app_version": reference["simulation"]["app_version"],
               "source": source, "project_format": reference["format"], "pinned_inputs": reference["pack_pins"],
               "mode_threshold_wt_percent": ASSEMBLAGE_THRESHOLD_WT_PERCENT,
               "tables": tables, "nominal": nominal, "sensitivity": variants}

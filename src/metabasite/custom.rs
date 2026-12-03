@@ -147,7 +147,7 @@ mod tests {
             .collect::<String>();
         let input = |digest: &str| {
             let example = r#"{
-                "format": "mantlume-metabasite-path/1",
+                "format": "palikoi-metabasite-path/1",
                 "bulk_reference": "synthetic-custom-bulk",
                 "steps_per_segment": 1,
                 "path": {"source": "Palikoi synthetic numerical control", "knots": [

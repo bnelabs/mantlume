@@ -18,8 +18,8 @@ use std::io::Read;
 use std::path::Path;
 use thermo::{Calibration, Composition, MOLAR_MASS, OXIDES, OXYGEN};
 
-pub(crate) const FORMAT: &str = "mantlume-metapelite-path/1";
-pub(crate) const RESULT_FORMAT: &str = "mantlume-metapelite-path-result/1";
+pub(crate) const FORMAT: &str = "palikoi-metapelite-path/1";
+pub(crate) const RESULT_FORMAT: &str = "palikoi-metapelite-path-result/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/metapelite-path.json");
 const LEGACY_MODEL: &str = "metapelite-gibbs-minimization/v1";
 const PORTABLE_MODEL: &str = "metapelite-gibbs-minimization/v2";

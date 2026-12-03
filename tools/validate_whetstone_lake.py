@@ -44,7 +44,7 @@ def make_request(sample, specimen, assay, sources):
     location = {axis: specimen["location"][axis] for axis in ("latitude", "longitude")}
     scope = "text and Fig. 12c,d" if sample == "G2" else "estimated from Fig. 12e,f"
     return {
-        "format": "mantlume-metapelite-path/1",
+        "format": "palikoi-metapelite-path/1",
         "site": location,
         "bulk": {
             "id": f"Whetstone Lake {sample} / {specimen['field_id']} ({assay})",
@@ -138,11 +138,11 @@ def compare(specimen, result):
 
 def replay(executable, output):
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    if fixture["format"] != "mantlume-whetstone-field-fixture/1":
+    if fixture["format"] != "palikoi-whetstone-field-fixture/1":
         raise ValueError("Unsupported Whetstone Lake fixture format")
     output.mkdir(parents=True, exist_ok=True)
     report = {
-        "format": "mantlume-whetstone-field-comparison/1",
+        "format": "palikoi-whetstone-field-comparison/1",
         "sources": fixture["sources"],
         "phase_threshold_wt_percent_wet_bulk": PHASE_THRESHOLD,
         "specimens": {},

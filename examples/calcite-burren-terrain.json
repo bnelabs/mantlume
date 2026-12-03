@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-calcite-experiment/1",
+  "format": "palikoi-calcite-experiment/1",
   "site": { "latitude": 53.0879, "longitude": -9.1422 },
   "water": {
     "source": "Synthetic comparison water and geothermal assumptions paired with published Burren mapping and a NOAA terrain pixel. No field assay.",

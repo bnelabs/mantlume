@@ -90,7 +90,7 @@ def verify(binary, source, output, legacy_receipt=None):
     assert overlap["status"] == "regional-candidate" and overlap["display_chart_edition"] == "2026-06"
     assert cli("replay", output / "dorset.json") == fossils
     commands.append(("replay_study_run", {"receipt": fossils}, fossils))
-    prior_fossils = {**fossils, "format": "mantlume-study-observations/1"}
+    prior_fossils = {**fossils, "format": "palikoi-study-observations/1"}
     assert cli("replay", save(output / "legacy-dorset.json", prior_fossils)) == prior_fossils
     correlation = analyze("dorset", fossils, {
         "analysis": "stratigraphic-correlation",
@@ -175,8 +175,8 @@ def verify(binary, source, output, legacy_receipt=None):
                              "approved_plan_sha256": tested["plan_sha256"]}, revised))
     if legacy_receipt is not None:
         saved = json.loads(legacy_receipt.read_bytes())
-        assert saved["format"] == "mantlume-study-receipt/1"
-        assert saved["plan"]["format"] == "mantlume-study-plan/1"
+        assert saved["format"] == "palikoi-study-receipt/1"
+        assert saved["plan"]["format"] == "palikoi-study-plan/1"
         assert cli("replay", legacy_receipt) == saved
         commands.append(("replay_study_run", {"receipt": saved}, saved))
 
@@ -235,7 +235,7 @@ def verify(binary, source, output, legacy_receipt=None):
             assert answer["result"].get("structuredContent") == expected, (protocol, name)
             assert json.loads(answer["result"]["content"][0]["text"]) == expected, (protocol, name)
     path = save(output / "study-verification.json", {
-        "format": "mantlume-study-workspace-verification/1",
+        "format": "palikoi-study-workspace-verification/1",
         "binary_sha256": sha256(binary.read_bytes()).hexdigest(),
         "original_project_sha256": sha256(original_bytes).hexdigest(),
         "preview_sha256": approval,
@@ -257,6 +257,6 @@ if __name__ == "__main__":
     args.add_argument("binary", type=Path)
     args.add_argument("buchan_project", type=Path)
     args.add_argument("new_output_directory", type=Path)
-    args.add_argument("--legacy-receipt", type=Path, help="A prior alpha's approved Mantlume Study receipt")
+    args.add_argument("--legacy-receipt", type=Path, help="A prior approved Study receipt")
     a = args.parse_args()
     verify(a.binary.resolve(), a.buchan_project.resolve(), a.new_output_directory.resolve(), a.legacy_receipt)

@@ -7,7 +7,7 @@ use crate::export::csv_text;
 use crate::geometry::Vec3;
 use std::fmt::Write as _;
 
-const CSV_FORMAT: &str = "mantlume-terrain-profile-csv/1";
+const CSV_FORMAT: &str = "palikoi-terrain-profile-csv/1";
 pub(super) const SPHERICAL_RADIUS_SOURCE: &str = "https://nssdc.gsfc.nasa.gov/planetary/factsheet/";
 pub(super) const EARTH_RADIUS_M: f64 = 6_371_000.0;
 

@@ -126,8 +126,8 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
         subprocess.run([paper, evidence, target], check=True)
         receipt = read_json(target / "manifest.json")
         data = read_json(evidence)
-        assert data["format"] in {"palikoi-paper-evidence/1", "mantlume-paper-evidence/1"}
-        assert receipt["format"] in {"palikoi-paper-bundle/1", "mantlume-paper-bundle/1"}
+        assert data["format"] == "palikoi-paper-evidence/1"
+        assert receipt["format"] == "palikoi-paper-bundle/1"
         assert receipt["ai_draft"] is None and receipt["pack_pins"] == data["project"]["pack_pins"]
         assert receipt["pinned_project_canonical_sha256"] == data["pinned_project_canonical_sha256"]
         for path, digest in receipt["files_sha256"].items():
@@ -137,7 +137,7 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
         assert read_json(target / "references.json") == data["references"]
         draft = read_json(target / "manuscript.json")
         area = read_json(target / "study-area.json")
-        assert draft["format"] in {"palikoi-manuscript/1", "mantlume-manuscript/1"}
+        assert draft["format"] == "palikoi-manuscript/1"
         assert draft["project_sha256"] == data["pinned_project_canonical_sha256"]
         assert draft["study_area_sha256"] == data["study_area_sha256"]
         assert area == data["study_area"] and area["radius_km"] == 25
@@ -171,7 +171,7 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
         assert len(svgs) == len(media) >= 2
         tex_figures = tex.split(r"\begin{minipage}{\linewidth}")[1:]
         assert len(tex_figures) == len(svgs)
-        assert not re.search(r"(?:PALIKOI|MANTLUME)(?:GRAPHIC\d+(?:BEGIN|END)|(?:MATH|URL)\d+END)", tex)
+        assert not re.search(r"PALIKOI(?:GRAPHIC\d+(?:BEGIN|END)|(?:MATH|URL)\d+END)", tex)
         for index, figure in enumerate(tex_figures, 1):
             assert f"Figure {index}." in figure.split(r"\end{minipage}", 1)[0]
         for svg in svgs:
@@ -186,7 +186,7 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
                 assert plate["present_snapshot_sha256"]
                 assert any(row["status"] == "reconstructed" for row in plate["reconstruction"]["points"])
         modeled_path = data["project"]["simulation"]["format"] in {
-            "mantlume-metapelite-path-result/1", "mantlume-coupled-transect-result/1",
+            "palikoi-metapelite-path-result/1", "palikoi-coupled-transect-result/1",
         }
         assert (target / "pressure-temperature.gif").is_file() == modeled_path
         for key, table in data["tables"].items():

@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-project-setup/1",
+  "format": "palikoi-project-setup/1",
   "title": "West Buchan · Kinnairdy–Maunderlea transect",
   "body": "Earth",
   "formation": {
@@ -11,7 +11,7 @@
     "layer": "whole-rock", "feature_id": 23, "sample_id": "43945"
   },
   "experiment": {
-    "format": "mantlume-coupled-transect/1",
+    "format": "palikoi-coupled-transect/1",
     "transect": {
       "name": "West Buchan · Kinnairdy–Maunderlea",
       "source": "Pattison and Goldsmith (2022), Fig. 1b and Table S1, https://doi.org/10.6084/m9.figshare.16515396.v1. The map positions use the centres of the reported 100 m British National Grid cells.",

@@ -21,12 +21,9 @@ use std::io::Write as _;
 use std::path::Path;
 
 const PLAN: &str = "palikoi-study-plan/1";
-const LEGACY_PLAN: &str = "mantlume-study-plan/1";
 pub(crate) const RECEIPT: &str = "palikoi-study-receipt/1";
-pub(crate) const LEGACY_RECEIPT: &str = "mantlume-study-receipt/1";
 pub(crate) const OBSERVATIONS: &str = "palikoi-study-observations/2";
 pub(crate) const OBSERVATIONS_V1: &str = "palikoi-study-observations/1";
-pub(crate) const LEGACY_OBSERVATIONS: &str = "mantlume-study-observations/1";
 const WATER: &str = "h2o_g_per_100g_dry";
 const PHASE_THRESHOLD_WT_PERCENT: f64 = 0.10;
 const MAX_RECORDS: usize = 64;
@@ -438,7 +435,7 @@ fn record(
                 Value::Null,
                 None,
             )
-        } else if layer.record_schema.as_deref() == Some("mantlume-geochronology/1") {
+        } else if layer.record_schema.as_deref() == Some("palikoi-geochronology/1") {
             (
                 "apparent-age",
                 "context",
@@ -871,7 +868,6 @@ fn execute_edition(
     let edition = label(plan, "format")?;
     let receipt_format = match edition {
         PLAN => RECEIPT,
-        LEGACY_PLAN if input.key == WATER => LEGACY_RECEIPT,
         _ => return Err(format!("Use a {PLAN} preview for this study input.")),
     };
     if preview(project, input, proposed, installed, edition)? != *plan {
@@ -959,10 +955,10 @@ pub(crate) fn replay(receipt: &Value, installed: &[&Pack]) -> Result<Value, Stri
             }
             return Ok(rebuilt);
         }
-        edition @ (OBSERVATIONS | OBSERVATIONS_V1 | LEGACY_OBSERVATIONS) => {
+        edition @ (OBSERVATIONS | OBSERVATIONS_V1) => {
             return replay_observations(receipt, installed, edition);
         }
-        RECEIPT | LEGACY_RECEIPT => {}
+        RECEIPT => {}
         analysis::FORMAT => return analysis::replay(receipt, installed),
         _ => {
             return Err(format!(

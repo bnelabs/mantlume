@@ -29,7 +29,7 @@ palikoi atlas plate-topology /tmp/earth-zahirovic-2022 120 --geometry
 python3 -B tools/validate_plate_reconstruction.py /path/to/palikoi /path/to/PlateMotionModel_and_GeometryFiles.zip /tmp/earth-zahirovic-2022 /tmp/plate-validation.json
 ```
 
-The verifier writes `palikoi-plate-validation/1` with the tested executable's digest in `palikoi_binary_sha256`. Archived reports use `mantlume-plate-validation/1` and `mantlume_binary_sha256`.
+The verifier writes `palikoi-plate-validation/1` with the tested executable's digest in `palikoi_binary_sha256`.
 
 The verification queries PyGPlates directly over source knots, near handoffs and at fractional ages. It matched **42,340 reconstructed coordinates**, including **40,880 non-anchor plate chains**, and agreed on **1,460 requests without a connected path**. The largest coordinate difference in the macOS ARM64 run was **0.000155 m** on a 6,371,008.8 m reference sphere. This comparison quantifies numerical agreement for the pinned model.
 

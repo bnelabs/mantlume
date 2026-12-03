@@ -362,11 +362,8 @@ impl State {
             bounds: Rect::default(),
             drag: None,
             status,
-            qa_capture: std::env::var_os("PALIKOI_QA_CAPTURE")
-                .or_else(|| std::env::var_os("MANTLUME_QA_CAPTURE"))
-                .map(PathBuf::from),
+            qa_capture: std::env::var_os("PALIKOI_QA_CAPTURE").map(PathBuf::from),
             qa_site: std::env::var("PALIKOI_QA_SITE")
-                .or_else(|_| std::env::var("MANTLUME_QA_SITE"))
                 .ok()
                 .and_then(|site| site.parse::<usize>().ok())
                 .filter(|&site| site < IMAGERY_SITES.len()),

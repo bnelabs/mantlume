@@ -113,8 +113,8 @@ def validate(binary, controls, output, planetary_only=False):
         assert science(original) == science(replayed)
         newer = read_json(migrated)
         pin, = newer.pop("pack_pins")
-        assert newer["format"] == "mantlume-project/2"
-        newer["format"] = "mantlume-project/1"
+        assert newer["format"] == "palikoi-project/2"
+        newer["format"] = "palikoi-project/1"
         assert newer == replayed
         manifest = pack / "manifest.json"
         assert pin["manifest_sha256"] == sha256(manifest)

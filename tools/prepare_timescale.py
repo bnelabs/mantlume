@@ -71,7 +71,7 @@ def prepare(source, output):
         "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "citation_doi": "10.18814/epiiugs/2025/025001",
     }
-    header = json.dumps({"format": "mantlume-earth-timescale/1", "source": source_record}, ensure_ascii=False, indent=2)
+    header = json.dumps({"format": "palikoi-earth-timescale/1", "source": source_record}, ensure_ascii=False, indent=2)
     rows = ",\n".join("    " + json.dumps(unit, ensure_ascii=False, separators=(",", ":")) for unit in units)
     output.write_text(header[:-2] + ',\n  "units": [\n' + rows + "\n  ]\n}\n", encoding="utf-8")
 

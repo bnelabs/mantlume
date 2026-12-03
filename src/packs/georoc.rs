@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 pub(super) const MAX_SOURCE_BYTES: u64 = 9 * MIB;
-pub(crate) const SCHEMA: &str = "mantlume-georoc-petrology/1";
+pub(crate) const SCHEMA: &str = "palikoi-georoc-petrology/1";
 pub(crate) const DATASET: &str = "https://doi.org/10.25625/RZZ9VM";
 const LICENSE: &str = "CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/";
 const CITATION: &str = "DIGIS Team (2026), GEOROC Compilation: Intraplate Volcanic Rocks, GRO.data, dataset version 13.0";

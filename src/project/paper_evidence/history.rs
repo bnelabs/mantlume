@@ -135,7 +135,7 @@ fn paleolatitude(
         .collect();
     let reconstruction = model.reconstruct(
         &Value::object([
-            ("format", "mantlume-plate-point-request/1".into()),
+            ("format", "palikoi-plate-point-request/1".into()),
             ("points", Value::Array(points)),
         ]),
         pack.content_pin()?,

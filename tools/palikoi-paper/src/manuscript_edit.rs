@@ -216,7 +216,7 @@ mod tests {
     }
 
     fn write_fixture(scratch: &Scratch) -> (PathBuf, PathBuf) {
-        let project = r#"{"format":"mantlume-project/2","pack_pins":[]}"#;
+        let project = r#"{"format":"palikoi-project/2","pack_pins":[]}"#;
         let project_sha = digest(project.as_bytes());
         let evidence = format!(
             r#"{{

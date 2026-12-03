@@ -102,7 +102,7 @@ impl AuditState {
                     self.verify_receipt(audit, &format!("{label}:consistency_audit"), installed);
                 }
             }
-            "palikoi-paper-evidence/1" | "mantlume-paper-evidence/1" => {
+            "palikoi-paper-evidence/1" => {
                 if let (Some(expected), Some(proj)) = (
                     doc.get("pinned_project_canonical_sha256")
                         .and_then(Value::text),

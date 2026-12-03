@@ -66,9 +66,7 @@ fn prepare(
     }
     if !matches!(
         crate::text(context, "/format")?,
-        "palikoi-assistant-context/2"
-            | "palikoi-local-assistant-context/1"
-            | "mantlume-local-assistant-context/1"
+        "palikoi-assistant-context/2" | "palikoi-local-assistant-context/1"
     ) {
         return Err("Use a Palikoi study context.".into());
     }

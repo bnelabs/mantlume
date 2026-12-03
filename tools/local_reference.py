@@ -12,7 +12,7 @@ BUNDLED_CAPSULE_OBSERVATIONS = Path(__file__).resolve().parents[1] / "tests/fixt
 
 
 def reference_directory():
-    configured = os.getenv("PALIKOI_REFERENCE_DATA", os.getenv("MANTLUME_REFERENCE_DATA"))
+    configured = os.getenv("PALIKOI_REFERENCE_DATA")
     if configured is not None:
         return Path(configured) if configured else None
 

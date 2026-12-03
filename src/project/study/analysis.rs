@@ -1,8 +1,7 @@
 //! Quantitative checks against pinned Study observations.
 
 use super::{
-    Age, LEGACY_OBSERVATIONS, OBSERVATIONS, OBSERVATIONS_V1, difference, digest,
-    replay_observations, rows, text,
+    Age, OBSERVATIONS, OBSERVATIONS_V1, difference, digest, replay_observations, rows, text,
 };
 use crate::experiment::{field, fields, label, list, number};
 use crate::geochronology;
@@ -17,10 +16,7 @@ pub(crate) fn analyze(
     installed: &[&Pack],
 ) -> Result<Value, String> {
     let edition = label(observations, "format")?;
-    if !matches!(
-        edition,
-        OBSERVATIONS | OBSERVATIONS_V1 | LEGACY_OBSERVATIONS
-    ) {
+    if !matches!(edition, OBSERVATIONS | OBSERVATIONS_V1) {
         return Err(format!("Supply a pinned {OBSERVATIONS} report."));
     }
     let verified = replay_observations(observations, installed, edition)?;
@@ -92,7 +88,7 @@ fn dated(observations: &Value, assumptions: &Value, luhf: bool) -> Result<Value,
     } else {
         matches!(
             text(metadata, "record_schema"),
-            Some("mantlume-geochronology/1" | "mantlume-geochronology/2")
+            Some("palikoi-geochronology/1" | "palikoi-geochronology/2")
         )
     };
     if !valid {

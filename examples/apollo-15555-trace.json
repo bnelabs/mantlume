@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-trace-petrology/1",
+  "format": "palikoi-trace-petrology/1",
   "body": "Moon",
   "starting_material": {
     "name": "Apollo 15 mare basalt 15555 composition",

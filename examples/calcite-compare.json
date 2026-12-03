@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-calcite-experiment/1",
+  "format": "palikoi-calcite-experiment/1",
   "water": {
     "source": "Synthetic tutorial water. pH and ionic strength are held fixed.",
     "inputs": {

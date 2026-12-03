@@ -9,7 +9,7 @@
       "title": "North Lake Van K–Ar ages",
       "kind": "points",
       "path": "lake-van-ages.geojson",
-      "record_schema": "mantlume-geochronology/1",
+      "record_schema": "palikoi-geochronology/1",
       "feature_id_field": "feature_id",
       "source": "Lebedev, Sharkov, Keskin and Oyan (2010), corrected publication, table on pp. 1550–1551",
       "source_url": "https://doi.org/10.1134/S1028334X10110309",

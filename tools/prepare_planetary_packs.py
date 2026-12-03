@@ -86,7 +86,7 @@ def moon_assays(sources, work):
         name, source, values = measured[id_]
         x, y = (feature["geometry"][axis] for axis in ("x", "y"))
         rows.append((record["OBJECTID"], (x, y), {
-            "format": "mantlume-assay/1", "sample_id": id_, "name": name, "source": source,
+            "format": "palikoi-assay/1", "sample_id": id_, "name": name, "source": source,
             "analysis_method": "Instrumental neutron activation analysis (INAA)",
             "uncertainty": {"status": "unreported for this analytical column",
                             "note": "Different subsamples can have different concentrations."},
@@ -128,7 +128,7 @@ def apxs_assays(sources, work):
             measurements = {key.strip(): (float(value), float(precision)) for key, value, precision in data}
         product_url = f"{APXS}/sol{sol:05d}/{product.lower()}"
         rows.append((sol, coordinate, {
-            "format": "mantlume-assay/1", "sample_id": f"Jake_M-{spot}", "name": f"Jake Matijevic {spot}",
+            "format": "palikoi-assay/1", "sample_id": f"Jake_M-{spot}", "name": f"Jake Matijevic {spot}",
             "source": f"NASA PDS APXS_RWP {product} {version}. {product_url}.csv",
             "analysis_method": "Curiosity APXS PIXE and X-ray fluorescence",
             "product_id": product, "product_version": version, "label_url": product_url + ".lbl",
@@ -217,7 +217,7 @@ def prepare(sources, destination, gale_mosaic):
               "NASA Lunar Sample Compendium and Apollo Analyst’s Notebook", APOLLO, "Apollo 15 samples 15555 and 15556",
               "Station 9A hand specimens", "Hadley Rille sampling station", "INAA trace-element concentrations and registered sample points.",
               license="Measured facts from NASA and source studies. Credit the compendium, original analyses and PDS Notebook.",
-              record_schema="mantlume-assay/1", feature_id_field="id", label_fields=["sample_id"], assay_field="assay"),
+              record_schema="palikoi-assay/1", feature_id_field="id", label_fields=["sample_id"], assay_field="assay"),
         layer("lroc-apollo15-dtm", "LROC Apollo 15 terrain", "grid", sources / f"{MOON_PRODUCT}.IMG",
               "NASA LRO LROC, Arizona State University", LROC, MOON_PRODUCT + " v1.9", "5 m native pixels",
               "Apollo 15 landing site and surrounding terrain", "Native PDS IMG float elevations, encoded with 0.0625 m steps.",
@@ -228,11 +228,11 @@ def prepare(sources, destination, gale_mosaic):
     trace = json.loads((ROOT / "tests/fixtures/gale-grotzinger2014.json").read_text())
     gale = pack("mars-gale-bradbury", "Curiosity · Gale and Bradbury", "Mars", [
         layer("gale-geomorphic-units", "Gale geomorphic units", "polygons", gale_units(work, trace),
-              "Grotzinger et al. (2014), Figure 1B. Selected areas digitized by Mantlume.",
+              "Grotzinger et al. (2014), Figure 1B. Selected areas digitized by Palikoi.",
               "https://doi.org/10.1126/science.1242777", "Science 343 1242777, figure 1B trace/v1",
               "Published figure, about 35 m per rendered pixel", "Lower Peace Vallis fan and Bradbury Rise",
               "Generalized trace of six published classes; printed symbols and other uncertain areas limit traced coverage.",
-              license="Mantlume geometry derived from unit boundaries in the cited publication. Original plate excluded.",
+              license="Palikoi geometry derived from unit boundaries in the cited publication. Original plate excluded.",
               label_fields=["name"], code_fields=["code"], feature_id_field="id",
               colors={unit["code"]: unit["color"] for unit in trace["units"]}),
         layer("curiosity-apxs", "Curiosity APXS rock observations", "points", apxs_assays(sources, work),
@@ -240,7 +240,7 @@ def prepare(sources, destination, gale_mosaic):
               "17 mm nominal contact; rover origins", "Bradbury Rise, Gale Crater",
               "Three calibrated measurements of two spots on Jake_M plotted at the shared rover origin.",
               license="NASA PDS data. Credit NASA/JPL and the Curiosity APXS team.",
-              record_schema="mantlume-assay/1", feature_id_field="id", label_fields=["sample_id"], assay_field="assay"),
+              record_schema="palikoi-assay/1", feature_id_field="id", label_fields=["sample_id"], assay_field="assay"),
         layer("gale-bradbury-dtm", "Gale Bradbury terrain", "grid", gale_crop(gale_mosaic, work),
               "USGS Astrogeology, NASA and MSL Project", GALE, "MSL_Gale_DEM_Mosaic_1m_v3",
               "1 m native posts", "2,048 × 2,048 native pixels around Bradbury Landing",

@@ -169,7 +169,7 @@ def prepare(sampler, table, metadata, controls, series):
         "Bound-water scenario guided by SL-1 melt amount. Starting bulk water and Fe3+/total Fe were unreported."
     )
     manifest = {
-        "format": "mantlume-fixed-bulk-equilibrium-grid/2",
+        "format": "palikoi-fixed-bulk-equilibrium-grid/2",
         "id": "eastern-himalaya-16lzwx2" if independent else "acebuches-amphibolite",
         "material": field["material"], "assay": {"source": assay_source, "reported_wt_percent": assay,
                   "wt_percent": modeled, "excluded_wt_percent": excluded},
@@ -257,7 +257,7 @@ def prepare_custom(sampler, table, metadata, controls, assay_path, template, exp
     ferric = bounded(conditions.get("fe3_fraction"), "fe3_fraction", 1)
     assumptions_source = text_field(conditions, "source")
     request = json.loads(template.read_text())
-    if request.get("format") != "mantlume-metabasite-path/1" or "local_equilibrium_grid" in request:
+    if request.get("format") != "palikoi-metabasite-path/1" or "local_equilibrium_grid" in request:
         raise ValueError("Supply a metabasite path template without a local grid.")
     weights = prepare_weights(modeled, water, ferric)
     pressure, temperature = custom_axes(assay.get("grid", grid_axes(PRESSURE, TEMPERATURE)))

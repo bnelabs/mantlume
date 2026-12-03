@@ -1086,8 +1086,8 @@ fn experiment_receipts_replay_for_paper_and_reject_changed_results() {
         assert!(evidence.contains(&format!(r#""analysis":{}"#, receipt.trim())));
         if input.contains("Synthetic tutorial water") {
             let changed = receipt.replacen(
-                r#""format":"mantlume-calcite-experiment-result/1""#,
-                r#""format":"mantlume-sulfate-experiment-result/1""#,
+                r#""format":"palikoi-calcite-experiment-result/1""#,
+                r#""format":"palikoi-sulfate-experiment-result/1""#,
                 1,
             );
             assert_ne!(receipt, changed);
@@ -1237,14 +1237,14 @@ fn fixture_layer(id: &str, kind: &str, source_url: &str, extra: &str) -> String 
 fn manifest(title: &str) -> String {
     let layer = |id, kind, extra| fixture_layer(id, kind, "https://example.invalid", extra);
     let formation = layer("formation", "polygons", "");
-    let samples = layer("assays", "points", r#","record_schema":"mantlume-assay/1""#);
+    let samples = layer("assays", "points", r#","record_schema":"palikoi-assay/1""#);
     let grid = layer(
         "terrain",
         "grid",
         r#","bounds_east_degrees":[-1,-1,1,1],"units":"m","datum":"Synthetic sphere","quantity":"surface-elevation""#,
     );
     format!(
-        r#"{{"format":"mantlume-atlas/1","id":"synthetic-pack","title":"{title}","version":"1.0.0","body":"Moon","coordinates":"geographic-east-positive","layers":[{formation},{samples},{grid}]}}"#
+        r#"{{"format":"palikoi-atlas/1","id":"synthetic-pack","title":"{title}","version":"1.0.0","body":"Moon","coordinates":"geographic-east-positive","layers":[{formation},{samples},{grid}]}}"#
     )
 }
 
@@ -1267,7 +1267,7 @@ fn write_pack(scratch: &Scratch) {
     );
     vector(
         &scratch.0.join("assays.bin"),
-        r#"{"assay":{"format":"mantlume-assay/1","sample_id":"S1","source":"Synthetic test fixture","analysis_method":"Synthetic","uncertainty":{"status":"Synthetic"},"measurements":{"kind":"trace-elements","units":"ppm","values":{"La":1}}}}"#,
+        r#"{"assay":{"format":"palikoi-assay/1","sample_id":"S1","source":"Synthetic test fixture","analysis_method":"Synthetic","uncertainty":{"status":"Synthetic"},"measurements":{"kind":"trace-elements","units":"ppm","values":{"La":1}}}}"#,
         &[(0.0, 0.0)],
     );
     let mut grid = b"MTLG001\n".to_vec();
@@ -1285,7 +1285,7 @@ fn study_observations_surface_assay_blockers_and_replay_older_editions() {
     write_pack(&scratch);
     vector(
         &scratch.0.join("assays.bin"),
-        r#"{"assay":{"format":"mantlume-assay/1","sample_id":"oxide-closure","source":"Synthetic test fixture","analysis_method":"Synthetic","uncertainty":{"status":"Synthetic"},"measurements":{"kind":"major-oxides","units":"wt_percent","values":{"SiO2":60,"Total":92.3}}}}"#,
+        r#"{"assay":{"format":"palikoi-assay/1","sample_id":"oxide-closure","source":"Synthetic test fixture","analysis_method":"Synthetic","uncertainty":{"status":"Synthetic"},"measurements":{"kind":"major-oxides","units":"wt_percent","values":{"SiO2":60,"Total":92.3}}}}"#,
         &[(0.0, 0.0)],
     );
     let request = r#"{"body":"Moon","site":{"latitude":0,"longitude":0},"radius_km":1}"#;
@@ -1306,15 +1306,12 @@ fn study_observations_surface_assay_blockers_and_replay_older_editions() {
 
     let prefix = observations.find(r#""data_quality":{"#).unwrap();
     let suffix = observations[prefix..].find(r#","distance_m":"#).unwrap() + prefix;
-    for edition in [
+    let old = format!("{}{}", &observations[..prefix], &observations[suffix + 1..]).replace(
+        "palikoi-study-observations/2",
         "palikoi-study-observations/1",
-        "mantlume-study-observations/1",
-    ] {
-        let old = format!("{}{}", &observations[..prefix], &observations[suffix + 1..])
-            .replace("palikoi-study-observations/2", edition);
-        fs::write(scratch.0.join("old-study.json"), &old).unwrap();
-        assert_eq!(scratch.cli(&["study", "replay", "old-study.json"]), old);
-    }
+    );
+    fs::write(scratch.0.join("old-study.json"), &old).unwrap();
+    assert_eq!(scratch.cli(&["study", "replay", "old-study.json"]), old);
 }
 
 #[test]
@@ -1344,10 +1341,10 @@ fn offline_viewer_embeds_the_record_and_both_pins_without_network_dependencies()
 }
 
 const SETUP: &str = r#"{
-    "format":"mantlume-project-setup/1","title":"Synthetic pinned study","body":"Moon",
+    "format":"palikoi-project-setup/1","title":"Synthetic pinned study","body":"Moon",
     "assay":{"pack":"synthetic-pack","version":"1.0.0","layer":"assays","feature_id":1,"sample_id":"S1"},
     "formation":{"pack":"synthetic-pack","version":"1.0.0","layer":"formation","feature_id":1,"unit_code":"F"},
-    "experiment":{"format":"mantlume-trace-petrology/1",
+    "experiment":{"format":"palikoi-trace-petrology/1",
         "partition_data":[{"id":"synthetic","mineral":"synthetic","source":"Synthetic test fixture","coefficients":{"La":0.2}}],
         "cases":[{"name":"Synthetic control","process":"batch-melting","melt_fraction":0.1,"modes":[{"partition":"synthetic","mass_fraction":1}]}]
     }
@@ -1458,16 +1455,16 @@ fn a_running_mcp_session_rechecks_both_pinned_rotation_files() {
         fs::write(
             scratch.0.join(format!("{age}.json")),
             format!(
-                r#"{{"format":"mantlume-plate-topology/1","age_ma":{age},"anchor_plate_id":0,"polygons":[{{"kind":"plate","feature_id":"surface","feature_type":"gpml:TopologicalClosedPlateBoundary","plate_id":12,"rings":[[[0,0],[0,90],[90,0]]]}}],"segments":[]}}"#
+                r#"{{"format":"palikoi-plate-topology/1","age_ma":{age},"anchor_plate_id":0,"polygons":[{{"kind":"plate","feature_id":"surface","feature_type":"gpml:TopologicalClosedPlateBoundary","plate_id":12,"rings":[[[0,0],[0,90],[90,0]]]}}],"segments":[]}}"#
             ),
         )
         .unwrap();
     }
     let pack = r#"{
-        "format":"mantlume-atlas/1","id":"synthetic-plate","title":"Synthetic rotations",
+        "format":"palikoi-atlas/1","id":"synthetic-plate","title":"Synthetic rotations",
         "version":"1.0.0","body":"Earth","coordinates":"geographic-east-positive","layers":[],
         "plate_model":{
-            "format":"mantlume-plate-model/1","anchor_plate_id":0,
+            "format":"palikoi-plate-model/1","anchor_plate_id":0,
             "min_age_ma":0,"max_age_ma":1,"snapshot_interval_ma":1,"route_events_ma":[0,1],
             "coordinate_decimals":4,"source":"Synthetic test fixture",
             "source_url":"https://example.invalid","paper_url":"https://example.invalid",
@@ -1478,8 +1475,8 @@ fn a_running_mcp_session_rechecks_both_pinned_rotation_files() {
             "rotation_poles":{"file":"poles.csv","sha256":"a6d9f6111692200b3c9824f39220eec8adc19f0652cdb1796dd78cf86f21b5d2"},
             "rotation_routes":{"file":"routes.csv","sha256":"6ff73bd8305771b7c5d942aa392f936a1f881eb81cda0e780b0120e914ffcf61"},
             "snapshots":[
-                {"age_ma":0,"file":"0.json","sha256":"7176834305dacfc59afff34aa2e10665238951191e2a78804fbd4afc805a3f3c"},
-                {"age_ma":1,"file":"1.json","sha256":"3bea273ffe589fdaceecee929ae4939af4c7764cb3ca78f7e967e5cd73ef333e"}
+                {"age_ma":0,"file":"0.json","sha256":"fc15cc80d79cc8b35d9e1f27a172ca8e57a0500bff4338df7d009e8f85a74a39"},
+                {"age_ma":1,"file":"1.json","sha256":"7599119818bfd120b268c7ae4954aea18e01b7841cb23c0c57bb412ac44c5baa"}
             ]
         }
     }"#;
@@ -1487,7 +1484,7 @@ fn a_running_mcp_session_rechecks_both_pinned_rotation_files() {
     let points = r#"[{"age_ma":0.5,"plate_id":12,"latitude":0,"longitude":0}]"#;
     fs::write(
         scratch.0.join("points.json"),
-        format!(r#"{{"format":"mantlume-plate-point-request/1","points":{points}}}"#),
+        format!(r#"{{"format":"palikoi-plate-point-request/1","points":{points}}}"#),
     )
     .unwrap();
     let expected = scratch.cli(&["atlas", "reconstruct", ".", "points.json"]);
@@ -1549,7 +1546,7 @@ fn study_analyses_replay_in_the_cli_and_mcp() {
         "fossils",
         "points",
         "https://example.invalid",
-        r#","record_schema":"mantlume-pbdb-collections/1""#,
+        r#","record_schema":"palikoi-pbdb-collections/1""#,
     );
     let flux = fixture_layer(
         "flux",
@@ -1560,7 +1557,7 @@ fn study_analyses_replay_in_the_cli_and_mcp() {
     fs::write(
         scratch.0.join("manifest.json"),
         format!(
-            r#"{{"format":"mantlume-atlas/1","id":"synthetic-earth","title":"Synthetic study","version":"1.0.0","body":"Earth","coordinates":"geographic-east-positive","layers":[{map},{fossils},{flux}]}}"#
+            r#"{{"format":"palikoi-atlas/1","id":"synthetic-earth","title":"Synthetic study","version":"1.0.0","body":"Earth","coordinates":"geographic-east-positive","layers":[{map},{fossils},{flux}]}}"#
         ),
     )
     .unwrap();

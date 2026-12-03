@@ -158,7 +158,7 @@ impl Chart {
 
     pub(crate) fn report(&self, age_ma: Option<f64>) -> Result<Value, String> {
         let mut fields = std::collections::BTreeMap::from([
-            ("format".into(), "mantlume-earth-timescale/1".into()),
+            ("format".into(), "palikoi-earth-timescale/1".into()),
             ("source".into(), self.source.clone()),
         ]);
         let (key, units) = if let Some(age_ma) = age_ma {

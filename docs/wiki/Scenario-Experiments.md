@@ -16,7 +16,7 @@ The tutorial uses identical synthetic water in two cases. At 15 °C it dissolves
 
 | Field | What it supplies |
 | --- | --- |
-| `format` | `mantlume-calcite-experiment/1`. |
+| `format` | `palikoi-calcite-experiment/1`. |
 | `water` | A lab, field or assumption source string and all eight calcite input values. Enter measured pH, total dissolved calcium and total inorganic carbon in mol/kg water, together with prescribed ionic strength, solid calcite amount, reactive surface area, rate and run duration. |
 | `cases` | One to sixteen named cases. Supply a temperature in °C, or a shallow geothermal configuration. Optional `inputs` override any of the eight water and reaction values for that case. |
 | `site` | Earth latitude and east longitude in decimal degrees. Required for atlas evidence or elevation bindings. |

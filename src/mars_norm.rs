@@ -5,8 +5,8 @@ use crate::experiment::{field, fields, label, list, number, observations};
 use crate::json::Value;
 use crate::packs::Pack;
 
-pub(crate) const FORMAT: &str = "mantlume-mars-cipw/1";
-pub(crate) const RESULT_FORMAT: &str = "mantlume-mars-cipw-result/1";
+pub(crate) const FORMAT: &str = "palikoi-mars-cipw/1";
+pub(crate) const RESULT_FORMAT: &str = "palikoi-mars-cipw-result/1";
 const ALGORITHM: &str = "dry-cipw-jake/v1";
 const OXIDES: [(&str, f64); 12] = [
     ("SiO2", 60.0843),

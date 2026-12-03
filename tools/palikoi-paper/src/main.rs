@@ -24,7 +24,6 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const CRAFT_REVISION: &str = "58cc5b81edbfaaea017e72936f219cb3be603657";
 const EVIDENCE_FORMAT: &str = "palikoi-paper-evidence/1";
 const ANALYSIS_FORMAT: &str = "palikoi-analysis-evidence/1";
-const LEGACY_EVIDENCE_FORMAT: &str = "mantlume-paper-evidence/1";
 const LIMIT: u64 = 80_000_000;
 const USAGE: &str = "palikoi-paper template EVIDENCE.json [--title TITLE] [--author AUTHORS] [--question TEXT]
 palikoi-paper EVIDENCE.json NEW_FOLDER [--manuscript MANUSCRIPT.json] [--format docx|pdf|both] [--title TITLE] [--author AUTHORS] [--question TEXT] [--citation-style harvard|agu|gsa|nature|elsevier]
@@ -128,10 +127,8 @@ impl<'a> Evidence<'a> {
         }
         let project: Project = serde_json::from_slice(bytes)?;
         let project_bytes = project.project.get();
-        if !matches!(
-            text(&json, "/format")?,
-            EVIDENCE_FORMAT | LEGACY_EVIDENCE_FORMAT
-        ) || text(&json, "/project/format")? != "mantlume-project/2"
+        if text(&json, "/format")? != EVIDENCE_FORMAT
+            || text(&json, "/project/format")? != "palikoi-project/2"
             || text(&json, "/pinned_project_canonical_sha256")? != digest(project_bytes.as_bytes())
             || !json["project"]["pack_pins"].is_array()
         {
@@ -619,16 +616,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn both_evidence_labels_require_the_original_project_digest() {
-        let project = r#"{"format":"mantlume-project/2","pack_pins":[]}"#;
+    fn evidence_label_requires_the_original_project_digest() {
+        let project = r#"{"format":"palikoi-project/2","pack_pins":[]}"#;
         let hash = digest(project.as_bytes());
-        for format in [EVIDENCE_FORMAT, LEGACY_EVIDENCE_FORMAT] {
-            let evidence = format!(
-                r#"{{"format":"{format}","project":{project},"pinned_project_canonical_sha256":"{hash}"}}"#
-            );
-            assert!(Evidence::read(evidence.as_bytes()).is_ok());
-            let edited = evidence.replace(r#""pack_pins":[]"#, r#""pack_pins":[{}]"#);
-            assert!(Evidence::read(edited.as_bytes()).is_err());
-        }
+        let evidence = format!(
+            r#"{{"format":"{EVIDENCE_FORMAT}","project":{project},"pinned_project_canonical_sha256":"{hash}"}}"#
+        );
+        assert!(Evidence::read(evidence.as_bytes()).is_ok());
+        let edited = evidence.replace(r#""pack_pins":[]"#, r#""pack_pins":[{}]"#);
+        assert!(Evidence::read(edited.as_bytes()).is_err());
     }
 }

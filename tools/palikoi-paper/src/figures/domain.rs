@@ -28,7 +28,7 @@ fn can_group(evidence: &Value, graphs: &[Graph]) -> bool {
             result.and_then(Value::as_str),
             Some(
                 "palikoi-basin-backstripping/1"
-                    | "mantlume-coupled-transect-result/1"
+                    | "palikoi-coupled-transect-result/1"
                     | "geochronology-kde-provenance/v1"
                     | "palikoi-study-sensitivity-suite/1"
                     | "palikoi-modified-gaussian-spectrum/1"

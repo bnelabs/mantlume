@@ -563,7 +563,7 @@ pub(crate) fn audit(path: &Path, packs: &[&Pack]) -> Result<Value, String> {
                 let (pin, data) = ingest::verified_data(path)?;
                 audit_table(&data, Body::Earth, pin, packs)
             }
-            "mantlume-atlas/1" => {
+            "palikoi-atlas/1" => {
                 let pack = Pack::open(path)?;
                 pack.verify()?;
                 let mut point_table = PointTable::default();
@@ -611,7 +611,7 @@ pub(crate) fn audit(path: &Path, packs: &[&Pack]) -> Result<Value, String> {
         let input = json::parse(std::str::from_utf8(&bytes).map_err(|error| error.to_string())?)?;
         if matches!(
             input.get("format").and_then(Value::text),
-            Some("mantlume-project/1" | "mantlume-project/2")
+            Some("palikoi-project/1" | "palikoi-project/2")
         ) {
             let replay = project::reopen(&input, packs)?;
             let setup = field(&replay, "setup")?;

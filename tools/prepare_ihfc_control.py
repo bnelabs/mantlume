@@ -12,7 +12,7 @@ import subprocess
 DOI = "https://doi.org/10.5880/fidgeo.2024.014"
 SHEET = "GHFDB R20024 v.2026.03"
 WORKBOOK = "2e9ceca59d2927fe7f984698b05249e5778f629d73fe5e397c1bc710cee3222d"
-WORKBOOK_EXTRACT_FORMATS = ("palikoi-workbook-extract/1", "mantlume-workbook-extract/1")
+WORKBOOK_EXTRACT_FORMATS = ("palikoi-workbook-extract/1",)
 TEXT_EXPORT = "4ec9134758ea41930ee6a6dd496bcef49da68e4c6d9ec825d27fec54c4d9a00d"
 RECORD_IDS = {5031: "R24-005025", 37170: "R24-037164", 37172: "R24-037166"}
 M0027A_RECORD_IDS = {

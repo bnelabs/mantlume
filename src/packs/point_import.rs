@@ -99,7 +99,7 @@ impl VectorFile {
         };
         let manifest = Value::object([
             ("id", id.into()),
-            ("format", "mantlume-atlas/1".into()),
+            ("format", "palikoi-atlas/1".into()),
             ("version", "1.0.0".into()),
             ("title", title.into()),
             ("body", "Earth".into()),

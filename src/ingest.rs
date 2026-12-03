@@ -142,7 +142,7 @@ pub(crate) fn verify(path: &Path) -> Result<Value, String> {
     let manifest = experiment::read_json(&path.join(MANIFEST), 1_048_576, "ingest manifest")?;
     match label(&manifest, "format")? {
         remote::FORMAT | remote::FORMAT_V2 => remote::verify(path, &manifest),
-        "mantlume-atlas/1" => crate::packs::Pack::open(path)?.verify(),
+        "palikoi-atlas/1" => crate::packs::Pack::open(path)?.verify(),
         "palikoi-cif-source/1" => {
             let bytes = read_at_most(&path.join(SOURCE), SOURCE_LIMIT)?;
             verify_selected_bytes(&bytes, Some(label(&manifest, "source_sha256")?))?;

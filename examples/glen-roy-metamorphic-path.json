@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-metamorphic-path/1",
+  "format": "palikoi-metamorphic-path/1",
   "site": {"latitude": 56.9937284, "longitude": -4.68949223},
   "formation": {
     "reference": "bgs-glen-roy-50k",

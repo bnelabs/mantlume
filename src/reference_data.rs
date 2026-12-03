@@ -19,12 +19,10 @@ impl Asset {
     }
 
     pub(crate) fn read(&self) -> Result<Vec<u8>, String> {
-        let directory = match std::env::var_os("PALIKOI_REFERENCE_DATA")
-            .or_else(|| std::env::var_os("MANTLUME_REFERENCE_DATA"))
-        {
+        let directory = match std::env::var_os("PALIKOI_REFERENCE_DATA") {
             Some(path) if path.is_empty() => None,
             Some(path) => Some(PathBuf::from(path)),
-            None => crate::packs::configuration_directory(false)
+            None => crate::packs::configuration_directory()
                 .map(|directory| directory.join("Reference Data")),
         };
         let directory = directory.ok_or_else(|| self.location_hint())?;

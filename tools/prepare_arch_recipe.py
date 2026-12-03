@@ -53,7 +53,6 @@ conflicts=('palikoi')
 package() {{
     cd "$srcdir/palikoi-{version}-linux-$CARCH"
     install -Dm755 palikoi "$pkgdir/usr/bin/palikoi"
-    ln -s palikoi "$pkgdir/usr/bin/mantlume"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
     install -Dm644 Downloads.md "$pkgdir/usr/share/doc/$pkgname/Downloads.md"

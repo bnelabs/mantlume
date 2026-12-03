@@ -1,12 +1,12 @@
 {
-  "format": "mantlume-project-setup/1",
+  "format": "palikoi-project-setup/1",
   "title": "Apollo 15 basalt 15555 at Hadley Rille",
   "body": "Moon",
   "assay": {"pack": "moon-apollo15-hadley", "version": "1.0.0", "layer": "apollo15-trace-assays", "feature_id": 232, "sample_id": "15555"},
   "formation": {"pack": "moon-apollo15-hadley", "version": "1.0.0", "layer": "i723-landing-units", "feature_id": 173, "unit_code": "EIm"},
   "terrain": {"pack": "moon-apollo15-hadley", "version": "1.0.0", "layer": "lroc-apollo15-dtm", "datum": "Height relative to the 1,737,400 m lunar reference sphere"},
   "experiment": {
-    "format": "mantlume-trace-petrology/1",
+    "format": "palikoi-trace-petrology/1",
     "partition_data": [
       {
         "id": "chv-e282-cpx", "mineral": "clinopyroxene",

@@ -1,11 +1,11 @@
 {
-  "format": "mantlume-project-setup/1",
+  "format": "palikoi-project-setup/1",
   "title": "Whetstone Lake layer 3 burial and exhumation",
   "body": "Earth",
   "formation": {"pack": "earth-ontario-grenville", "version": "1.0.0", "layer": "bedrock-units", "feature_id": 67580, "unit_code": "2011_OGS_FID_020490"},
   "assay": {"pack": "earth-ontario-grenville", "version": "1.0.0", "layer": "whetstone-assays", "feature_id": 1, "sample_id": "JFW-26"},
   "experiment": {
-    "format": "mantlume-coupled-transect/1",
+    "format": "palikoi-coupled-transect/1",
     "transect": {
       "name": "Whetstone Lake west shore, layer 3",
       "source": "Forshaw and Pattison (2023), Fig. 1c and Whetstone Lake area, https://doi.org/10.1093/petrology/egad071. Forshaw (2021), Table B.1, layer 3 station positions in NAD83, https://hdl.handle.net/1880/114190",

@@ -9,8 +9,8 @@ use crate::packs::Pack;
 use crate::whole_rock::Grid;
 use std::sync::OnceLock;
 
-pub(crate) const FORMAT: &str = "mantlume-metabasite-path/1";
-pub(crate) const RESULT_FORMAT: &str = "mantlume-metabasite-path-result/1";
+pub(crate) const FORMAT: &str = "palikoi-metabasite-path/1";
+pub(crate) const RESULT_FORMAT: &str = "palikoi-metabasite-path-result/1";
 use crate::reference_data::{ACEBUCHES_MANIFEST, ACEBUCHES_TABLE, CAPSULE_MANIFEST, CAPSULE_TABLE};
 
 pub(crate) const EXAMPLE: &str = include_str!("../examples/acebuches-metabasite-path.json");

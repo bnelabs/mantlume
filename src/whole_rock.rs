@@ -7,8 +7,8 @@ use crate::metamorphic;
 use crate::packs::Pack;
 use std::sync::OnceLock;
 
-pub(crate) const FORMAT: &str = "mantlume-whole-rock-path/1";
-pub(crate) const RESULT_FORMAT: &str = "mantlume-whole-rock-path-result/1";
+pub(crate) const FORMAT: &str = "palikoi-whole-rock-path/1";
+pub(crate) const RESULT_FORMAT: &str = "palikoi-whole-rock-path-result/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/glen-roy-whole-rock-path.json");
 const MAGIC: &[u8] = b"MTLPT001\n";
 const MAGIC_VOLUME: &[u8] = b"MTLPT002\n";

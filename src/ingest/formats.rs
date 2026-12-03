@@ -590,7 +590,7 @@ pub(crate) fn create_pinned(
         files.push((filename, bytes));
     }
     let manifest = Value::object([
-        ("format", "mantlume-atlas/1".into()),
+        ("format", "palikoi-atlas/1".into()),
         ("title", name.into()),
         ("id", format!("ingest-{}", &digest[..24]).into()),
         ("version", "1.0.0".into()),

@@ -11,7 +11,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 
-pub(crate) const FORMAT: &str = "mantlume-calcite-experiment/1";
+pub(crate) const FORMAT: &str = "palikoi-calcite-experiment/1";
 pub(crate) const EXAMPLE: &str = include_str!("../examples/calcite-compare.json");
 const MAX_DEPTH_M: f64 = 100.0;
 
@@ -439,7 +439,7 @@ pub(crate) fn run_calcite(request: &Value, installed: &[&Pack]) -> Result<Value,
         results.push(result);
     }
     Ok(Value::object([
-        ("format", "mantlume-calcite-experiment-result/1".into()),
+        ("format", "palikoi-calcite-experiment-result/1".into()),
         ("model", science::THERMAL_MODEL.into()),
         ("app_version", env!("CARGO_PKG_VERSION").into()),
         ("water_source", source.into()),

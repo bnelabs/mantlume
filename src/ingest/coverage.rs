@@ -251,7 +251,7 @@ impl CoverageSource {
 
         let id = sha256_hex(Value::Array(layers.clone()).encode().as_bytes());
         let manifest = Value::object([
-            ("format", "mantlume-atlas/1".into()),
+            ("format", "palikoi-atlas/1".into()),
             ("title", self.name.into()),
             ("id", format!("coverage-{}", &id[..24]).into()),
             ("version", "1.0.0".into()),

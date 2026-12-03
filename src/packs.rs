@@ -333,8 +333,8 @@ impl Pack {
         let bytes = read_stamped_file(&manifest, &manifest_stamp, MIB)?;
         let content = std::str::from_utf8(&bytes).map_err(|_| "Pack manifests use UTF-8 JSON.")?;
         let document = json::parse(content)?;
-        if required(&document, "format")? != "mantlume-atlas/1" {
-            return Err("This version of Palikoi accepts mantlume-atlas/1 packs.".into());
+        if required(&document, "format")? != "palikoi-atlas/1" {
+            return Err("This version of Palikoi accepts palikoi-atlas/1 packs.".into());
         }
         let id = id(&document, "id")?;
         let title = required(&document, "title")?.to_owned();
@@ -1229,8 +1229,7 @@ pub fn configured_manifests() -> Result<Vec<PathBuf>, String> {
             .filter(|path| !path.as_os_str().is_empty())
             .collect());
     }
-    let saved = [settings_file(false), settings_file(true)];
-    let Some(path) = saved.into_iter().flatten().find(|path| path.exists()) else {
+    let Some(path) = settings_file().filter(|path| path.exists()) else {
         return Ok(Vec::new());
     };
     let bytes = read_at_most(&path, 1024 * 1024)?;
@@ -1250,35 +1249,24 @@ pub fn configured_manifests() -> Result<Vec<PathBuf>, String> {
 }
 
 fn configured_pack_paths() -> Option<std::ffi::OsString> {
-    std::env::var_os("PALIKOI_ATLAS_PACKS").or_else(|| std::env::var_os("MANTLUME_ATLAS_PACKS"))
+    std::env::var_os("PALIKOI_ATLAS_PACKS")
 }
 
-fn settings_file(legacy: bool) -> Option<PathBuf> {
-    Some(configuration_directory(legacy)?.join("atlas-packs.json"))
+fn settings_file() -> Option<PathBuf> {
+    Some(configuration_directory()?.join("atlas-packs.json"))
 }
 
-pub(crate) fn configuration_directory(legacy: bool) -> Option<PathBuf> {
-    let directory = if legacy { "Mantlume" } else { "Palikoi" };
+pub(crate) fn configuration_directory() -> Option<PathBuf> {
+    let directory = "Palikoi";
     #[cfg(target_os = "macos")]
     let base = PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support");
     #[cfg(target_os = "windows")]
-    let base = if legacy {
-        if let Some(home) = std::env::var_os("HOME") {
-            return Some(PathBuf::from(home).join(".config/mantlume"));
-        }
-        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-    } else {
-        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-    };
+    let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let base = (if legacy {
-        None
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .filter(|path| Path::new(path).is_absolute())
-            .map(PathBuf::from)
-    })
-    .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|path| Path::new(path).is_absolute())
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let directory = directory.to_ascii_lowercase();
     Some(base.join(directory))
@@ -1289,7 +1277,7 @@ pub fn save_manifests(paths: impl IntoIterator<Item = PathBuf>) -> Result<(), St
     if configured_pack_paths().is_some() {
         return Ok(());
     }
-    let file = settings_file(false).ok_or("Unable to locate atlas settings.")?;
+    let file = settings_file().ok_or("Unable to locate atlas settings.")?;
     let directory = file
         .parent()
         .ok_or("Unable to locate the atlas settings folder.")?;

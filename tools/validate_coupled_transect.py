@@ -198,7 +198,7 @@ def validate(binary, pack, output, test_log):
     assert refinements[2][key] < 0.6 * refinements[1][key]
 
     report = {
-        "format": "mantlume-coupled-transect-verification/1",
+        "format": "palikoi-coupled-transect-verification/1",
         "app_version": field["app_version"],
         "sample_id": "JFW-26",
         "equilibrium_model": field["equilibrium_model"],

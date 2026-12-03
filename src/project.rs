@@ -16,10 +16,10 @@ use crate::{mars_norm, metapelite, petrology};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-const LEGACY_FORMAT: &str = "mantlume-project/1";
-const FORMAT: &str = "mantlume-project/2";
-pub(crate) const SETUP_FORMAT: &str = "mantlume-project-setup/1";
-const ASSAY_FORMAT: &str = "mantlume-assay/1";
+const LEGACY_FORMAT: &str = "palikoi-project/1";
+const FORMAT: &str = "palikoi-project/2";
+pub(crate) const SETUP_FORMAT: &str = "palikoi-project-setup/1";
+const ASSAY_FORMAT: &str = "palikoi-assay/1";
 const FILE_LIMIT: u64 = 64_000_000;
 const SIMULATION_TOLERANCE: f64 = 1e-10;
 

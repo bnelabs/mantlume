@@ -330,7 +330,7 @@ def build(base, destination, config):
         output_layers.append(published)
         print(json.dumps({key: val for key, val in metadata.items() if key != "source_crs"}), flush=True)
     document = {key: config[key] for key in ("id", "title", "version", "body")}
-    document.update({"format": "mantlume-atlas/1", "coordinates": "geographic-east-positive", "layers": output_layers})
+    document.update({"format": "palikoi-atlas/1", "coordinates": "geographic-east-positive", "layers": output_layers})
     (destination / "manifest.json").write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

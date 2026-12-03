@@ -1179,7 +1179,7 @@ fn experiment_input_schema() -> Value {
     };
     Value::object([
         ("type", "object".into()),
-        ("description", "A mantlume-calcite-experiment/1 request. See the Scenario Experiments guide and editable examples in the Palikoi repository.".into()),
+        ("description", "A palikoi-calcite-experiment/1 request. See the Scenario Experiments guide and editable examples in the Palikoi repository.".into()),
         ("required", Value::Array(["format", "water", "cases"].into_iter().map(Value::from).collect())),
         ("properties", Value::object([
             ("format", Value::object([("const", experiment::FORMAT.into())])),

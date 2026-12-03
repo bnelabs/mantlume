@@ -563,7 +563,7 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
                 throw EditorError("Choose a layout of at most 8 MB.")
             }
             var incoming = try JSONDecoder().decode(Draft.self, from: Data(contentsOf: url))
-            let compatibleFormats = ["palikoi-manuscript/1", "mantlume-manuscript/1"]
+            let compatibleFormats = ["palikoi-manuscript/1"]
             guard incoming.project_sha256 == draft.project_sha256,
                   incoming.analysis_sha256 == draft.analysis_sha256,
                   incoming.study_area_sha256 == draft.study_area_sha256,
@@ -777,27 +777,7 @@ extension NSBox {
 
 @main
 struct PalikoiPaperEditor {
-    static func migratePanelPreferences() {
-        guard Bundle.main.bundleIdentifier == "com.bnelabs.palikoi.manuscript" else { return }
-        let defaults = UserDefaults.standard
-        let marker = "PalikoiMigratedPanelPreferencesV1"
-        guard !defaults.bool(forKey: marker) else { return }
-        let legacy = defaults.persistentDomain(forName: "com.bnelabs.mantlume.manuscript") ?? [:]
-        let current = defaults.persistentDomain(forName: "com.bnelabs.palikoi.manuscript") ?? [:]
-        for name in [
-            "NSOSPLastRootDirectory", "NSWindow Frame GoToSheet",
-            "NSNavPanelExpandedSizeForOpenMode", "NSNavPanelExpandedSizeForSaveMode",
-            "NSNavPanelExpandedStateForSaveMode", "NSNavLastUserSetHideExtensionButtonState"
-        ] where current[name] == nil {
-            if let value = legacy[name] {
-                defaults.set(value, forKey: name)
-            }
-        }
-        defaults.set(true, forKey: marker)
-    }
-
     @MainActor static func main() {
-        migratePanelPreferences()
         var temporary: URL?
         do {
             let arguments = CommandLine.arguments

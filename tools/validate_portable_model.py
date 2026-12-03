@@ -66,7 +66,7 @@ def verify(binary, stage, portable, output, from_archive):
         assert migration["portable_sha256"] == sha256(target) and migration["source_sha256"] == sha256(source)
         doc = read_json(target)
         assert doc["setup"]["experiment"]["equilibrium_model"] == PORTABLE
-        assert doc["format"] == "mantlume-project/2"
+        assert doc["format"] == "palikoi-project/2"
         expected = reference_cases[name]
         assert migration["source_sha256"] == expected["source_project_sha256"]
         normalized = json.dumps(science(doc), ensure_ascii=False, sort_keys=True,
@@ -79,7 +79,7 @@ def verify(binary, stage, portable, output, from_archive):
         setup.write_text(json.dumps(doc["setup"]))
         cli(binary, packs, "project", "save", setup, computed)
         assert computed.read_bytes() == target.read_bytes(), name
-        if doc["simulation"]["format"] == "mantlume-coupled-transect-result/1":
+        if doc["simulation"]["format"] == "palikoi-coupled-transect-result/1":
             table_result = check_tables(lambda *args: cli(binary, packs, "project", *args),
                                         target, folder, doc)
         else:
@@ -108,7 +108,7 @@ def verify(binary, stage, portable, output, from_archive):
         content = json.loads(reply.stdout)["result"]["structuredContent"]
         assert content == result
         model_profiles[model] = len(result["frames"])
-    result = {"format": "mantlume-portable-model-verification/1", "projects": report,
+    result = {"format": "palikoi-portable-model-verification/1", "projects": report,
               "standalone_cli_mcp_controls": model_profiles}
     (output / "portable-model-verification.json").write_text(json.dumps(result, indent=2) + "\n")
     return result

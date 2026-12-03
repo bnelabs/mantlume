@@ -42,7 +42,7 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(argparse.ArgumentTypeError):
             positive_revision("0")
 
-    def test_windows_archive_uses_a_small_invocation_alias(self):
+    def test_windows_archive_contains_palikoi_executable(self):
         version = "0.9.0-alpha.8"
         target = "x86_64-pc-windows-msvc"
         with tempfile.TemporaryDirectory() as directory:
@@ -60,7 +60,7 @@ class PackageTests(unittest.TestCase):
             with zipfile.ZipFile(output / asset_name(version, target, "archive")) as archive:
                 members = {Path(name).name: name for name in archive.namelist()}
                 self.assertEqual([name for name in members if name.endswith(".exe")], ["palikoi.exe"])
-                self.assertIn(b'"%~dp0palikoi.exe" %*', archive.read(members["mantlume.cmd"]))
+                self.assertEqual([name for name in members if name.endswith(".cmd")], [])
 
     def test_arch_recipe_differentiates_upstream_tag_and_pkgver(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -89,7 +89,7 @@ class IHFCWorkbookTest(unittest.TestCase):
             "reader_warnings": [],
             "rows": [{"row": 5031, "cells": []}],
         }
-        for edition in ("palikoi-workbook-extract/1", "mantlume-workbook-extract/1"):
+        for edition in ("palikoi-workbook-extract/1",):
             with self.subTest(edition=edition), patch(
                 "prepare_ihfc_control.subprocess.check_output",
                 return_value=json.dumps({**extract, "format": edition}).encode(),

@@ -1,5 +1,5 @@
 {
-  "format": "mantlume-metapelite-path/1",
+  "format": "palikoi-metapelite-path/1",
   "bulk": {
     "id": "Whetstone Lake G2 (MADE)",
     "source": "Forshaw and Pattison (2023), Table 2, G2 MADE dry oxide mol% converted to wt%. https://doi.org/10.1093/petrology/egad071",
@@ -12,7 +12,7 @@
   "conditions": {
     "h2o_g_per_100g_dry": 4.0,
     "fe3_fraction": 0.05,
-    "source": "Table 2 modeled ferric fraction. Mantlume supplies 4 g H2O per 100 g modeled dry oxides to attain the paper's excess pure-water condition at the G2 comparison point."
+    "source": "Table 2 modeled ferric fraction. Palikoi supplies 4 g H2O per 100 g modeled dry oxides to attain the paper's excess pure-water condition at the G2 comparison point."
   },
   "path": {
     "source": "Isobaric sensitivity section at the G2 comparison pressure. Fig. 12 compares modes and mineral chemistry at 620 C and 7.5 kbar. Elapsed coordinates order evaluations.",

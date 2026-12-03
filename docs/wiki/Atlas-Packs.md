@@ -65,7 +65,7 @@ In the development build, choose **Data sources → Terrain section** and select
 palikoi atlas profile /path/to/moon-apollo15-hadley lroc-apollo15-dtm 26.13048 3.56367 26.13048 3.65000 161 apollo-15-profile.csv
 ```
 
-Each `mantlume-terrain-profile-csv/1` row gives the source pack and layer, their manifest and layer SHA-256 digests, native scale, vertical datum, sample coordinates and distance in metres. Positions are equally spaced along the shorter great-circle arc, including both endpoints. Horizontal distances use a sphere with the NASA volumetric mean radius of the selected body. The altitude is the value of the containing native cell. `grid_row` increases southward and `grid_column` increases eastward, both from zero. An `observed` row has a value. A `no-data` row keeps the missing source cell's indices and leaves elevation empty. An `outside-grid` row leaves the indices and elevation empty. The section draws a gap for each missing run. [Planetary reference radii](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) · [Regional terrain provenance](Planetary-Projects.md)
+Each `palikoi-terrain-profile-csv/1` row gives the source pack and layer, their manifest and layer SHA-256 digests, native scale, vertical datum, sample coordinates and distance in metres. Positions are equally spaced along the shorter great-circle arc, including both endpoints. Horizontal distances use a sphere with the NASA volumetric mean radius of the selected body. The altitude is the value of the containing native cell. `grid_row` increases southward and `grid_column` increases eastward, both from zero. An `observed` row has a value. A `no-data` row keeps the missing source cell's indices and leaves elevation empty. An `outside-grid` row leaves the indices and elevation empty. The section draws a gap for each missing run. [Planetary reference radii](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) · [Regional terrain provenance](Planetary-Projects.md)
 
 The Whetstone Lake burial history is a simulated parcel path. A geographic subsurface section there still needs independently located depth observations and geometry.
 
@@ -155,6 +155,6 @@ palikoi atlas verify /tmp/earth-turkiye-lake-van-ages --preset earth-turkiye-lak
 palikoi atlas feature /tmp/earth-turkiye-lake-van-ages volcanic-groundmass-ages 8112
 ```
 
-For additional Earth sources, an optional `mantlume-geochronology/1` point layer uses one point per feature and supplies `sample_id`, `method`, and `material` text plus numeric `age_ma` and `uncertainty_2sigma_ma` in the original attributes. Preserve other reported analytical fields and the source at their published precision.
+For additional Earth sources, an optional `palikoi-geochronology/1` point layer uses one point per feature and supplies `sample_id`, `method`, and `material` text plus numeric `age_ma` and `uncertainty_2sigma_ma` in the original attributes. Preserve other reported analytical fields and the source at their published precision.
 
 To prepare your own data source, use a recipe with the layer geometry kind, input path and publisher metadata. `prepare_atlas.py` reads sources supported by Fiona and transforms them using the input CRS. Fill in the source, license, coverage and native scale from the publisher. Test the resulting pack with `palikoi atlas verify` and verify a known coordinate before adding it to the app.

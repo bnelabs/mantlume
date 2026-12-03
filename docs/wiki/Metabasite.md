@@ -79,7 +79,7 @@ python3 -B tools/validate_16lzwx2.py PALIKOI SAMPLER PROBES.json OUT_DIR
 
 ## Prepare a grid for another amphibolite assay
 
-Use the same pinned preparation sampler with `--assay`. Provide a JSON object with a unique `id`, `material`, `source`, and `reported_bulk_wt_percent` keyed by `SiO2`, `Al2O3`, `CaO`, `MgO`, `Fe2O3_total`, `K2O`, `Na2O`, and `TiO2`. Supply explicit zeroes for absent modeled oxides. Additional constituents such as `MnO` or `P2O5` remain in the excluded inventory. Provide `conditions` with `h2o_g_per_100g_dry`, `fe3_fraction`, and a `source` for these inputs. Use a `mantlume-metabasite-path/1` template with pressure–temperature knots and a path source appropriate to the selected assay.
+Use the same pinned preparation sampler with `--assay`. Provide a JSON object with a unique `id`, `material`, `source`, and `reported_bulk_wt_percent` keyed by `SiO2`, `Al2O3`, `CaO`, `MgO`, `Fe2O3_total`, `K2O`, `Na2O`, and `TiO2`. Supply explicit zeroes for absent modeled oxides. Additional constituents such as `MnO` or `P2O5` remain in the excluded inventory. Provide `conditions` with `h2o_g_per_100g_dry`, `fe3_fraction`, and a `source` for these inputs. Use a `palikoi-metabasite-path/1` template with pressure–temperature knots and a path source appropriate to the selected assay.
 
 ```sh
 python3 -B tools/prepare_metabasite_equilibria.py SAMPLER LOCAL.mtp LOCAL.json \
