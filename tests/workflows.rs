@@ -2121,3 +2121,110 @@ fn seismology_inversion_and_geodesy_match_cli_and_mcp() {
 
     mcp.finish();
 }
+
+#[test]
+fn sprint22_hydrogeology_and_paleomagnetism_match_cli_and_mcp() {
+    let scratch = Scratch::new();
+    let mut mcp = scratch.mcp();
+
+    let tools_list = mcp.exchange("tools/list", "{}");
+    for tool_name in [
+        "simulate_groundwater_2d",
+        "run_kinetic_reactive_transport",
+        "analyze_paleomag_demag",
+        "analyze_paleomag_directions",
+    ] {
+        assert!(
+            tools_list.contains(tool_name),
+            "missing MCP tool schema for {tool_name}"
+        );
+    }
+
+    // 1. aqueous flow-2d
+    let f2d_req = r#"{
+        "source":"CLI/MCP 2D flow",
+        "nx":8,"ny":6,"dx_m":10,"dy_m":10,
+        "hydraulic_conductivity_m_s":1e-4,
+        "thickness_m":10,
+        "boundaries":{
+            "west":{"kind":"dirichlet","head_m":20},
+            "east":{"kind":"dirichlet","head_m":12},
+            "south":{"kind":"neumann","flux_m2_s":0},
+            "north":{"kind":"neumann","flux_m2_s":0}
+        },
+        "particles":[{"name":"P1","x_m":5,"y_m":30,"direction":"forward"}]
+    }"#;
+    let f2d_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["aqueous", "flow-2d"],
+        "simulate_groundwater_2d",
+        "request",
+        f2d_req,
+    );
+    assert!(f2d_cli.contains("palikoi-groundwater-flow-2d/1"));
+    assert!(f2d_cli.contains("flow2d_svg"));
+
+    // 2. aqueous kinetic-transport
+    let kin_req = r#"{
+        "source":"CLI/MCP kinetic transport",
+        "length_m":0.2,"cells":10,"porosity":0.3,"darcy_flux_m_s":1e-5,"dispersion_m2_s":1e-7,"duration_s":2000,"outputs":4,
+        "initial_solution":{"Na":5,"Ca":0.2,"Mg":0.1,"Cl":5.6,"C":0.5,"ph":6.2},
+        "inlet_solution":{"Na":1,"Ca":1.0,"Cl":3.0,"C":0.5,"ph":6.2},
+        "exchange":{"cec_eq_m3_bulk":0.5,"convention":"gaines-thomas"}
+    }"#;
+    let kin_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["aqueous", "kinetic-transport"],
+        "run_kinetic_reactive_transport",
+        "request",
+        kin_req,
+    );
+    assert!(kin_cli.contains("palikoi-reactive-transport-kinetic/1"));
+    assert!(kin_cli.contains("transport_svg"));
+
+    // 3. paleomag demag
+    let demag_req = r#"{
+        "source":"CLI/MCP demag PCA",
+        "steps":[
+            {"step_label":"NRM","declination_deg":25,"inclination_deg":42,"intensity":10},
+            {"step_label":"200C","declination_deg":25,"inclination_deg":42,"intensity":6},
+            {"step_label":"400C","declination_deg":25,"inclination_deg":42,"intensity":2}
+        ]
+    }"#;
+    let demag_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["paleomag", "demag"],
+        "analyze_paleomag_demag",
+        "request",
+        demag_req,
+    );
+    assert!(demag_cli.contains("palikoi-paleomag-demag/1"));
+    assert!(demag_cli.contains("zijderveld_svg"));
+
+    // 4. paleomag directions
+    let dir_req = r#"{
+        "source":"CLI/MCP directions & fold test",
+        "directions":[
+            {"id":"A1","declination_deg":20,"inclination_deg":40,"bedding_strike_deg":0,"bedding_dip_deg":0},
+            {"id":"A2","declination_deg":22,"inclination_deg":42,"bedding_strike_deg":0,"bedding_dip_deg":0},
+            {"id":"A3","declination_deg":18,"inclination_deg":38,"bedding_strike_deg":0,"bedding_dip_deg":0}
+        ],
+        "site":{"latitude_deg":38,"longitude_deg":28,"age_ma":30},
+        "reference_paleolatitudes":[{"age_ma":0,"paleolatitude_deg":38},{"age_ma":30,"paleolatitude_deg":24}]
+    }"#;
+    let dir_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["paleomag", "directions"],
+        "analyze_paleomag_directions",
+        "request",
+        dir_req,
+    );
+    assert!(dir_cli.contains("palikoi-paleomag-directions/1"));
+    assert!(dir_cli.contains("paleolatitude_svg"));
+
+    mcp.finish();
+}

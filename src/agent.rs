@@ -89,7 +89,11 @@ fn output_schema(name: &str) -> Value {
         | "invert_potential_field"
         | "invert_section_thermal"
         | "analyze_gnss_strain"
-        | "invert_okada_slip" => &[
+        | "invert_okada_slip"
+        | "simulate_groundwater_2d"
+        | "run_kinetic_reactive_transport"
+        | "analyze_paleomag_demag"
+        | "analyze_paleomag_directions" => &[
             ("format", "string"),
             ("app_version", "string"),
             ("request", "object"),

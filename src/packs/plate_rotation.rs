@@ -69,6 +69,13 @@ impl Rotation {
         Vec3(x, north, east)
     }
 
+    pub(super) fn inverse(self) -> Self {
+        Self {
+            w: self.w,
+            axis: self.axis * -1.0,
+        }
+    }
+
     pub(super) fn stage_to(self, younger: Self) -> Option<(f64, f64, f64)> {
         let inverse = Self {
             w: self.w,

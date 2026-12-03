@@ -71,6 +71,7 @@ In the **Study** workspace, start with the pinned West Buchan assay, inspect the
 - [Stratigraphy and basins](docs/wiki/Stratigraphy-and-Basins.md)
 - [Geophysics and terrain analysis](docs/wiki/Geophysics-and-Tectonics.md)
 - [Seismology, regularized geophysical inversion and geodesy](docs/wiki/Seismology-and-Inversion.md)
+- [Hydrogeology, kinetic reactive transport and paleomagnetism](docs/wiki/Hydrogeology-and-Paleomagnetism.md)
 - [Structural geology, stereonets, paleostress and balanced sections](docs/wiki/Structural-Geology.md)
 - [Isotope geochemistry, York isochrons and cosmogenic burial](docs/wiki/Isotope-Geochemistry.md)
 - [Map to assay and offline projects](docs/wiki/Projects.md)

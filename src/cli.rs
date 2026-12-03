@@ -72,6 +72,10 @@ Palikoi — offline geoscience workbench
   palikoi aqueous speciate INPUT.json [RESULT.json]
   palikoi aqueous eh-ph INPUT.json [RESULT.json]
   palikoi aqueous transport INPUT.json [RESULT.json]
+  palikoi aqueous flow-2d INPUT.json [RESULT.json]       2D confined/unconfined groundwater flow & streamlines
+  palikoi aqueous kinetic-transport INPUT.json [RESULT.json]  TST mineral kinetics & Na-Ca-Mg cation exchange
+  palikoi paleomag demag INPUT.json [RESULT.json]         Zijderveld projection & Kirschvink (1980) PCA
+  palikoi paleomag directions INPUT.json [RESULT.json]    Fisher stats, Tauxe fold/reversal test & APWP overlay
   palikoi stratigraphy backstrip INPUT.json [RESULT.json]
   palikoi stratigraphy maturity INPUT.json [RESULT.json]
   palikoi stratigraphy age-depth INPUT.json [RESULT.json]

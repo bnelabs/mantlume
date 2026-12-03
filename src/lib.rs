@@ -29,6 +29,7 @@ mod metamorphic;
 mod metapelite;
 mod numerics;
 mod packs;
+mod paleomag;
 mod petrology;
 mod planetary;
 mod project;

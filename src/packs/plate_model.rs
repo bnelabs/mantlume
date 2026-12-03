@@ -258,6 +258,15 @@ impl Model {
         )
     }
 
+    pub(crate) fn apwp_pole(&self, plate_id: u32, age_ma: f64) -> Option<(f64, f64)> {
+        if !((self.first as f64)..=(self.last as f64)).contains(&age_ma) {
+            return None;
+        }
+        self.rotations
+            .total(age_ma, plate_id, self.anchor)
+            .map(|(rotation, _)| rotation.inverse().apply(Vec3::from_geo(90.0, 0.0)).geo())
+    }
+
     fn read_frame(&self, age: u32) -> Result<(Snapshot, Value, &str), String> {
         if !self.age_range().contains(&age) {
             return Err(format!(

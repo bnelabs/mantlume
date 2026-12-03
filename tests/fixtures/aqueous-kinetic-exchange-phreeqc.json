@@ -1,0 +1,85 @@
+{
+  "format": "palikoi-phreeqc-kinetic-controls/1",
+  "reference": "https://github.com/phreeqc-dev/phreeqc3/releases/tag/v3.8.6",
+  "phreeqc_dat_sha256": "59373961d648dfbf68a40744060c1d64f57ecbec98f4f5fb89f3a1b4213ccd10",
+  "cases": [
+    {
+      "case": "calcite_tst_high_ionic_strength_dissolution",
+      "request": {
+        "source": "PHREEQC 3.8.6 calcite TST kinetic dissolution in 1.5 mol/kgw NaCl brine (Palandri & Kharaka 2004 parameters)",
+        "length_m": 1.0,
+        "cells": 40,
+        "porosity": 0.3,
+        "darcy_flux_m_s": 1e-5,
+        "dispersion_m2_s": 1e-6,
+        "duration_s": 25000.0,
+        "temperature_c": 25.0,
+        "activity_model": "pitzer",
+        "outputs": 10,
+        "initial_solution": {
+          "Na": 1500.0,
+          "Cl": 1500.0,
+          "Ca": 0.1,
+          "C": 1.0,
+          "ph": 5.5
+        },
+        "inlet_solution": {
+          "Na": 1500.0,
+          "Cl": 1500.0,
+          "Ca": 0.1,
+          "C": 1.0,
+          "ph": 5.5
+        },
+        "minerals": [
+          {
+            "name": "calcite",
+            "initial_mol_m3_bulk": 500.0,
+            "reactive_surface_area_m2_m3_bulk": 20.0
+          }
+        ]
+      },
+      "expected": {
+        "approach_calcite_equilibrium": true
+      }
+    },
+    {
+      "case": "phreeqc_ex11_na_ca_mg_exchange_front",
+      "request": {
+        "source": "PHREEQC Example 11 CaCl2 flush into Na-Mg-exchanger column (Parkhurst & Appelo 2013)",
+        "length_m": 0.08,
+        "cells": 40,
+        "porosity": 0.3,
+        "darcy_flux_m_s": 3.2e-6,
+        "dispersion_m2_s": 5e-9,
+        "duration_s": 30000.0,
+        "temperature_c": 25.0,
+        "activity_model": "extended-debye-huckel",
+        "outputs": 25,
+        "initial_solution": {
+          "Na": 1.0,
+          "Mg": 0.2,
+          "Cl": 1.4,
+          "C": 0.1,
+          "ph": 7.0
+        },
+        "inlet_solution": {
+          "Ca": 0.6,
+          "Cl": 1.2,
+          "C": 0.1,
+          "ph": 7.0
+        },
+        "exchange": {
+          "cec_eq_m3_bulk": 0.66,
+          "convention": "gaines-thomas",
+          "log10_k_na": 0.0,
+          "log10_k_ca": 0.8,
+          "log10_k_mg": 0.6
+        }
+      },
+      "expected": {
+        "initial_mg_mol_m3": 0.2,
+        "chromatographic_order": ["Na", "Mg_snowplow", "Ca"]
+      }
+    }
+  ]
+}

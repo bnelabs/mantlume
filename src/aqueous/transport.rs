@@ -9,6 +9,7 @@ use crate::{
 };
 
 pub(crate) const FORMAT: &str = "reactive-transport-1d-adr/v1";
+pub(crate) use super::kinetic_transport::{KINETIC_FORMAT, run_kinetic};
 
 fn slope(a: f64, b: f64, fixed_concentration: bool) -> f64 {
     if a * b > 0.0 {
@@ -56,7 +57,7 @@ fn fluxes(
     flux
 }
 
-fn advect(
+pub(super) fn advect(
     u: &mut [f64],
     water: &[f64],
     q: f64,
@@ -82,7 +83,7 @@ fn advect(
     0.5 * dt * (first[0] - first[u.len()] + second[0] - second[u.len()])
 }
 
-fn disperse(
+pub(super) fn disperse(
     u: &mut [f64],
     water: &[f64],
     dispersion: f64,

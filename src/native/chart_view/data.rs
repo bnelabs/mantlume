@@ -120,6 +120,10 @@ pub(in crate::native) fn supports(format: &str) -> bool {
             | crate::geophysics_inv::THERMAL_INV_FORMAT
             | crate::tectonics::geodesy::STRAIN_FORMAT
             | crate::tectonics::geodesy::SLIP_INV_FORMAT
+            | crate::aqueous::flow2d::FORMAT
+            | crate::aqueous::transport::KINETIC_FORMAT
+            | crate::paleomag::DEMAG_FORMAT
+            | crate::paleomag::DIRECTION_FORMAT
     )
 }
 
@@ -921,6 +925,107 @@ pub(super) fn from_receipt(receipt: &Value) -> Result<Vec<Chart>, String> {
                 "",
             );
             charts.push(chart);
+        }
+        crate::aqueous::flow2d::FORMAT => {
+            let obs = rows(result, "observation_points");
+            if let Some(first_obs) = obs.first()
+                && !rows(first_obs, "hydrograph").is_empty()
+            {
+                let mut hydro = Chart::new(
+                    "Observation well drawdown hydrograph",
+                    "Elapsed time (s)",
+                    "Drawdown (m)",
+                    "time",
+                );
+                for o in obs {
+                    let name = o.get("name").and_then(Value::text).unwrap_or("Well");
+                    hydro.line(name, rows(o, "hydrograph"), "time_s", "drawdown_m", "");
+                }
+                charts.push(hydro);
+            }
+            let mut prof = Chart::new(
+                "Centerline hydraulic head profile",
+                "x (m)",
+                "Hydraulic head (m)",
+                "x",
+            );
+            prof.line(
+                "Center row head",
+                rows(result, "center_profile"),
+                "x_m",
+                "head_m",
+                "",
+            );
+            charts.push(prof);
+        }
+        crate::aqueous::transport::KINETIC_FORMAT => {
+            let mut chart = Chart::new(
+                "Outlet cation breakthrough",
+                "Pore volumes",
+                "Concentration (mol/m3 water)",
+                "pv",
+            );
+            let bt = rows(result, "outlet_breakthrough");
+            chart.line("Na+", bt, "pore_volumes", "Na_mol_m3_water", "");
+            chart.line("Ca2+", bt, "pore_volumes", "Ca_mol_m3_water", "");
+            chart.line("Mg2+", bt, "pore_volumes", "Mg_mol_m3_water", "");
+            charts.push(chart);
+        }
+        crate::paleomag::DEMAG_FORMAT => {
+            let steps = rows(result, "steps");
+            let mut zijd = Chart::new(
+                "Zijderveld orthogonal demagnetization",
+                "Horizontal N/E",
+                "Projection",
+                "demag",
+            );
+            zijd.line("Horizontal", steps, "horizontal_x", "horizontal_y", "");
+            zijd.line("Vertical", steps, "vertical_x", "vertical_y", "");
+            charts.push(zijd);
+            let mut decay = Chart::new(
+                "Demagnetization intensity decay",
+                "Step index",
+                "Normalized intensity (M/M0)",
+                "step",
+            );
+            decay.line("M / M0", steps, "index", "normalized_intensity", "");
+            charts.push(decay);
+        }
+        crate::paleomag::DIRECTION_FORMAT => {
+            if let Some(ft) = result.get("fold_test") {
+                let mut fold = Chart::new(
+                    "Tauxe bootstrap fold-test unfolding",
+                    "Unfolding (%)",
+                    "Principal eigenvalue tau_1",
+                    "unfolding",
+                );
+                fold.line(
+                    "tau_1",
+                    rows(ft, "unfolding_curve"),
+                    "unfolding_percent",
+                    "tau1",
+                    "",
+                );
+                charts.push(fold);
+            }
+            if let Some(vgp) = result.get("vgp_and_paleolatitude")
+                && !rows(vgp, "predicted_paleolatitude_curve").is_empty()
+            {
+                let mut plat = Chart::new(
+                    "APWP / EarthByte predicted paleolatitude",
+                    "Age (Ma)",
+                    "Paleolatitude (deg)",
+                    "age",
+                );
+                plat.line(
+                    "Predicted APWP",
+                    rows(vgp, "predicted_paleolatitude_curve"),
+                    "age_ma",
+                    "paleolatitude_deg",
+                    "",
+                );
+                charts.push(plat);
+            }
         }
         _ => return Err("The saved evidence has no interactive chart template.".into()),
     }

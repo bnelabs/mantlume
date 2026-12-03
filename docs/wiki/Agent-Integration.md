@@ -81,6 +81,10 @@ The read-only research tools also expose `run_garnet_diffusion_geospeedometry`, 
 | `invert_section_thermal` | Invert heterogeneous unit thermal conductivities and radiogenic heat productions across fit vs. holdout IHFC stations (`thermal_inv_svg`) |
 | `analyze_gnss_strain` | Calculate 2D Delaunay triangle and distance-weighted Shen GNSS velocity-gradient strain tensors and principal axes (`strain_svg`) |
 | `invert_okada_slip` | Invert bounded Okada rectangular fault slip from 3-component GNSS displacement fields with moment magnitude and reduced $\chi^2$ (`slip_svg`) |
+| `simulate_groundwater_2d` | Solve 2D heterogeneous confined/unconfined groundwater flow with Dirichlet/Neumann/Cauchy BCs, analytical Theis verification, and RK2/RK4 capture zones (`flow2d_svg`) |
+| `run_kinetic_reactive_transport` | Run 1D multi-species reactive transport with TST mineral kinetics, Gaines–Thomas/Vanselow cation exchange, and Davies/EDH/Pitzer comparison (`transport_svg`) |
+| `analyze_paleomag_demag` | Compute Zijderveld orthogonal projections and Kirschvink (1980) anchored/unanchored PCA fits with MAD and DANG (`zijderveld_svg`) |
+| `analyze_paleomag_directions` | Compute Fisher (1953) stats, McElhinny & Tauxe bootstrap fold tests, reversal tests, VGP/paleolatitude, and EarthByte 3.0 APWP overlays (`fold_test_svg`, `paleolatitude_svg`) |
 
 The server negotiates protocol versions 2025-03-26, 2025-06-18 and 2025-11-25. On all three versions, successful tool calls return the complete result in `structuredContent` and as serialized JSON in `content[0].text`, even for large results. The June and November versions advertise an object `outputSchema` for each tool. Versioned scientific documents carry their own format and model identifiers inside that object. Failed tool calls return diagnostic text and set `isError`. The server caps each request at 64 MiB and resumes at the next line after a malformed or oversized message. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 

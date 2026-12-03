@@ -549,7 +549,11 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
                 | "palikoi-potential-inversion/1"
                 | "palikoi-thermal-inversion/1"
                 | "palikoi-gnss-strain/1"
-                | "palikoi-okada-slip-inversion/1",
+                | "palikoi-okada-slip-inversion/1"
+                | "palikoi-groundwater-flow-2d/1"
+                | "palikoi-reactive-transport-kinetic/1"
+                | "palikoi-paleomag-demag/1"
+                | "palikoi-paleomag-directions/1",
             ) => return Ok((Vec::new(), Vec::new())),
             _ => {}
         }
@@ -914,6 +918,45 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
                     "Bounded elastic half-space slip-inversion displacement fit across GNSS stations.",
                     svg,
                 )),
+            Some("palikoi-groundwater-flow-2d/1") => analysis
+                .pointer("/result/flow2d_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "2D hydraulic head contours and RK4 streamlines",
+                    "Finite-volume 2D confined or unconfined aquifer hydraulic head distribution, equipotential contours, wells, and particle capture zones.",
+                    svg,
+                )),
+            Some("palikoi-reactive-transport-kinetic/1") => analysis
+                .pointer("/result/transport_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Kinetic reactive transport and cation exchange profiles",
+                    "Coupled 1D advection-dispersion with Transition-State-Theory mineral kinetics and Na-Ca-Mg cation exchange breakthrough.",
+                    svg,
+                )),
+            Some("palikoi-paleomag-demag/1") => analysis
+                .pointer("/result/zijderveld_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Zijderveld orthogonal demagnetization and Kirschvink PCA",
+                    "Horizontal and vertical vector demagnetization projections with anchored and unanchored Principal Component Analysis trajectories.",
+                    svg,
+                )),
+            Some("palikoi-paleomag-directions/1") => analysis
+                .pointer("/result/fold_test_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Tauxe bootstrap fold-test unfolding curve",
+                    "Principal orientation eigenvalue tau_1 across percent unfolding with nonparametric bootstrap 95% confidence interval.",
+                    svg,
+                ))
+                .or_else(|| {
+                    analysis.pointer("/result/paleolatitude_svg").and_then(Value::as_str).map(|svg| (
+                        "APWP / EarthByte predicted paleolatitude curve",
+                        "Expected APWP/EarthByte paleolatitude trajectory compared against site paleomagnetic inclination and uncertainty.",
+                        svg,
+                    ))
+                }),
             _ => None,
         };
         if let Some((title, caption, svg)) = embedded {
@@ -921,13 +964,35 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
             let png = rasterize_diagnostic(svg, &options)?;
             bundle.write(svg_name, svg.as_bytes())?;
             bundle.write(png_name, &png)?;
-            return Ok(vec![Figure {
+            let mut out = vec![Figure {
                 title: title.into(),
                 caption: caption.into(),
                 png,
                 svg: svg.into(),
                 file: png_name,
-            }]);
+            }];
+            if analysis["format"].as_str() == Some("palikoi-paleomag-directions/1")
+                && analysis
+                    .pointer("/result/fold_test_svg")
+                    .and_then(Value::as_str)
+                    .is_some()
+                && let Some(plat_svg) = analysis
+                    .pointer("/result/paleolatitude_svg")
+                    .and_then(Value::as_str)
+            {
+                let (svg_name2, png_name2) = NAMES[1];
+                let png2 = rasterize_diagnostic(plat_svg, &options)?;
+                bundle.write(svg_name2, plat_svg.as_bytes())?;
+                bundle.write(png_name2, &png2)?;
+                out.push(Figure {
+                    title: "APWP / EarthByte predicted paleolatitude curve".into(),
+                    caption: "Expected APWP/EarthByte paleolatitude trajectory compared against site paleomagnetic inclination and uncertainty.".into(),
+                    png: png2,
+                    svg: plat_svg.into(),
+                    file: png_name2,
+                });
+            }
+            return Ok(out);
         }
     }
     for (graph, (svg_name, png_name)) in charts.iter().zip(NAMES) {
@@ -1092,5 +1157,46 @@ mod tests {
         assert_eq!(figs.len(), 1);
         assert!(figs[0].svg.contains("<circle"));
         assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+
+    #[test]
+    fn renders_embedded_hydro_and_paleomag_svgs_into_svg_and_png() {
+        for (fmt, key, svg) in [
+            (
+                "palikoi-groundwater-flow-2d/1",
+                "flow2d_svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 680 460\" width=\"680\" height=\"460\"><rect width=\"680\" height=\"460\" fill=\"#ffffff\"/><line x1=\"64\" y1=\"44\" x2=\"544\" y2=\"400\" stroke=\"#116686\" stroke-width=\"2\"/></svg>",
+            ),
+            (
+                "palikoi-paleomag-demag/1",
+                "zijderveld_svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 520 480\" width=\"520\" height=\"480\"><rect width=\"520\" height=\"480\" fill=\"#ffffff\"/><circle cx=\"260\" cy=\"240\" r=\"4\" fill=\"#116686\"/></svg>",
+            ),
+            (
+                "palikoi-paleomag-directions/1",
+                "fold_test_svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 380\" width=\"600\" height=\"380\"><rect width=\"600\" height=\"380\" fill=\"#ffffff\"/><polyline fill=\"none\" stroke=\"#116686\" stroke-width=\"2.5\" points=\"68,300 300,90 540,260\"/></svg>",
+            ),
+        ] {
+            let evidence = serde_json::json!({
+                "format": crate::ANALYSIS_FORMAT,
+                "analysis": {
+                    "format": fmt,
+                    "result": {
+                        key: svg
+                    }
+                }
+            });
+            let dir = std::env::temp_dir().join(format!(
+                "palikoi-paper-hydropaleo-{}-{}",
+                key,
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            let mut bundle = Bundle::new(dir).unwrap();
+            let figs = export(&evidence, &mut bundle).unwrap();
+            assert_eq!(figs.len(), 1);
+            assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        }
     }
 }
