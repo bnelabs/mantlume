@@ -538,7 +538,11 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
             Some(
                 "palikoi-structural-fabric/1"
                 | "palikoi-paleostress/1"
-                | "palikoi-section-restoration/1",
+                | "palikoi-section-restoration/1"
+                | "palikoi-stable-isotopes/1"
+                | "palikoi-radiogenic-isotopes/1"
+                | "palikoi-york-isochron/1"
+                | "palikoi-cosmogenic-exposure/1",
             ) => return Ok((Vec::new(), Vec::new())),
             _ => {}
         }
@@ -815,6 +819,38 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
                     "Deformed horizon geometry compared with pin-line restored bed lengths and Epard–Groshong detachment depth.",
                     svg,
                 )),
+            Some("palikoi-stable-isotopes/1") => analysis
+                .pointer("/result/svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Stable isotope fractionation and exchange",
+                    "Rayleigh vs. closed distillation, Taylor water-rock exchange trajectory, or clumped-isotope paleothermometry.",
+                    svg,
+                )),
+            Some("palikoi-radiogenic-isotopes/1") => analysis
+                .pointer("/result/sr_nd_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Radiogenic Nd–Sr evolution and AFC mixing",
+                    "Decay-corrected initial epsilon Nd(t) vs. 87Sr/86Sr with binary mixing hyperbolas and DePaolo AFC paths.",
+                    svg,
+                )),
+            Some("palikoi-york-isochron/1") => analysis
+                .pointer("/result/isochron_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "York (2004) correlated-error isochron",
+                    "Best-fit correlated-error isochron line, 2-sigma error ellipses, and 95% confidence envelope.",
+                    svg,
+                )),
+            Some("palikoi-cosmogenic-exposure/1") => analysis
+                .pointer("/result/banana_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Cosmogenic 26Al/10Be–10Be banana diagram",
+                    "Two-nuclide zero-erosion and steady-erosion boundaries plotted against SLHL-normalized sample compositions.",
+                    svg,
+                )),
             _ => None,
         };
         if let Some((title, caption, svg)) = embedded {
@@ -950,6 +986,27 @@ mod tests {
         let figs = export(&evidence, &mut bundle).unwrap();
         assert_eq!(figs.len(), 1);
         assert!(figs[0].svg.contains("<circle"));
+        assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+
+    #[test]
+    fn renders_embedded_isotope_charts_into_svg_and_png() {
+        let evidence = serde_json::json!({
+            "format": crate::ANALYSIS_FORMAT,
+            "analysis": {
+                "format": "palikoi-york-isochron/1",
+                "result": {
+                    "isochron_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 560 380\" width=\"560\" height=\"380\"><rect width=\"560\" height=\"380\" fill=\"#ffffff\"/><line x1=\"68\" y1=\"300\" x2=\"500\" y2=\"80\" stroke=\"#b34926\" stroke-width=\"2.0\"/></svg>"
+                }
+            }
+        });
+        let dir =
+            std::env::temp_dir().join(format!("palikoi-paper-isofigtest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut bundle = Bundle::new(dir).unwrap();
+        let figs = export(&evidence, &mut bundle).unwrap();
+        assert_eq!(figs.len(), 1);
+        assert!(figs[0].svg.contains("<line"));
         assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
     }
 }

@@ -45,6 +45,8 @@ An `isograds` entry declares a reaction, source, reference temperature and press
 
 `palikoi section restore` and `palikoi structural fabric` / `paleostress` extend section assembly with balanced bed-length and Epard–Groshong detachment checks, Schmidt/Wulff stereonets, Bingham/Vollmer/Fisher/Kamb statistics, and 3D slip/dilation tendencies. [Structural geology](Structural-Geology.md)
 
+`palikoi isotopes stable`, `radiogenic`, `isochron`, and `cosmogenic` add VSMOW/VPDB conversions, Rayleigh/Taylor water–rock exchange, $\Delta_{47}$ clumped thermometry, Sr–Nd–Pb/AFC/Stacey–Kramers evolution, York (2004) correlated-error isochrons, and Stone (2000) $^{10}\mathrm{Be}$/$^{26}\mathrm{Al}$ exposure–burial banana diagrams. [Isotope geochemistry](Isotope-Geochemistry.md)
+
 ## Scientific claim audit
 
 `palikoi study claim-audit INPUT.json` replays an approved comparison between distinct null and alternative hypotheses. A request states the quantitative claim, the minimum standardized squared-error reduction, the maximum standardized residual and the required number of independent evidence streams. Every reserved observation belongs to exactly one declared stream.

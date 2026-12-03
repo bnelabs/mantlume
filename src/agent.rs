@@ -78,7 +78,11 @@ fn output_schema(name: &str) -> Value {
         | "run_joint_inversion"
         | "analyze_structural_fabric"
         | "invert_paleostress"
-        | "restore_cross_section" => &[
+        | "restore_cross_section"
+        | "analyze_stable_isotopes"
+        | "run_radiogenic_isotopes"
+        | "run_york_isochron"
+        | "run_cosmogenic_exposure" => &[
             ("format", "string"),
             ("app_version", "string"),
             ("request", "object"),

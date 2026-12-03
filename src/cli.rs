@@ -51,6 +51,10 @@ Palikoi — offline geoscience workbench
   palikoi geochron luhf INPUT.json|INPUT.csv [RESULT.json]
   palikoi geochron luhf-pack PACK LAYER [RESULT.json]
   palikoi geochron replay RESULT.json
+  palikoi isotopes stable INPUT.json [RESULT.json]      VSMOW/VPDB, fractionation, Rayleigh, water-rock, Delta47
+  palikoi isotopes radiogenic INPUT.json [RESULT.json]  Initial Sr-Nd-Pb, CHUR/DM, Stacey-Kramers, mixing & AFC
+  palikoi isotopes isochron INPUT.json [RESULT.json]    York (2004) correlated-error isochron regression & age
+  palikoi isotopes cosmogenic INPUT.json [RESULT.json]  Stone (2000) 10Be/26Al exposure, erosion & burial banana
   palikoi uq sobol SETUP.json [RESULT.json]
   palikoi uq invert SETUP.json [RESULT.json]
   palikoi uq derivatives SETUP.json [RESULT.json]

@@ -76,13 +76,15 @@ fn bisect(mut lower: f64, mut upper: f64, residual: impl Fn(f64) -> f64) -> f64 
 }
 
 #[derive(Clone, Copy)]
-struct Point {
-    x: f64,
-    y: f64,
-    sigma_x: f64,
-    sigma_y: f64,
-    rho: f64,
+pub(crate) struct YorkPoint {
+    pub(crate) x: f64,
+    pub(crate) y: f64,
+    pub(crate) sigma_x: f64,
+    pub(crate) sigma_y: f64,
+    pub(crate) rho: f64,
 }
+
+type Point = YorkPoint;
 
 impl Point {
     fn read(row: &Value, fit: bool) -> Result<Self, String> {
@@ -108,16 +110,30 @@ impl Point {
     }
 }
 
-struct Line {
-    slope: f64,
-    intercept: f64,
-    variance_slope: f64,
-    variance_intercept: f64,
-    covariance: f64,
-    chi2: f64,
+pub(crate) struct Line {
+    pub(crate) slope: f64,
+    pub(crate) intercept: f64,
+    pub(crate) variance_slope: f64,
+    pub(crate) variance_intercept: f64,
+    pub(crate) covariance: f64,
+    pub(crate) chi2: f64,
+}
+
+pub(crate) type YorkLine = Line;
+
+pub(crate) struct YorkDetails {
+    pub(crate) line: YorkLine,
+    pub(crate) x_bar: f64,
+    pub(crate) y_bar: f64,
+    pub(crate) adjusted_x: Vec<f64>,
+    pub(crate) weights: Vec<f64>,
 }
 
 fn york(points: &[Point]) -> Result<Line, String> {
+    york_detailed(points).map(|details| details.line)
+}
+
+pub(crate) fn york_detailed(points: &[YorkPoint]) -> Result<YorkDetails, String> {
     let n = points.len() as f64;
     let average_x = points.iter().map(|p| p.x).sum::<f64>() / n;
     let average_y = points.iter().map(|p| p.y).sum::<f64>() / n;
@@ -143,6 +159,9 @@ fn york(points: &[Point]) -> Result<Line, String> {
             let bx = slope * p.sigma_x;
             let variance =
                 (bx - p.rho * p.sigma_y).powi(2) + (1.0 - p.rho * p.rho) * p.sigma_y.powi(2);
+            if variance <= 0.0 || !variance.is_finite() {
+                return Err("York regression requires positive measurement uncertainties.".into());
+            }
             *w = 1.0 / variance;
             sum_w += *w;
             sum_x += *w * p.x;
@@ -188,13 +207,20 @@ fn york(points: &[Point]) -> Result<Line, String> {
             if !variance_slope.is_finite() {
                 return Err("The adjusted York x positions have no resolvable variance.".into());
             }
-            return Ok(Line {
-                slope,
-                intercept,
-                variance_slope,
-                chi2,
-                variance_intercept: 1.0 / sum_w + adjusted_mean * adjusted_mean * variance_slope,
-                covariance: -adjusted_mean * variance_slope,
+            return Ok(YorkDetails {
+                line: Line {
+                    slope,
+                    intercept,
+                    variance_slope,
+                    chi2,
+                    variance_intercept: 1.0 / sum_w
+                        + adjusted_mean * adjusted_mean * variance_slope,
+                    covariance: -adjusted_mean * variance_slope,
+                },
+                x_bar: center_x,
+                y_bar: center_y,
+                adjusted_x: adjusted,
+                weights,
             });
         }
         slope = next;

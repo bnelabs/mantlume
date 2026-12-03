@@ -11,7 +11,7 @@ use crate::packs::{Layer, Pack, sha256_hex};
 use crate::timescale;
 use std::collections::BTreeSet;
 
-pub(crate) use concordia::concordia;
+pub(crate) use concordia::{YorkDetails, YorkPoint, concordia, york_detailed};
 pub(crate) use luhf::{luhf, luhf_csv, luhf_pack, publisher_spot};
 pub(crate) use provenance::compare;
 pub(crate) use weighted::weighted;

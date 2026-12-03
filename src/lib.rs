@@ -19,6 +19,7 @@ mod geometry;
 mod geomorphology;
 mod gibbs;
 mod ingest;
+mod isotopes;
 mod json;
 mod magma;
 mod mars_norm;

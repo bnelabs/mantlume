@@ -167,7 +167,13 @@ pub(crate) fn degas(request: &Value) -> Result<Value, String> {
     ])))
 }
 
-fn remaining_element(initial: f64, assimilant: f64, partition: f64, r: f64, s: f64) -> (f64, f64) {
+pub(crate) fn remaining_element(
+    initial: f64,
+    assimilant: f64,
+    partition: f64,
+    r: f64,
+    s: f64,
+) -> (f64, f64) {
     let delta = (r - 1.0) * s;
     let integral = if delta == 0.0 {
         s

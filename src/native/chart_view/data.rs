@@ -109,6 +109,10 @@ pub(in crate::native) fn supports(format: &str) -> bool {
             | crate::uq::INVERSION
             | "palikoi-hypothesis-comparison/1"
             | crate::stratigraphy::backstrip::FORMAT
+            | crate::isotopes::STABLE_FORMAT
+            | crate::isotopes::RADIOGENIC_FORMAT
+            | crate::isotopes::ISOCHRON_FORMAT
+            | crate::isotopes::COSMOGENIC_FORMAT
     )
 }
 
@@ -562,6 +566,185 @@ pub(super) fn from_receipt(receipt: &Value) -> Result<Vec<Chart>, String> {
                 "age_ma",
                 "flexural_tectonic_subsidence_m",
                 "",
+            );
+            charts.push(chart);
+        }
+        crate::isotopes::STABLE_FORMAT => {
+            if let Some(wr) = result.get("water_rock") {
+                let mut chart = Chart::new(
+                    "Taylor (1977) water-rock exchange",
+                    "W/R mass ratio",
+                    "Rock delta (permil)",
+                    "water-rock",
+                );
+                chart.line(
+                    "Closed system",
+                    rows(wr, "points"),
+                    "wr_ratio",
+                    "closed_rock_delta_permil",
+                    "",
+                );
+                chart.line(
+                    "Open system",
+                    rows(wr, "points"),
+                    "wr_ratio",
+                    "open_rock_delta_permil",
+                    "",
+                );
+                charts.push(chart);
+            }
+            if let Some(ray) = result.get("rayleigh") {
+                let mut chart = Chart::new(
+                    "Rayleigh distillation vs. closed equilibrium",
+                    "Remaining fraction f",
+                    "delta (permil)",
+                    "rayleigh",
+                );
+                chart.line(
+                    "Rayleigh residual",
+                    rows(ray, "points"),
+                    "f_remaining",
+                    "residual_delta_permil",
+                    "",
+                );
+                chart.line(
+                    "Closed residual",
+                    rows(ray, "points"),
+                    "f_remaining",
+                    "closed_residual_delta_permil",
+                    "",
+                );
+                charts.push(chart);
+            }
+            if !rows(result, "clumped").is_empty() {
+                let mut chart = Chart::new(
+                    "Clumped isotope paleothermometry",
+                    "Temperature (C)",
+                    "Delta47 (permil)",
+                    "clumped",
+                );
+                chart.line(
+                    "Samples",
+                    rows(result, "clumped"),
+                    "temperature_c",
+                    "delta47_permil",
+                    "",
+                );
+                charts.push(chart);
+            }
+        }
+        crate::isotopes::RADIOGENIC_FORMAT => {
+            let mut chart = Chart::new(
+                "Epsilon Nd(t) vs. Initial 87Sr/86Sr",
+                "Initial 87Sr/86Sr",
+                "Epsilon Nd(t)",
+                "sr-nd",
+            );
+            chart.push(
+                "Samples",
+                rows(result, "samples")
+                    .iter()
+                    .filter_map(|row| {
+                        Some(Sample {
+                            x: row.get("initial_sr87_sr86")?.number()?,
+                            y: row.get("epsilon_nd_t")?.number()?,
+                            error: None,
+                            id: row.get("id")?.text()?.into(),
+                        })
+                    })
+                    .collect(),
+                false,
+            );
+            if let Some(mix) = result.get("mixing") {
+                chart.line(
+                    "Binary mixing",
+                    rows(mix, "points"),
+                    "sr87_sr86",
+                    "epsilon_nd",
+                    "",
+                );
+            }
+            if let Some(afc) = result.get("afc") {
+                chart.line(
+                    "DePaolo AFC",
+                    rows(afc, "points"),
+                    "sr87_sr86",
+                    "epsilon_nd",
+                    "",
+                );
+            }
+            charts.push(chart);
+        }
+        crate::isotopes::ISOCHRON_FORMAT => {
+            let mut chart = Chart::new(
+                "York (2004) isochron",
+                "Parent/Reference",
+                "Daughter/Reference",
+                "isochron",
+            );
+            chart.line(
+                "Best-fit line",
+                rows(result, "fit_line"),
+                "x",
+                "y",
+                "y_1sigma",
+            );
+            chart.push(
+                "Measurements",
+                rows(result, "points")
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, row)| {
+                        Some(Sample {
+                            x: row.get("x")?.number()?,
+                            y: row.get("y")?.number()?,
+                            error: row.get("y_1sigma").and_then(Value::number),
+                            id: row
+                                .get("id")
+                                .and_then(Value::text)
+                                .map_or_else(|| format!("P{}", i + 1), str::to_owned),
+                        })
+                    })
+                    .collect(),
+                false,
+            );
+            charts.push(chart);
+        }
+        crate::isotopes::COSMOGENIC_FORMAT => {
+            let mut chart = Chart::new(
+                "Cosmogenic 26Al/10Be banana diagram",
+                "SLHL-normalized 10Be (atoms/g)",
+                "Normalized 26Al/10Be",
+                "cosmogenic",
+            );
+            chart.line(
+                "Zero erosion",
+                rows(result, "zero_erosion_curve"),
+                "be10_atoms_g",
+                "al26_be10_ratio",
+                "",
+            );
+            chart.line(
+                "Steady erosion",
+                rows(result, "steady_erosion_curve"),
+                "be10_atoms_g",
+                "al26_be10_ratio",
+                "",
+            );
+            chart.push(
+                "Samples",
+                rows(result, "samples")
+                    .iter()
+                    .filter_map(|row| {
+                        Some(Sample {
+                            x: row.get("be10_slhl_normalized_atoms_g")?.number()?,
+                            y: row.get("al26_be10_normalized_ratio")?.number()?,
+                            error: None,
+                            id: row.get("id")?.text()?.into(),
+                        })
+                    })
+                    .collect(),
+                false,
             );
             charts.push(chart);
         }

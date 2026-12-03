@@ -1867,3 +1867,107 @@ fn structural_fabric_paleostress_and_section_restore_match_cli_and_mcp() {
 
     mcp.finish();
 }
+
+#[test]
+fn isotope_stable_radiogenic_isochron_and_cosmogenic_match_cli_and_mcp() {
+    let scratch = Scratch::new();
+    let mut mcp = scratch.mcp();
+
+    let tools_list = mcp.exchange("tools/list", "{}");
+    for tool_name in [
+        "analyze_stable_isotopes",
+        "run_radiogenic_isotopes",
+        "run_york_isochron",
+        "run_cosmogenic_exposure",
+    ] {
+        assert!(tools_list.contains(tool_name), "missing {tool_name}");
+    }
+
+    // 1. isotopes stable parity
+    let stable_req = r#"{
+        "source":"CLI/MCP stable isotopes test",
+        "conversions":[{"id":"c1","delta18o_vpdb":0.0,"deltad_vsmow":10.0}],
+        "fractionation_pairs":[{"pair":"calcite-water-o","temperature_c":25.0}],
+        "rayleigh":{"initial_delta_permil":-8.0,"alpha":1.009,"fractions":[1.0,0.5]},
+        "water_rock":{"initial_rock_delta_permil":8.0,"initial_water_delta_permil":-12.0,"delta_rock_water_permil":3.0,"final_rock_delta_permil":2.0},
+        "clumped":[{"id":"k1","delta47_permil":0.5938490597517159,"carbonate_delta18o_vpdb":-4.0}]
+    }"#;
+    let stable_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["isotopes", "stable"],
+        "analyze_stable_isotopes",
+        "request",
+        stable_req,
+    );
+    assert!(stable_cli.contains("palikoi-stable-isotopes/1"));
+    assert!(stable_cli.contains("gmwl_deuterium_excess_permil"));
+    assert!(stable_cli.contains("inverted_wr"));
+
+    // 2. isotopes radiogenic parity
+    let rad_req = r#"{
+        "source":"CLI/MCP radiogenic test",
+        "samples":[{"id":"g1","age_ma":400,"sr87_sr86":0.712,"rb87_sr86":1.2,"nd143_nd144":0.5122,"sm147_nd144":0.11}],
+        "pb_samples":[{"id":"p1","pb206_pb204":18.6994,"pb207_pb204":15.6275,"pb208_pb204":38.6299}],
+        "afc":{
+            "assimilation_to_crystallization_ratio":0.3,
+            "melt_fractions":[1.0,0.5],
+            "sr":{"initial_ppm":300,"assimilant_ppm":150,"d":1.2,"initial_ratio":0.7035,"assimilant_ratio":0.72},
+            "nd":{"initial_ppm":15,"assimilant_ppm":30,"d":0.25,"initial_epsilon":8.0,"assimilant_epsilon":-12.0}
+        }
+    }"#;
+    let rad_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["isotopes", "radiogenic"],
+        "run_radiogenic_isotopes",
+        "request",
+        rad_req,
+    );
+    assert!(rad_cli.contains("palikoi-radiogenic-isotopes/1"));
+    assert!(rad_cli.contains("sk_model_age_ma"));
+    assert!(rad_cli.contains("sr_nd_svg"));
+
+    // 3. isotopes isochron parity (York 2004)
+    let iso_req = r#"{
+        "source":"CLI/MCP York isochron test",
+        "system":"rb-sr",
+        "points":[
+            {"id":"a","x":0.2,"y":0.7062,"x_sigma":0.01,"y_sigma":0.0001,"rho":0.4},
+            {"id":"b","x":1.5,"y":0.7145,"x_sigma":0.02,"y_sigma":0.0001,"rho":0.5},
+            {"id":"c","x":3.2,"y":0.7254,"x_sigma":0.03,"y_sigma":0.00015,"rho":0.6}
+        ]
+    }"#;
+    let iso_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["isotopes", "isochron"],
+        "run_york_isochron",
+        "request",
+        iso_req,
+    );
+    assert!(iso_cli.contains("palikoi-york-isochron/1"));
+    assert!(iso_cli.contains("mswd"));
+    assert!(iso_cli.contains("isochron_svg"));
+
+    // 4. isotopes cosmogenic parity
+    let cosmo_req = r#"{
+        "source":"CLI/MCP cosmogenic test",
+        "samples":[
+            {"id":"s1","latitude_deg":40,"elevation_m":3000,"be10_atoms_g":8.0e5,"be10_1sigma_atoms_g":2.0e4,"al26_atoms_g":2.5e6,"al26_1sigma_atoms_g":1.0e5}
+        ]
+    }"#;
+    let cosmo_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["isotopes", "cosmogenic"],
+        "run_cosmogenic_exposure",
+        "request",
+        cosmo_req,
+    );
+    assert!(cosmo_cli.contains("palikoi-cosmogenic-exposure/1"));
+    assert!(cosmo_cli.contains("s_stone_be10"));
+    assert!(cosmo_cli.contains("banana_svg"));
+
+    mcp.finish();
+}
