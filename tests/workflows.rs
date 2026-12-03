@@ -784,6 +784,26 @@ fn frontier_section_and_regional_interpolation_match_cli_and_mcp() {
         ),
     );
     assert!(gravity.contains(r#""id":"basement","vertical_gravity_mgal":"#));
+    let assembled = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "assemble"],
+        "assemble_geological_section",
+        "request",
+        &format!(
+            r#"{{"section":{section},"gravity":{},"thermal":{}}}"#,
+            gravity.trim(),
+            thermal.trim()
+        ),
+    );
+    fs::write(scratch.0.join("assembled.json"), assembled).unwrap();
+    scratch.cli(&["project", "export-viewer", "assembled.json", "section.html"]);
+    let dossier = fs::read_to_string(scratch.0.join("section.html")).unwrap();
+    assert!(dossier.contains("palikoi-geological-section-assembly/1"));
+    assert!(dossier.contains("Conductive heat flow"));
+    assert!(dossier.contains("depth_below_section_datum_m"));
+    assert!(dossier.contains("map_sha256") && dossier.contains("archive_sha256"));
+    assert!(!dossier.contains("<script src"));
     let kriging = scientific_round_trip(
         &scratch,
         &mut mcp,

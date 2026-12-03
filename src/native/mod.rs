@@ -2,6 +2,7 @@ mod app;
 mod atlas_controller;
 mod atlas_imagery;
 mod basin_view;
+mod chart_view;
 mod diagram_view;
 mod dialogs;
 mod discipline_view;
@@ -10,6 +11,7 @@ mod file_actions;
 mod geochronology_view;
 mod geological_time;
 pub(crate) mod http;
+mod ingest_view;
 mod metamorphic_view;
 mod modal;
 mod pack_view;
@@ -22,6 +24,7 @@ mod simulation_controller;
 mod source_browser;
 mod study_accessibility;
 mod study_assistant;
+mod study_controls;
 mod study_view;
 mod subsurface_view;
 mod terrain_view;
@@ -131,6 +134,7 @@ enum Action {
     AmphiboliteBenchmark,
     MappedExperiment,
     Import,
+    IngestPreview,
     AuditData,
     OfflineLayers,
     OnlineImagery,
@@ -902,6 +906,9 @@ struct App {
     palette: RefCell<Option<palette::Panel>>,
     assistant_form: RefCell<Option<study_assistant::form::Form>>,
     quality_view: RefCell<Option<quality_view::Panel>>,
+    chart_view: RefCell<Option<chart_view::Panel>>,
+    ingest_view: RefCell<Option<ingest_view::Panel>>,
+    study_controls: RefCell<Option<study_controls::Form>>,
 }
 
 thread_local! {
@@ -913,6 +920,9 @@ thread_local! {
             palette: RefCell::new(None),
             assistant_form: RefCell::new(None),
             quality_view: RefCell::new(None),
+            chart_view: RefCell::new(None),
+            ingest_view: RefCell::new(None),
+            study_controls: RefCell::new(None),
         }
     };
 }

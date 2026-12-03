@@ -224,9 +224,10 @@ pub(super) fn perform(view: Obj, action: Action) {
             state.center(latitude, longitude);
             state.study.section = false;
         }),
-        Action::Study(action) => study_view::perform(action),
+        Action::Study(action) => study_view::perform(view, action),
         Action::Import => import(),
         Action::AuditData => super::quality_view::open(),
+        Action::IngestPreview => super::ingest_view::open(),
         Action::OfflineLayers => data_sources(),
         Action::PlateAge => choose_plate_age(),
         Action::PlateSource => choose_plate_model(),
@@ -635,6 +636,16 @@ pub fn launch() -> Result<(), String> {
                 c"@@:",
             ),
             (selector("tick:\0"), tick as *const (), c"v@:@"),
+            (
+                selector("draggingEntered:\0"),
+                super::ingest_view::drag_enter as *const (),
+                c"Q@:@",
+            ),
+            (
+                selector("performDragOperation:\0"),
+                super::ingest_view::drag_drop as *const (),
+                c"B@:@",
+            ),
         ],
     );
     let delegate_class = register(
@@ -662,6 +673,7 @@ pub fn launch() -> Result<(), String> {
         let window = send!(allocation(class(c"NSWindow")), "initWithContentRect:styleMask:backing:defer:" => Obj,
             frame => Rect, 1usize | 2 | 4 | 8 => usize, 2usize => usize, false => bool);
         let view = send!(allocation(view_class), "initWithFrame:" => Obj, frame => Rect);
+        super::ingest_view::register_drop(view);
         let appearance = send!(class(c"NSAppearance"), "appearanceNamed:" => Obj, string("NSAppearanceNameDarkAqua") => Obj);
         send!(app, "setAppearance:" => (), appearance => Obj);
         send!(window, "setTitle:" => (), string("Palikoi") => Obj);

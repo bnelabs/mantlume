@@ -6,7 +6,7 @@ use super::{
         NIL, Obj, Rect, Sel, allocation, class, register, release, rust_string, selector, send,
         string,
     },
-    study_view, with_state,
+    study_view,
 };
 use crate::data::Body;
 
@@ -33,6 +33,7 @@ fn commands(state: &State) -> Vec<(String, Action)> {
     let mut results = [
         ("Study workspace", Action::StudyWorkspace),
         ("Import data or open study", Action::Import),
+        ("Preview a dataset or mapping recipe", Action::IngestPreview),
         ("Audit data quality", Action::AuditData),
         ("Data sources and atlas packs", Action::OfflineLayers),
         ("Find a place", Action::Search),
@@ -104,7 +105,10 @@ fn match_score(title: &str, query: &str) -> Option<usize> {
 
 fn update(query: &str) {
     let query = query.trim().to_lowercase();
-    let mut matches = with_state(commands_for_state)
+    let Some(commands) = super::try_with_state(commands_for_state) else {
+        return;
+    };
+    let mut matches = commands
         .into_iter()
         .filter_map(|(title, action)| Some((match_score(&title, &query)?, title, action)))
         .collect::<Vec<_>>();
@@ -168,8 +172,12 @@ extern "C" fn pressed(_: Obj, _: Sel, button: Obj) {
     }
 }
 
-extern "C" fn control_command(_: Obj, _: Sel, _: Obj, _: Obj, command: Sel) -> bool {
+extern "C" fn control_command(_: Obj, _: Sel, _: Obj, editor: Obj, command: Sel) -> bool {
     if command == selector("insertNewline:\0") {
+        if !editor.is_null() {
+            let query = unsafe { rust_string(send!(editor, "string" => Obj)) };
+            update(&query);
+        }
         return choose(0);
     }
     if command == selector("cancelOperation:\0") {

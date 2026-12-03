@@ -105,6 +105,37 @@ struct Cell {
     atoms: Vec<(String, Vec3, f64)>,
 }
 
+pub(crate) fn preview(input: &str) -> Result<Value, String> {
+    let cell = cell(input)?;
+    let [a, b, c] = cell.axes;
+    let mut counts = BTreeMap::new();
+    for (element, _, _) in &cell.atoms {
+        *counts.entry(element.as_str()).or_insert(0) += 1;
+    }
+    Ok(Value::object([
+        ("algorithm", "cif-symmetry-expanded-cell/v1".into()),
+        (
+            "axis_lengths_angstrom",
+            Value::Array(
+                [a.norm(), b.norm(), c.norm()]
+                    .into_iter()
+                    .map(Value::from)
+                    .collect(),
+            ),
+        ),
+        ("cell_volume_angstrom_cubed", a.dot(b.cross(c)).abs().into()),
+        ("symmetry_expanded_sites", (cell.atoms.len() as f64).into()),
+        (
+            "element_site_counts",
+            Value::object(
+                counts
+                    .into_iter()
+                    .map(|(element, count)| (element, f64::from(count).into())),
+            ),
+        ),
+    ]))
+}
+
 fn cell(input: &str) -> Result<Cell, String> {
     let tokens = cif_tokens(input)?;
     let mut scalar = BTreeMap::new();

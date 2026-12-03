@@ -40,7 +40,7 @@ CARGO_TARGET_DIR="$build_dir" cargo build --release --locked --offline
 "$build_dir/release/palikoi"
 ```
 
-The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO provide the native window, drawing and image decoding. The macOS app uses Foundation for optional imagery requests. Core atlas data, the solver and exports run offline. The browser architecture is deferred.
+The Rust package has zero third-party crates. AppKit, Core Graphics and ImageIO provide the native window, drawing and image decoding. The macOS app uses Foundation for optional imagery requests and WebKit for the linked data-quality dashboard. Core atlas data, the solver and exports run offline. A standalone HTML dossier opens in a browser.
 
 The preview includes a searchable inventory of 500 Earth and planetary researchers and 155 linked datasets, and conservative mixing of two published Nevado de Toluca assays. The separately built Palikoi Paper companion exports editable Harvard-style manuscripts in Word and PDF. Use **Data sources** to find literature, collect NASA PDS or Australian survey records, or install the pinned zircon-age pack. The atlas includes EarthByte reconstructions to 410 Ma, the ICS timescale, New Jersey borehole sections and focused planetary imagery, including HiRISE at Gale and Jezero. [Research papers](docs/wiki/Research-Papers.md) · [Literature and public databases](docs/wiki/Literature-Sources.md) · [Subsurface sections](docs/wiki/Atlas-Packs.md#subsurface-sections) · [Compatibility](docs/wiki/Compatibility.md)
 

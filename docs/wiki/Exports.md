@@ -63,4 +63,6 @@ A cell with a formula retains its stored result and formula separately. The read
 palikoi project export-viewer STUDY_OR_ANALYSIS.json STUDY.html
 ```
 
+The dossier supports assembled geological sections with terrain, interpreted units, geographic positions, registered gravity and heat flow, and reaction contours. Switching between along-section plots keeps the nearest source distance. Analytical age and Lu–Hf plots show uncertainty bars wherever the verified receipt reports them.
+
 Open the single HTML file in a browser. Select the local geology map, a pressure–temperature path, an individual phase, or another available plot. Drag to pan, use the zoom controls, and double-click to reset. The record slider links the supported time-series plots. **Verify embedded record** checks the saved result, mapped geometry and diagnostic figures against their SHA-256 pins. The exporter replays supported projects and scientific receipts with their installed packs. Saved QA reports include their figures and archived findings.

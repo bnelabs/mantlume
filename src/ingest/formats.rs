@@ -406,11 +406,12 @@ fn kml(text: &str) -> Result<Vec<Record>, String> {
     Ok(records)
 }
 
-pub(crate) fn create(format: &str, source: &Path, destination: &Path) -> Result<Value, String> {
-    let input = super::read_source(source)?;
-    let bytes = input.bytes;
-    let encoding = tabular::detect_encoding(&bytes);
-    let text = tabular::decode(&bytes, encoding)?;
+fn parse_format(
+    format: &str,
+    bytes: &[u8],
+) -> Result<(Vec<Record>, &'static str, &'static str), String> {
+    let encoding = tabular::detect_encoding(bytes);
+    let text = tabular::decode(bytes, encoding)?;
     let (records, source_crs, record_schema) = match format {
         "geojson" => (geojson(&text)?, "OGC:CRS84", "palikoi-field-record/1"),
         "gpx" => (gpx(&text)?, "WGS84", "palikoi-field-record/1"),
@@ -440,6 +441,79 @@ pub(crate) fn create(format: &str, source: &Path, destination: &Path) -> Result<
     if records.is_empty() || records.len() > 100_000 {
         return Err("Use a source with 1–100,000 supported records.".into());
     }
+    Ok((records, source_crs, record_schema))
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn preview(format: &str, path: &Path) -> Result<Value, String> {
+    let input = super::read_source(path)?;
+    let (records, crs, schema) = parse_format(format, &input.bytes)?;
+    let mut counts = BTreeMap::new();
+    let mut positions = Vec::new();
+    let log_summary = if format == "las" {
+        records.first().map_or(Value::Null, |record| {
+            Value::object(
+                [
+                    "las_version",
+                    "well",
+                    "curves",
+                    "index_field",
+                    "index_unit_as_reported",
+                ]
+                .into_iter()
+                .filter_map(|key| record.original.get(key).map(|value| (key, value.clone()))),
+            )
+        })
+    } else {
+        Value::Null
+    };
+    for record in &records {
+        *counts.entry(record.shape.kind).or_insert(0) += 1;
+        for (_, part) in &record.shape.parts {
+            for &(lon, lat) in part {
+                if positions.len() < 200 {
+                    positions.push(Value::object([
+                        ("longitude", lon.into()),
+                        ("latitude", lat.into()),
+                        ("source_row", (record.source_index as f64).into()),
+                    ]));
+                }
+            }
+        }
+    }
+    Ok(Value::object([
+        ("format", format.into()),
+        ("record_schema", schema.into()),
+        ("source_sha256", sha256_hex(&input.bytes).into()),
+        ("source_crs", crs.into()),
+        (
+            "features",
+            Value::object(
+                counts
+                    .into_iter()
+                    .map(|(key, count)| (key, f64::from(count).into())),
+            ),
+        ),
+        ("sample_positions", Value::Array(positions)),
+        ("log_summary", log_summary),
+    ]))
+}
+
+pub(crate) fn create(format: &str, source: &Path, destination: &Path) -> Result<Value, String> {
+    create_pinned(format, source, destination, None)
+}
+
+pub(crate) fn create_pinned(
+    format: &str,
+    source: &Path,
+    destination: &Path,
+    expected: Option<&str>,
+) -> Result<Value, String> {
+    let input = super::read_source(source)?;
+    let bytes = input.bytes;
+    super::verify_selected_bytes(&bytes, expected)?;
+    let (records, source_crs, record_schema) = parse_format(format, &bytes)?;
+    let encoding = tabular::detect_encoding(&bytes);
     let digest = sha256_hex(&bytes);
     let name = source
         .file_name()

@@ -99,10 +99,11 @@ element("verify").addEventListener("click", async () => {
   output.textContent = verified.every(Boolean) ? "Embedded evidence verified." : "Digest mismatch.";
 });
 const plots = [];
-const add = (title, axes, rows, xKey, yKey, line) => {
+const add = (title, axes, rows, xKey, yKey, line, errorKey) => {
   const read = (key, row) => typeof key === "function" ? key(row) : row[key];
   const points = (rows || []).map((row, index) => ({
     x: xKey === null ? index + 1 : read(xKey, row), y: read(yKey, row),
+    error: errorKey ? read(errorKey, row) : undefined,
     label: row.sample_id || row.waypoint || row.id || "Record " + (index + 1),
     flagged: ["null-island", "map-contradiction", "duplicate", "outside-region"].includes(row.status)
   }));
@@ -129,10 +130,33 @@ for (const trial of trials) {
     trial.project?.simulation?.frames, time, "temperature_c", true);
 }
 add("Tectonic subsidence", ["Age (Ma)", "Subsidence (m)"], frames, "age_ma", "airy_tectonic_subsidence_m", true);
-add("Transect surface", ["Distance (m)", "Elevation (m)"], result.surface, "distance_m", "elevation_m", true);
-add("Section gravity", ["Distance (m)", "Vertical gravity (mGal)"], result.stations, "distance_m", "vertical_gravity_mgal", true);
-add("Age measurements", ["Source record", "Age (Ma)"], record.request?.measurements, null, "age_ma", false);
-add("Lu–Hf evolution", ["Age (Ma)", "εHf(t)"], result.spots, "age_ma", "epsilon_hf_t", false);
+const section = result.section || result;
+const gravity = result.gravity || result;
+const thermal = result.thermal || result;
+const axis = "Distance (m)";
+add("Transect surface", [axis, "Elevation (m)"], section.surface, "distance_m", "elevation_m", true);
+add("Transect location", ["Longitude (° east)", "Latitude (° north)"], section.surface,
+    "longitude", "latitude", true);
+for (const unit of section.interpreted_lithology?.units || []) {
+  const vertices = [...unit.vertices, unit.vertices[0]];
+  add("Interpreted unit · " + unit.lithology, [axis, "Elevation (m)"], vertices,
+    row => row[0], row => -row[1], true);
+}
+add("Section gravity", [axis, "Vertical gravity (mGal)"], gravity.stations, "distance_m", "vertical_gravity_mgal", true);
+add("Observed gravity", [axis, "Observed gravity (mGal)"], gravity.stations, "distance_m",
+    row => Number.isFinite(row.observed_minus_modeled_mgal) ? row.observed_minus_modeled_mgal + row.vertical_gravity_mgal : null, false);
+for (const contour of thermal.projected_isograds || []) {
+  add("Isograd · " + contour.criterion.id, [axis, "Depth below section datum (m)"], contour.column_crossings,
+      "distance_m", "depth_below_section_datum_m", false);
+}
+for (const contour of thermal.isotherms || []) {
+  add("Isotherm · " + contour.temperature_c + " °C", [axis, "Depth below grid top (m)"], contour.column_crossings,
+      "distance_m", "depth_m", false);
+}
+add("Conductive heat flow", [axis, "Heat flow (mW/m²)"],
+  thermal.first_face_upward_heat_flow_w_m2?.map((q,i) => ({distance:thermal.dx_m*i, flux:q*1000})), "distance", "flux", true);
+add("Age measurements", ["Source record", "Age (Ma)"], record.request?.measurements, null, "age_ma", false, "uncertainty_2sigma_ma");
+add("Lu–Hf evolution", ["Age (Ma)", "εHf(t)"], result.spots, "age_ma", "epsilon_hf_t", false, "epsilon_hf_t_2sigma");
 add("Concordia", ["Isotope ratio x", "Isotope ratio y"], result.curve, "x", "y", true);
 add("Quality locations", ["Longitude (° east)", "Latitude (° north)"], record.diagnostics?.spatial?.points, "longitude_deg", "latitude_deg", false);
 add("Charge-balance screening", ["Sample in report order", "Charge balance error (%)"], record.diagnostics?.geochemistry?.charge_balance_percent, null, "value", false);
@@ -161,6 +185,7 @@ if (Array.isArray(record.findings)) {
   }
 }
 const svg = element("plot"), selector = element("plot-kind"), step = element("step");
+const valid = point => point && Number.isFinite(point.x) && Number.isFinite(point.y);
 const bounds = (rows, field) => {
   let min = Infinity, max = -Infinity;
   for (const row of rows) if (Number.isFinite(row[field])) { min = Math.min(min, row[field]); max = Math.max(max, row[field]); }
@@ -179,7 +204,9 @@ const current = () => plots[Number(selector.value)];
 const reset = () => {
   const plot = current();
   const extent = plot.map?.extent_radius_km;
-  view = extent ? [[-extent, extent], [-extent, extent]] : [bounds(plot.points, "x"), bounds(plot.points, "y")];
+  const uncertainty = plot.points.flatMap(point => Number.isFinite(point.error)
+    ? [{y:point.y-point.error}, {y:point.y+point.error}] : []);
+  view = extent ? [[-extent, extent], [-extent, extent]] : [bounds(plot.points, "x"), bounds([...plot.points,...uncertainty], "y")];
   draw();
 };
 const top = 29, height = 257;
@@ -192,11 +219,10 @@ function draw() {
   const toPixel = point => [left + width * (point.x - view[0][0]) / (view[0][1] - view[0][0]),
     top + height * (1 - (point.y - view[1][0]) / (view[1][1] - view[1][0]))];
   const visible = ([x, y]) => x >= left && x <= left + width && y >= top && y <= top + height;
-  const valid = point => Number.isFinite(point.x) && Number.isFinite(point.y);
   const shown = number => Number(number).toPrecision(5);
+  const clip = node("clipPath", {id:"map-plot"});
+  clip.append(node("rect", {x:left,y:top,width,height}));
   if (plot.map) {
-    const clip = node("clipPath", {id:"map-plot"});
-    clip.append(node("rect", {x:left,y:top,width,height}));
     const colors = ["#E69F00","#56B4E9","#009E73","#F0E442","#0072B2","#D55E00","#CC79A7"];
     for (const shape of plot.map.shapes) {
       const polygon = shape.kind === "polygons";
@@ -224,6 +250,11 @@ function draw() {
     if (!valid(point)) { connected = false; continue; }
     const coordinates = toPixel(point);
     if (!visible(coordinates)) { connected = false; continue; }
+    if (Number.isFinite(point.error)) {
+      const low = toPixel({...point, y:point.y-point.error});
+      const high = toPixel({...point, y:point.y+point.error});
+      node("line", {x1:low[0],x2:high[0],y1:low[1],y2:high[1],class:"plot-trace", "clip-path":"url(#map-plot)"});
+    }
     if (plot.line) { path += (connected ? " L" : " M") + coordinates.join(" "); connected = true; }
     else node("circle", {cx:coordinates[0],cy:coordinates[1],r:4,class:point.flagged ? "plot-flag":"plot-point"}).append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg","title"), {textContent:point.label}));
   }
@@ -232,7 +263,8 @@ function draw() {
   if (valid(selected)) {
     const coordinates = toPixel(selected);
     if (visible(coordinates)) node("circle", {cx:coordinates[0],cy:coordinates[1],r:6,class:"plot-selection"});
-    element("reading").textContent = selected.label + " · " + plot.axes[0] + " " + shown(selected.x) + " · " + plot.axes[1] + " " + shown(selected.y);
+    element("reading").textContent = selected.label + " · " + plot.axes[0] + " " + shown(selected.x) + " · " + plot.axes[1] + " " + shown(selected.y) +
+      (Number.isFinite(selected.error) ? " ± " + shown(selected.error) : "");
   } else element("reading").textContent = selected.label + " · Missing value";
 }
 function zoom(factor) {
@@ -245,7 +277,23 @@ function zoom(factor) {
 if (plots.length) {
   element("plots").hidden = false;
   plots.forEach((plot, index) => selector.add(new Option(plot.title, index)));
-  const change = () => { step.max = current().points.length - 1; if (Number(step.value) > Number(step.max)) step.value = 0; reset(); };
+  let previous = current();
+  const change = () => {
+    const selected = previous.points[Number(step.value)];
+    const plot = current();
+    step.max = plot.points.length - 1;
+    if (plot.axes[0] === axis && previous.axes[0] === axis && valid(selected)) {
+      let nearest = 0, delta = Infinity;
+      plot.points.forEach((point,index) => {
+        if (valid(point) && Math.abs(point.x-selected.x) < delta) {
+          nearest=index; delta=Math.abs(point.x-selected.x);
+        }
+      });
+      step.value=nearest;
+    } else if (Number(step.value) > Number(step.max)) step.value = 0;
+    previous=plot;
+    reset();
+  };
   selector.addEventListener("change", change);
   step.addEventListener("input", draw);
   element("zoom-in").addEventListener("click", () => zoom(.72));

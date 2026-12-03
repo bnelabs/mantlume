@@ -9,7 +9,7 @@ Open Palikoi to see Earth. The other bodies appear in the body selector, and eac
 
 Use **1**, **2**, **3** and **4** to switch workspaces. **F** opens place search, **0** resets the view, and **Space** starts or pauses the current timeline.
 
-Press **⌘K** on macOS to search commands, bodies and catalogued sites.
+Press **⌘K** on macOS to search commands, bodies and catalogued sites. Type a command and press **Return** to open the top match.
 
 In the local candidate, **Study** or **S** opens the map-led workspace. Import a saved coupled project to review the bound assay, regional observations and modeled section. [Study workspace](Study-Workspace.md)
 
@@ -26,6 +26,8 @@ Choose **Metamorphic pressure–temperature path** and run the Glen Roy example.
 Open **Simulation → Whole-rock equilibrium** or press **G** in Simulation. The editor starts with the measured Glen Roy mean. Choose **Import assay CSV** for another sample, set the retained H₂O and ferric Fe fraction, and edit the pressure–temperature knots. **Calculate assemblages** gives phase amounts and oxide balances at every sampled point. From the result, open **Phase diagram** to inspect phase fields, path overlay, and water and iron sweeps. [Whole-rock input guide](Scenario-Experiments.md#calculate-equilibrium-for-your-own-whole-rock-assay)
 
 ## Bring your own data
+
+Choose **Preview a dataset or mapping recipe** from the command palette, or drop a CSV, TSV, GeoJSON, LAS or CIF file on the app. Review the detected fields, units, source row numbers, below-detection values and geographic coordinates. Edit a table mapping in the inspector and choose **Refresh preview** before saving the offline pack. **Map preview** plots the valid source locations. A CIF preview displays the symmetry-expanded unit cell and saves a crystallographic source archive.
 
 Use **Import** with a UTF-8 CSV. A named point requires `name`, `latitude` and `longitude`. The optional `source` records the laboratory, field notebook or persistent identifier. For calcite calculations include `ph`, `calcium_molkg` and `carbon_molkg` together. Calcium and carbon mean total dissolved calcium and total dissolved inorganic carbon in mol/kg water. Leave all three empty for a location-only row.
 

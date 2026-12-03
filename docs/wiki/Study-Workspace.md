@@ -2,6 +2,10 @@
 
 Open **Study** or import a saved coupled project. The native workspace starts with collapsed layer controls. Expand **Layers** to toggle installed layers and choose **Site view** or **Regional view** to change the screen scale. The dashed outline marks the evidence search area. The underlying publisher record and its source scale or native cell resolution are in the inspector. An offline overview stays visible while optional imagery loads or fails.
 
+Study radius, sensitivity preview and manuscript export use their own nonblocking panels. Select an input and enter its proposed value in **Preview sensitivity**. The Study screen displays the model's exact preview for approval. If the selected project changes while the input panel is open, reopen the preview for the newly selected project.
+
+Import a saved geological section assembly, geochronology analysis, sensitivity report or inversion to open **Scientific charts**. Choose the quantity from the menu. Hover or select a point to see its value and reported uncertainty. **Previous**, **Next** and the plot's arrow keys step through values. Drag across the plot to zoom, then use **Reset zoom** or double-click to restore the extent. Switching among section quantities retains the selected distance. Plot export supports SVG, PNG and CSV. [Section and UQ inputs](Frontier-Methods.md)
+
 Press **⌘K** to search commands, bodies and catalogued sites. Enter part of a name and press **Return** for the first result. Use **Tab** to reach a different result.
 
 Use **Tab** and **Shift–Tab** to move between controls and **Return** to activate a control. In the burial section, **Left Arrow** and **Right Arrow** step through the modeled frames. The workspace preserves the selected location, visible layers, area and frame while switching between map and section. The inspector exposes active source records separately, including co-located measurements. A position grid or a rounded coordinate does not assign a numeric location uncertainty.

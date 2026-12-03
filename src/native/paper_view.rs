@@ -1,6 +1,5 @@
-use super::Rect;
-use super::ffi::{Obj, Pool, allocation, class, release, rust_string, send, string};
-use super::{alert, panel_path, with_state};
+use super::ffi::{Obj, Pool, class, send, string};
+use super::{panel_path, with_state};
 use crate::{json::Value, project::paper_evidence};
 use std::io::Write as _;
 use std::path::Path;
@@ -20,49 +19,29 @@ fn build(document: &Value, radius: f64) -> Result<Value, String> {
     })
 }
 
-pub(super) fn open(document: &Value) -> Result<(), String> {
-    let _pool = Pool::new();
-    let editor = std::env::current_exe().ok().and_then(|path| {
-        if !path.with_file_name("palikoi-paper").is_file() {
-            return None;
-        }
-        let editor = path
-            .parent()?
-            .parent()?
-            .join("Helpers/Palikoi Manuscript.app/Contents/MacOS/palikoi-paper-editor");
-        editor.is_file().then_some(editor)
-    });
-    let (response, entered) = unsafe {
-        let dialog = alert(
-            "Research manuscript",
-            "Choose the radius in kilometres for nearby records from installed sources.",
-        );
-        if editor.is_some() {
-            send!(dialog, "addButtonWithTitle:" => Obj, string("Open manuscript editor") => Obj);
-        }
-        send!(dialog, "addButtonWithTitle:" => Obj, string("Save evidence JSON…") => Obj);
-        send!(dialog, "addButtonWithTitle:" => Obj, string("Cancel") => Obj);
-        let field = send!(allocation(class(c"NSTextField")), "initWithFrame:" => Obj,
-            Rect::new(0., 0., 300., 24.) => Rect);
-        send!(field, "setStringValue:" => (), string(&paper_evidence::DEFAULT_RADIUS_KM.to_string()) => Obj);
-        send!(field, "setAccessibilityLabel:" => (), string("Study area radius in kilometres") => Obj);
-        send!(dialog, "setAccessoryView:" => (), field => Obj);
-        let response = send!(dialog, "runModal" => isize);
-        let entered = rust_string(send!(field, "stringValue" => Obj));
-        release(field);
-        release(dialog);
-        (response, entered)
-    };
-    let save_response = 1000 + isize::from(editor.is_some());
-    if response < 1000 || response > save_response {
-        return Ok(());
+pub(super) fn editor_path() -> Option<std::path::PathBuf> {
+    let path = std::env::current_exe().ok()?;
+    if !path.with_file_name("palikoi-paper").is_file() {
+        return None;
     }
-    let radius = entered
-        .trim()
-        .replace(',', ".")
-        .parse::<f64>()
-        .map_err(|_| "Enter a radius between 0.1 and 500 km.")?;
-    if response == save_response {
+    let editor = path
+        .parent()?
+        .parent()?
+        .join("Helpers/Palikoi Manuscript.app/Contents/MacOS/palikoi-paper-editor");
+    editor.is_file().then_some(editor)
+}
+
+pub(super) fn open(document: &Value) -> Result<(), String> {
+    super::study_controls::paper(document);
+    Ok(())
+}
+
+pub(super) fn write_or_edit(document: &Value, radius: f64, edit: bool) -> Result<(), String> {
+    let _pool = Pool::new();
+    if !(0.1..=500.0).contains(&radius) {
+        return Err("Enter a radius between 0.1 and 500 km.".into());
+    }
+    if !edit {
         let panel = unsafe { send!(class(c"NSSavePanel"), "savePanel" => Obj) };
         unsafe {
             send!(panel, "setTitle:" => (), string("Save verified manuscript evidence") => Obj);
@@ -77,7 +56,7 @@ pub(super) fn open(document: &Value) -> Result<(), String> {
     if with_state(|state| state.manuscript_job.is_some()) {
         return Err("A Palikoi manuscript editor is already open.".into());
     }
-    let editor = editor.ok_or("The manuscript editor is unavailable.")?;
+    let editor = editor_path().ok_or("The manuscript editor is unavailable.")?;
     let evidence = build(document, radius)?.encode();
     let (writer, reader) = mpsc::channel();
     std::thread::Builder::new()

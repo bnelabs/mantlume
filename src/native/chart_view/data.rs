@@ -1,0 +1,577 @@
+use crate::{experiment::field, json::Value, project::study::rows};
+
+#[derive(Clone)]
+pub(super) struct Sample {
+    pub(super) x: f64,
+    pub(super) y: f64,
+    pub(super) error: Option<f64>,
+    pub(super) id: String,
+}
+
+pub(super) struct Series {
+    pub(super) title: String,
+    pub(super) samples: Vec<Sample>,
+    pub(super) connected: bool,
+}
+
+pub(super) struct Chart {
+    pub(super) title: String,
+    pub(super) x: &'static str,
+    pub(super) y: &'static str,
+    pub(super) linked: &'static str,
+    pub(super) series: Vec<Series>,
+    pub(super) horizontal_bars: bool,
+    pub(super) age_bands: Vec<(f64, f64, String, u32)>,
+}
+
+impl Chart {
+    pub(super) fn new(title: &str, x: &'static str, y: &'static str, linked: &'static str) -> Self {
+        Self {
+            title: title.into(),
+            x,
+            y,
+            linked,
+            series: Vec::new(),
+            horizontal_bars: false,
+            age_bands: Vec::new(),
+        }
+    }
+
+    pub(super) fn samples(&self) -> impl Iterator<Item = &Sample> {
+        self.series.iter().flat_map(|series| &series.samples)
+    }
+
+    pub(super) fn push(&mut self, name: &str, samples: Vec<Sample>, connected: bool) {
+        if !samples.is_empty() {
+            self.series.push(Series {
+                title: name.into(),
+                samples,
+                connected,
+            });
+        }
+    }
+
+    fn line(&mut self, name: &str, values: &[Value], x: &str, y: &str, error: &str) {
+        self.push(
+            name,
+            values
+                .iter()
+                .enumerate()
+                .filter_map(|(index, row)| {
+                    Some(Sample {
+                        x: row.get(x)?.number()?,
+                        y: row.get(y)?.number()?,
+                        error: row.get(error).and_then(Value::number),
+                        id: row
+                            .get("id")
+                            .or_else(|| row.get("sample_id"))
+                            .and_then(Value::text)
+                            .map_or_else(|| format!("Record {}", index + 1), str::to_owned),
+                    })
+                })
+                .collect(),
+            true,
+        );
+    }
+}
+
+fn age_bands(result: &Value) -> Vec<(f64, f64, String, u32)> {
+    rows(result, "timescale_intervals")
+        .iter()
+        .filter_map(|unit| {
+            let name = unit.get("name")?.text()?;
+            let color =
+                u32::from_str_radix(unit.get("color")?.text()?.trim_start_matches('#'), 16).ok()?;
+            Some((
+                unit.get("younger")?.get("age_ma")?.number()?,
+                unit.get("older")?.get("age_ma")?.number()?,
+                name.into(),
+                color,
+            ))
+        })
+        .collect()
+}
+
+const DISTANCE: &str = "Distance along section (m)";
+const AGE: &str = "Age (Ma)";
+
+pub(in crate::native) fn supports(format: &str) -> bool {
+    matches!(
+        format,
+        crate::cross_section::SECTION
+            | crate::cross_section::ASSEMBLY
+            | crate::cross_section::GRAVITY
+            | crate::cross_section::THERMAL
+            | crate::geochronology::COMPARE
+            | crate::geochronology::LUHF
+            | crate::geochronology::CONCORDIA
+            | crate::uq::SOBOL
+            | crate::uq::INVERSION
+            | "palikoi-hypothesis-comparison/1"
+            | crate::stratigraphy::backstrip::FORMAT
+    )
+}
+
+fn section(result: &Value, charts: &mut Vec<Chart>) {
+    let mut terrain = Chart::new(
+        "Terrain and interpreted units",
+        DISTANCE,
+        "Elevation (m)",
+        "distance",
+    );
+    terrain.line(
+        "Terrain",
+        rows(result, "surface"),
+        "distance_m",
+        "elevation_m",
+        "",
+    );
+    if let Some(interpretation) = result.get("interpreted_lithology") {
+        for unit in rows(interpretation, "units") {
+            let name = unit
+                .get("lithology")
+                .and_then(Value::text)
+                .unwrap_or("Interpreted unit");
+            let mut points: Vec<_> = rows(unit, "vertices")
+                .iter()
+                .filter_map(|row| {
+                    let Value::Array(pair) = row else {
+                        return None;
+                    };
+                    let [x, y] = pair.as_slice() else {
+                        return None;
+                    };
+                    Some(Sample {
+                        x: x.number()?,
+                        y: -y.number()?,
+                        error: None,
+                        id: name.into(),
+                    })
+                })
+                .collect();
+            if let Some(first) = points.first().cloned() {
+                points.push(first);
+            }
+            terrain.push(name, points, true);
+        }
+    }
+    for source in rows(result, "borehole_sections") {
+        let mut holes = Vec::new();
+        for hole in rows(source, "columns") {
+            let Some(x) = hole.get("distance_m").and_then(Value::number) else {
+                continue;
+            };
+            let id = hole
+                .get("borehole_id")
+                .and_then(Value::text)
+                .unwrap_or("Borehole");
+            if let Some(surface) = terrain.series.first().and_then(|series| {
+                series
+                    .samples
+                    .iter()
+                    .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))
+            }) {
+                holes.push(Sample {
+                    x,
+                    y: surface.y,
+                    error: None,
+                    id: id.into(),
+                });
+            }
+        }
+        terrain.push("Borehole projected to terrain", holes, false);
+    }
+    charts.push(terrain);
+}
+
+fn gravity(result: &Value, charts: &mut Vec<Chart>) {
+    let mut chart = Chart::new(
+        "Talwani gravity",
+        DISTANCE,
+        "Vertical gravity (mGal)",
+        "distance",
+    );
+    let values = rows(result, "stations");
+    chart.line(
+        "Calculated",
+        values,
+        "distance_m",
+        "vertical_gravity_mgal",
+        "",
+    );
+    chart.push(
+        "Observed",
+        values
+            .iter()
+            .filter_map(|row| {
+                Some(Sample {
+                    x: row.get("distance_m")?.number()?,
+                    y: row.get("vertical_gravity_mgal")?.number()?
+                        + row.get("observed_minus_modeled_mgal")?.number()?,
+                    error: None,
+                    id: row.get("id")?.text()?.into(),
+                })
+            })
+            .collect(),
+        false,
+    );
+    charts.push(chart);
+}
+
+fn thermal(result: &Value, charts: &mut Vec<Chart>) {
+    let top = result
+        .get("grid_top_depth_below_section_datum_m")
+        .and_then(Value::number)
+        .unwrap_or(0.0);
+    let mut chart = Chart::new(
+        "Section isotherms and reaction projections",
+        DISTANCE,
+        "Depth below datum (m)",
+        "distance",
+    );
+    for contour in rows(result, "isotherms") {
+        let Some(temp) = contour.get("temperature_c").and_then(Value::number) else {
+            continue;
+        };
+        chart.push(
+            &format!("{temp} °C"),
+            rows(contour, "column_crossings")
+                .iter()
+                .filter_map(|row| {
+                    Some(Sample {
+                        x: row.get("distance_m")?.number()?,
+                        y: top + row.get("depth_m")?.number()?,
+                        error: None,
+                        id: format!("{temp} °C"),
+                    })
+                })
+                .collect(),
+            false,
+        );
+    }
+    for contour in rows(result, "projected_isograds") {
+        let name = contour
+            .get("criterion")
+            .and_then(|row| row.get("id"))
+            .and_then(Value::text)
+            .unwrap_or("Reaction projection");
+        chart.line(
+            name,
+            rows(contour, "column_crossings"),
+            "distance_m",
+            "depth_below_section_datum_m",
+            "",
+        );
+        if let Some(series) = chart.series.last_mut() {
+            series.connected = false;
+        }
+    }
+    charts.push(chart);
+    let mut chart = Chart::new(
+        "Conductive surface heat flow",
+        DISTANCE,
+        "Heat flow (mW/m²)",
+        "distance",
+    );
+    let dx = result.get("dx_m").and_then(Value::number).unwrap_or(1.0);
+    chart.push(
+        "First grid face",
+        rows(result, "first_face_upward_heat_flow_w_m2")
+            .iter()
+            .enumerate()
+            .filter_map(|(i, v)| {
+                Some(Sample {
+                    x: i as f64 * dx,
+                    y: v.number()? * 1000.0,
+                    error: None,
+                    id: format!("Column {}", i + 1),
+                })
+            })
+            .collect(),
+        true,
+    );
+    charts.push(chart);
+}
+
+pub(super) fn from_receipt(receipt: &Value) -> Result<Vec<Chart>, String> {
+    let format = field(receipt, "format")?
+        .text()
+        .ok_or("Missing chart evidence format.")?;
+    let result = receipt.get("result").unwrap_or(receipt);
+    let mut charts = Vec::new();
+    match format {
+        crate::cross_section::SECTION => section(result, &mut charts),
+        crate::cross_section::ASSEMBLY => {
+            section(field(result, "section")?, &mut charts);
+            if let Some(value) = result.get("gravity") {
+                gravity(value, &mut charts);
+            }
+            if let Some(value) = result.get("thermal") {
+                thermal(value, &mut charts);
+            }
+        }
+        crate::cross_section::GRAVITY => gravity(result, &mut charts),
+        crate::cross_section::THERMAL => thermal(result, &mut charts),
+        crate::geochronology::CONCORDIA => {
+            let mut chart = Chart::new(
+                "U–Pb concordia",
+                "First isotope ratio",
+                "Second isotope ratio",
+                "isotope-ratio",
+            );
+            chart.line("Concordia", rows(result, "curve"), "x", "y", "");
+            charts.push(chart);
+        }
+        crate::geochronology::LUHF => {
+            let mut chart = Chart::new(
+                "Time-corrected Lu–Hf",
+                AGE,
+                "εHf(t) · 2σ where reported",
+                "age",
+            );
+            chart.line(
+                "Dated spots",
+                rows(result, "spots"),
+                "age_ma",
+                "epsilon_hf_t",
+                "epsilon_hf_t_2sigma",
+            );
+            chart.age_bands = age_bands(result);
+            if let Some(series) = chart.series.last_mut() {
+                series.connected = false;
+            }
+            charts.push(chart);
+        }
+        crate::geochronology::COMPARE => {
+            let mut chart = Chart::new(
+                "Analytical age density",
+                AGE,
+                "Kernel density (per Ma)",
+                "age",
+            );
+            let ages = rows(result, "grid_age_ma");
+            chart.age_bands = age_bands(result);
+            for series in rows(result, "samples") {
+                let id = series
+                    .get("id")
+                    .and_then(Value::text)
+                    .unwrap_or("Dated sample");
+                chart.push(
+                    id,
+                    ages.iter()
+                        .zip(rows(series, "kde_per_ma"))
+                        .filter_map(|(x, y)| {
+                            Some(Sample {
+                                x: x.number()?,
+                                y: y.number()?,
+                                error: None,
+                                id: id.into(),
+                            })
+                        })
+                        .collect(),
+                    true,
+                );
+            }
+            charts.push(chart);
+        }
+        crate::uq::SOBOL => {
+            let mut chart = Chart::new(
+                "Sobol sensitivity",
+                "Sobol index",
+                "Parameter in source order",
+                "parameters",
+            );
+            chart.horizontal_bars = true;
+            let sensitivity = field(result, "sensitivity")?;
+            for (name, key) in [
+                ("First order", "first_order"),
+                ("Total order", "total_order"),
+            ] {
+                chart.push(
+                    name,
+                    rows(sensitivity, "indices")
+                        .iter()
+                        .zip(rows(result, "parameters_in_order"))
+                        .enumerate()
+                        .filter_map(|(i, (row, parameter))| {
+                            Some(Sample {
+                                x: row.get(key)?.number()?,
+                                y: (i + 1) as f64 + if key == "first_order" { -0.13 } else { 0.13 },
+                                error: None,
+                                id: parameter.text()?.into(),
+                            })
+                        })
+                        .collect(),
+                    false,
+                );
+            }
+            charts.push(chart);
+        }
+        crate::uq::INVERSION => {
+            for (index, parameter) in rows(field(result, "sampler")?, "parameters")
+                .iter()
+                .enumerate()
+            {
+                let name = parameter
+                    .get("parameter")
+                    .and_then(Value::text)
+                    .unwrap_or("Parameter");
+                let mut chart = Chart::new(
+                    name,
+                    "Posterior percentile (%)",
+                    "Parameter value",
+                    "posterior-quantile",
+                );
+                chart.push(
+                    "Posterior quantiles",
+                    [5., 16., 50., 84., 95.]
+                        .into_iter()
+                        .zip(rows(parameter, "quantiles_05_16_50_84_95"))
+                        .filter_map(|(x, v)| {
+                            Some(Sample {
+                                x,
+                                y: v.number()?,
+                                error: None,
+                                id: format!("{x}% quantile"),
+                            })
+                        })
+                        .collect(),
+                    true,
+                );
+                charts.push(chart);
+                if let Some(draws) = result.get("plot_draws") {
+                    let samples: Vec<_> = rows(draws, "values")
+                        .iter()
+                        .filter_map(|row| {
+                            let Value::Array(values) = row else {
+                                return None;
+                            };
+                            values.get(index)?.number()
+                        })
+                        .collect();
+                    if let Some(&first) = samples.first() {
+                        let (low, high) = samples
+                            .iter()
+                            .fold((first, first), |(a, b), &x| (a.min(x), b.max(x)));
+                        let width = ((high - low) / 16.).max(low.abs().max(1e-12) * 1e-9);
+                        let mut bins = [0; 16];
+                        for value in samples {
+                            bins[(((value - low) / width) as usize).min(15)] += 1;
+                        }
+                        let mut histogram = Chart::new(
+                            &format!("{name} · posterior histogram"),
+                            "Parameter value",
+                            "Archived draw count",
+                            "posterior-histogram",
+                        );
+                        histogram.push(
+                            "Saved posterior plot draws",
+                            bins.into_iter()
+                                .enumerate()
+                                .flat_map(|(i, count)| {
+                                    let left = low + i as f64 * width;
+                                    [left, left + width].map(|x| Sample {
+                                        x,
+                                        y: f64::from(count),
+                                        error: None,
+                                        id: format!("Bin {}", i + 1),
+                                    })
+                                })
+                                .collect(),
+                            true,
+                        );
+                        charts.push(histogram);
+                    }
+                }
+            }
+        }
+        "palikoi-hypothesis-comparison/1" => {
+            let mut chart = Chart::new(
+                "Held-out hypothesis comparison",
+                "Hypothesis in source order",
+                "Fit WAIC",
+                "hypotheses",
+            );
+            let states = rows(receipt, "hypotheses");
+            chart.push(
+                "Fit WAIC",
+                states
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, row)| {
+                        Some(Sample {
+                            x: (i + 1) as f64,
+                            y: row
+                                .get("bayesian")?
+                                .get("inference")?
+                                .get("fit_waic")?
+                                .number()?,
+                            error: None,
+                            id: row.get("id")?.text()?.into(),
+                        })
+                    })
+                    .collect(),
+                false,
+            );
+            charts.push(chart);
+            for (title, unit, key) in [
+                ("Reserved phase presence", "F1 score", "phase_presence_f1"),
+                (
+                    "Reserved mineral modes",
+                    "Mode RMSE (wt% points)",
+                    "phase_mode_rmse_wt_percent",
+                ),
+            ] {
+                let mut chart = Chart::new(title, "Hypothesis in source order", unit, "hypotheses");
+                chart.push(
+                    title,
+                    states
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, row)| {
+                            Some(Sample {
+                                x: (i + 1) as f64,
+                                y: row.get("metrics")?.get(key)?.number()?,
+                                error: None,
+                                id: row.get("id")?.text()?.into(),
+                            })
+                        })
+                        .collect(),
+                    false,
+                );
+                charts.push(chart);
+            }
+        }
+        crate::stratigraphy::backstrip::FORMAT => {
+            let mut chart = Chart::new(
+                "Backstripped subsidence",
+                AGE,
+                "Airy tectonic subsidence (m)",
+                "age",
+            );
+            chart.line(
+                "Airy",
+                rows(result, "frames"),
+                "age_ma",
+                "airy_tectonic_subsidence_m",
+                "",
+            );
+            chart.line(
+                "Flexural",
+                rows(result, "frames"),
+                "age_ma",
+                "flexural_tectonic_subsidence_m",
+                "",
+            );
+            charts.push(chart);
+        }
+        _ => return Err("The saved evidence has no interactive chart template.".into()),
+    }
+    charts.retain(|chart| !chart.series.is_empty());
+    if charts.is_empty() {
+        return Err(
+            "The replay provides no plottable quantities for these chart templates.".into(),
+        );
+    }
+    Ok(charts)
+}

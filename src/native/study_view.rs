@@ -3,6 +3,32 @@ mod panes;
 mod section;
 
 pub(super) use actions::perform;
+pub(super) use actions::prepare_for_project;
+
+pub(super) fn current_radius(state: &State) -> f64 {
+    state.study.radius
+}
+
+pub(super) fn radius(state: &mut State, radius: f64) {
+    state.study.radius = radius;
+    state.status = format!("Study search radius · {radius} km");
+}
+
+pub(super) fn sensitivity_inputs(
+    state: &State,
+) -> Result<(String, Vec<super::study_controls::SensitivityInput>), String> {
+    let project = selected_project(state).ok_or("Select the bound assay for this action.")?;
+    let inputs = crate::project::study::SENSITIVITIES
+        .iter()
+        .filter_map(|input| {
+            input
+                .saved_baseline(project)
+                .ok()
+                .map(|value| (input, value))
+        })
+        .collect();
+    Ok((crate::project::study::digest(project), inputs))
+}
 pub(super) use panes::panes;
 pub(super) use section::draw_section;
 

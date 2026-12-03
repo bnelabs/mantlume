@@ -16,7 +16,7 @@ pub(super) fn import() {
     let panel = unsafe {
         let panel = send!(class(c"NSOpenPanel"), "openPanel" => Obj);
         send!(panel, "setTitle:" => (), string("Import data") => Obj);
-        send!(panel, "setMessage:" => (), string("Choose a saved project, extracted atlas pack, sample CSV, or north-up 2:1 image.") => Obj);
+        send!(panel, "setMessage:" => (), string("Choose a saved project, scientific receipt, atlas pack, data file, or north-up image.") => Obj);
         send!(panel, "setCanChooseDirectories:" => (), true => bool);
         panel
     };
@@ -53,7 +53,10 @@ pub(super) fn import() {
                         | geochronology::SUMMARY
                         | geochronology::CONCORDIA,
                     ) => geochronology::replay(&saved),
-                    Some(age_depth::FORMAT | backstrip::FORMAT) => {
+                    Some(format) if super::chart_view::supports(format) => {
+                        study::replay(&saved, &installed)
+                    }
+                    Some(age_depth::FORMAT) => {
                         crate::research::replay_for_native_review(&saved, &installed)?
                             .ok_or_else(|| "Missing stratigraphic analysis.".into())
                     }
@@ -73,6 +76,14 @@ pub(super) fn import() {
                     Some(crate::qa::FORMAT) => {
                         if let Err(error) = super::quality_view::review(analysis) {
                             experiment_notice("Data quality", &error);
+                        }
+                        return;
+                    }
+                    Some(format)
+                        if super::chart_view::supports(format) && format != study::COMPARISON =>
+                    {
+                        if let Err(error) = super::chart_view::review(analysis) {
+                            experiment_notice("Scientific charts", &error);
                         }
                         return;
                     }
@@ -108,7 +119,12 @@ pub(super) fn import() {
                 if let Some(project) = document.get("original_project") {
                     let result = review_project(project, false);
                     match result {
-                        Ok(()) => with_state(|state| study_view::restore(state, document)),
+                        Ok(()) => {
+                            if format == Some(study::COMPARISON) {
+                                let _ = super::chart_view::review(&document);
+                            }
+                            with_state(|state| study_view::restore(state, document));
+                        }
                         Err(error) => experiment_notice("Open study", &error),
                     }
                     return;
@@ -121,6 +137,9 @@ pub(super) fn import() {
         }
     } else if extension == "csv" {
         let result = data::import_sites(&path);
+        if result.is_err() && super::ingest_view::open_path(&path).is_ok() {
+            return;
+        }
         with_state(|state| match result {
             Ok(mut sites) => {
                 for site in &mut sites {
@@ -141,6 +160,10 @@ pub(super) fn import() {
             }
             Err(e) => state.status = e,
         });
+    } else if super::ingest_view::is_import_source(&path) {
+        if let Err(error) = super::ingest_view::open_path(&path) {
+            experiment_notice("Source preview", &error);
+        }
     } else if matches!(extension.as_str(), "png" | "tif" | "tiff" | "jpg" | "jpeg") {
         let result = std::fs::metadata(&path)
             .map_err(|e| e.to_string())

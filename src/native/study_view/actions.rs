@@ -2,12 +2,11 @@ use super::{Action, PAGE, Tab, can_attach, measure, packs, selected_project};
 use crate::experiment::{self, field};
 use crate::json::Value;
 use crate::native::ffi::{Obj, class, send, string};
-use crate::native::terrain_view::decimal_field;
 use crate::native::{Selection, with_state};
 use crate::project::{self, study};
 use study::text;
 
-pub(in crate::native) fn perform(control: Action) {
+pub(in crate::native) fn perform(view: Obj, control: Action) {
     let result = match control {
         Action::Raw => {
             show_records();
@@ -19,7 +18,7 @@ pub(in crate::native) fn perform(control: Action) {
         }
         Action::SavedResult => saved_result(),
         Action::Attach => attach(),
-        Action::Preview => preview(),
+        Action::Preview => crate::native::study_controls::sensitivity(view),
         Action::Details => {
             show_details();
             Ok(())
@@ -81,7 +80,7 @@ pub(in crate::native) fn perform(control: Action) {
             }
         }
         Action::Radius => {
-            set_radius();
+            crate::native::study_controls::radius(view);
             Ok(())
         }
         _ => with_state(|state| {
@@ -163,25 +162,6 @@ pub(in crate::native) fn perform(control: Action) {
     }
 }
 
-fn set_radius() {
-    let initial = with_state(|state| state.study.radius.to_string());
-    if let Some(input) = crate::native::text_input(
-        "Study area",
-        "Search for source points within 0.001–500 km of the selected location.",
-        &initial,
-    ) {
-        match input.trim().replace(',', ".").parse::<f64>() {
-            Ok(radius) if (0.001..=500.0).contains(&radius) => {
-                with_state(|state| state.study.radius = radius)
-            }
-            _ => crate::native::experiment_notice(
-                "Study area",
-                "Enter a radius between 0.001 and 500 km.",
-            ),
-        }
-    }
-}
-
 fn show_records() {
     let (name, value) = with_state(|state| {
         state.study.current().map_or_else(
@@ -259,36 +239,24 @@ fn saved_result() -> Result<(), String> {
     })
 }
 
-fn preview() -> Result<(), String> {
-    let choices = study::SENSITIVITIES
-        .iter()
-        .map(|input| input.label.into())
-        .collect::<Vec<_>>();
-    let Some(index) = crate::native::choose(
-        "Preview sensitivity",
-        "Choose one input to vary in the coupled model.",
-        &choices,
-    ) else {
-        return Ok(());
-    };
-    let input = &study::SENSITIVITIES[index];
-    let baseline = with_state(|state| {
-        let project = selected_project(state).ok_or("Select the bound assay for this action.")?;
-        input.saved_baseline(project)
-    })?;
-    let prompt = format!(
-        "Enter a value from {} to {} {}. The original study stays available.",
-        input.min, input.max, input.units
-    );
-    let Some(entry) = crate::native::text_input(input.label, &prompt, &baseline.to_string()) else {
-        return Ok(());
-    };
-    prepare_preview(input.key, decimal_field(&entry, input.label)?)
+fn prepare_preview(key: &str, proposed: f64) -> Result<(), String> {
+    prepare_change(None, key, proposed)
 }
 
-fn prepare_preview(key: &str, proposed: f64) -> Result<(), String> {
-    with_state(|state| {
+pub(in crate::native) fn prepare_for_project(
+    digest: &str,
+    key: &str,
+    proposed: f64,
+) -> Result<(), String> {
+    prepare_change(Some(digest), key, proposed)
+}
+
+fn prepare_change(digest: Option<&str>, key: &str, proposed: f64) -> Result<(), String> {
+    crate::native::try_with_state(|state| {
         let project = selected_project(state).ok_or("Select the bound assay for this action.")?;
+        if digest.is_some_and(|digest| study::digest(project) != digest) {
+            return Err("The selected project changed. Open its sensitivity preview again.".into());
+        }
         state.study.preview = Some(study::approval_preview_for(
             project,
             key,
@@ -298,6 +266,7 @@ fn prepare_preview(key: &str, proposed: f64) -> Result<(), String> {
         state.status = "Review the preview before approving execution.".into();
         Ok(())
     })
+    .ok_or_else(|| "The Study workspace is refreshing.".to_owned())?
 }
 
 fn show_details() {

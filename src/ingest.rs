@@ -90,7 +90,17 @@ pub(crate) fn auto_map(bytes: &[u8]) -> Result<Value, String> {
 }
 
 pub(crate) fn create(path: &Path, recipe: &Value, destination: &Path) -> Result<Value, String> {
+    create_pinned(path, recipe, destination, None)
+}
+
+pub(crate) fn create_pinned(
+    path: &Path,
+    recipe: &Value,
+    destination: &Path,
+    source_sha256: Option<&str>,
+) -> Result<Value, String> {
     let source = read_source(path)?;
+    verify_selected_bytes(&source.bytes, source_sha256)?;
     let data = map_source(&source.bytes, recipe, None)?.encode();
     let recipe_json = recipe.encode();
     let materials = [
@@ -120,8 +130,60 @@ pub(crate) fn verify(path: &Path) -> Result<Value, String> {
     match label(&manifest, "format")? {
         remote::FORMAT => remote::verify(path, &manifest),
         "mantlume-atlas/1" => crate::packs::Pack::open(path)?.verify(),
+        "palikoi-cif-source/1" => {
+            let bytes = read_at_most(&path.join(SOURCE), SOURCE_LIMIT)?;
+            verify_selected_bytes(&bytes, Some(label(&manifest, "source_sha256")?))?;
+            let preview = cif_preview(&bytes)?;
+            if field(&manifest, "preview")? != &preview {
+                return Err("The saved CIF preview differs from the source replay.".into());
+            }
+            Ok(manifest)
+        }
         _ => verified_data(path).map(|(manifest, _)| manifest),
     }
+}
+
+fn verify_selected_bytes(bytes: &[u8], expected: Option<&str>) -> Result<(), String> {
+    if expected.is_some_and(|expected| sha256_hex(bytes) != expected) {
+        return Err(
+            "The source changed after preview. Review the current file before saving.".into(),
+        );
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn preview_cif(path: &Path) -> Result<Value, String> {
+    cif_preview(&read_at_most(path, SOURCE_LIMIT)?)
+}
+
+fn cif_preview(bytes: &[u8]) -> Result<Value, String> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "Use a UTF-8 CIF source.")?;
+    let cell = crate::crystal::xrd::preview(text.trim_start_matches('\u{feff}'))?;
+    Ok(Value::object([
+        ("source_format", "CIF".into()),
+        ("source_sha256", sha256_hex(bytes).into()),
+        ("cell", cell),
+    ]))
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn archive_cif(
+    path: &Path,
+    destination: &Path,
+    expected: &str,
+) -> Result<Value, String> {
+    let bytes = read_at_most(path, SOURCE_LIMIT)?;
+    verify_selected_bytes(&bytes, Some(expected))?;
+    let manifest = Value::object([
+        ("format", "palikoi-cif-source/1".into()),
+        ("source_file", SOURCE.into()),
+        ("source_sha256", expected.into()),
+        ("preview", cif_preview(&bytes)?),
+    ]);
+    write_pack(destination, &manifest, [(SOURCE, bytes.as_slice())], || {
+        Ok(manifest.clone())
+    })
 }
 
 pub(crate) fn verified_data(path: &Path) -> Result<(Value, Value), String> {
