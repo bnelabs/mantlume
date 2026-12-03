@@ -3,6 +3,8 @@ use crate::geometry::Vec3;
 use crate::json::Value;
 use crate::raster::Raster;
 use crate::science::{MODEL, Run, Scenario};
+
+pub(crate) mod viewer;
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Write};

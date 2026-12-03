@@ -1,0 +1,12 @@
+[package]
+name = "palikoi-ingest"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "58cc5b81edbfaaea017e72936f219cb3be603657" }
+serde_json = "1"
+sha2 = "0.11"

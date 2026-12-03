@@ -1,6 +1,7 @@
 //! Read local observations and approve replayable scientific studies.
 
 mod analysis;
+pub(crate) mod claims;
 mod hypotheses;
 
 pub(crate) use analysis::analyze;
@@ -23,7 +24,8 @@ const PLAN: &str = "palikoi-study-plan/1";
 const LEGACY_PLAN: &str = "mantlume-study-plan/1";
 pub(crate) const RECEIPT: &str = "palikoi-study-receipt/1";
 pub(crate) const LEGACY_RECEIPT: &str = "mantlume-study-receipt/1";
-pub(crate) const OBSERVATIONS: &str = "palikoi-study-observations/1";
+pub(crate) const OBSERVATIONS: &str = "palikoi-study-observations/2";
+pub(crate) const OBSERVATIONS_V1: &str = "palikoi-study-observations/1";
 pub(crate) const LEGACY_OBSERVATIONS: &str = "mantlume-study-observations/1";
 const WATER: &str = "h2o_g_per_100g_dry";
 const PHASE_THRESHOLD_WT_PERCENT: f64 = 0.10;
@@ -193,7 +195,7 @@ fn observe_edition(
     let mut layers = Vec::new();
     for pack in packs {
         for layer in &pack.layers {
-            let (status, total, records) = match layer.dataset()? {
+            let (status, total, mut records) = match layer.dataset()? {
                 Dataset::Vector(vector) if vector.kind == Kind::Points => {
                     let mut matches = vector
                         .visible(&views)
@@ -320,6 +322,18 @@ fn observe_edition(
                     None => ("outside-grid-footprint", 0, Vec::new()),
                 },
             };
+            if edition == OBSERVATIONS {
+                for record in &mut records {
+                    if text(record, "kind") == Some("assay") {
+                        let id = label(record, "id")?;
+                        let attributes = field(field(record, "record")?, "attributes")?;
+                        let quality = crate::qa::assay_screen(id, attributes)?;
+                        if let Value::Object(fields) = record {
+                            fields.insert("data_quality".into(), quality);
+                        }
+                    }
+                }
+            }
             layers.push(Value::object([
                 ("source", source(pack, layer)?),
                 ("status", status.into()),
@@ -945,7 +959,7 @@ pub(crate) fn replay(receipt: &Value, installed: &[&Pack]) -> Result<Value, Stri
             }
             return Ok(rebuilt);
         }
-        edition @ (OBSERVATIONS | LEGACY_OBSERVATIONS) => {
+        edition @ (OBSERVATIONS | OBSERVATIONS_V1 | LEGACY_OBSERVATIONS) => {
             return replay_observations(receipt, installed, edition);
         }
         RECEIPT | LEGACY_RECEIPT => {}

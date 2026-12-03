@@ -1,6 +1,6 @@
 use crate::figures::Figure;
 use crate::layout::{Manuscript, join};
-use crate::references::{self, GUIDE, Harvard, Run, STYLE};
+use crate::references::{self, Citations, Run};
 use crate::{Bundle, Output, Result, array, digest, study, text};
 use craft_flow::{Cell, FBlock, FTable, Flow, Fmt, Inline, Kind, Para, Spacing, make_img, to_doc};
 use craft_math::{self, math, math_latex, mathml};
@@ -120,13 +120,14 @@ fn assemble(
     bundle: &mut Bundle,
 ) -> Result<Vec<Element>> {
     let tables = study::tables(evidence)?;
-    let citations = Harvard::new(
+    let citations = Citations::new(
         &layout.references,
         layout
             .blocks
             .iter()
             .filter(|block| block.enabled && block.kind != "custom_table")
             .map(|block| block.text.as_str()),
+        layout.citation_style,
     )?;
     let mut result = vec![Element::Prose(Role::Title, vec![Run::plain(&layout.title)])];
     for name in [&layout.author, &layout.affiliation] {
@@ -399,8 +400,8 @@ fn basic_paragraph(inlines: Vec<Inline>, keep_next: bool) -> FBlock {
     })
 }
 
-fn word_table(rows: &[Vec<String>]) -> FBlock {
-    FBlock::Table(FTable {
+fn word_table(rows: &[Vec<String>]) -> FTable {
+    FTable {
         widths: widths(rows),
         borderless: true,
         rows: rows
@@ -421,7 +422,7 @@ fn word_table(rows: &[Vec<String>]) -> FBlock {
             })
             .collect(),
         ..Default::default()
-    })
+    }
 }
 
 fn replace_anchor(latex: &mut String, name: &str, code: &str) -> Result<()> {
@@ -443,6 +444,92 @@ fn replace_anchor(latex: &mut String, name: &str, code: &str) -> Result<()> {
     Ok(())
 }
 
+fn tex_symbols(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    for ch in input.chars() {
+        if ch.is_ascii() {
+            output.push(ch);
+            continue;
+        }
+        if let Some(digit) = "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|character| character == ch)
+        {
+            let _ = write!(output, r"\textsuperscript{{{digit}}}");
+            continue;
+        }
+        if let Some(digit) = "₀₁₂₃₄₅₆₇₈₉".chars().position(|character| character == ch)
+        {
+            let _ = write!(output, r"\textsubscript{{{digit}}}");
+            continue;
+        }
+        let replacement = match ch {
+            '–' => "--",
+            '—' => "---",
+            '‘' => r"\textquoteleft{}",
+            '’' => r"\textquoteright{}",
+            '“' => r"\textquotedblleft{}",
+            '”' => r"\textquotedblright{}",
+            '°' => r"\textdegree{}",
+            '−' => r"\ensuremath{-}",
+            '⁻' => r"\textsuperscript{\ensuremath{-}}",
+            'Δ' => r"\ensuremath{\Delta}",
+            'δ' => r"\ensuremath{\delta}",
+            'ε' => r"\ensuremath{\varepsilon}",
+            'λ' => r"\ensuremath{\lambda}",
+            'μ' => r"\ensuremath{\mu}",
+            'σ' => r"\ensuremath{\sigma}",
+            'χ' => r"\ensuremath{\chi}",
+            _ => {
+                output.push(ch);
+                continue;
+            }
+        };
+        output.push_str(replacement);
+    }
+    output
+}
+
+fn tex_paragraph(role: Role, runs: &[Run], urls: &mut Vec<String>) -> FBlock {
+    let mut paragraph = word_paragraph(role, runs);
+    if let FBlock::Para(block) = &mut paragraph {
+        for (span, run) in block.inlines.iter_mut().zip(runs) {
+            if let Inline::Text(text, _) = span
+                && run.link.as_deref() == Some(run.text.as_str())
+                && run.text.bytes().all(|byte| byte.is_ascii_graphic())
+                && !run.text.contains(['{', '}', '\\', '^'])
+            {
+                *text = format!("PALIKOIURL{}END", urls.len());
+                urls.push(run.text.replace('%', r"\%").replace('#', r"\#"));
+            }
+        }
+    }
+    paragraph
+}
+
+fn tex_table_widths(input: &str, columns: &[Vec<f32>]) -> Result<String> {
+    const BEGIN: &str = r"\noindent\begin{tabular}{";
+    let mut output = String::with_capacity(input.len());
+    let mut widths = columns.iter();
+    for line in input.split_inclusive('\n') {
+        if line.starts_with(BEGIN) {
+            output.push_str(BEGIN);
+            for width in widths.next().ok_or("Unexpected LaTeX table.")? {
+                let width = 0.995 * width / PRINT_WIDTH;
+                write!(
+                    output,
+                    r"p{{\dimexpr {width:.6}\linewidth-2\tabcolsep\relax}}"
+                )?;
+            }
+            output.push_str("}\n");
+        } else {
+            output.push_str(line);
+        }
+    }
+    if widths.next().is_some() {
+        return Err("The LaTeX exporter omitted a manuscript table.".into());
+    }
+    Ok(output)
+}
+
 fn print(
     elements: &[Element],
     layout: &Manuscript,
@@ -457,13 +544,14 @@ fn print(
     word.meta.author.clone_from(&layout.author);
     let mut tex = word.clone();
     let mut anchors = Vec::new();
+    let mut urls = Vec::new();
+    let mut table_widths = Vec::new();
     let mut equations = Vec::new();
     for element in elements {
         match element {
             Element::Prose(role, runs) => {
-                let paragraph = word_paragraph(*role, runs);
-                tex.blocks.push(paragraph.clone());
-                word.blocks.push(paragraph);
+                tex.blocks.push(tex_paragraph(*role, runs, &mut urls));
+                word.blocks.push(word_paragraph(*role, runs));
             }
             Element::Table {
                 caption,
@@ -474,6 +562,8 @@ fn print(
                 word.blocks.push(caption.clone());
                 tex.blocks.push(caption);
                 let table = word_table(rows);
+                table_widths.push(table.widths.clone());
+                let table = FBlock::Table(table);
                 word.blocks.push(table.clone());
                 tex.blocks.push(table);
                 if !notes.is_empty() {
@@ -485,10 +575,11 @@ fn print(
             Element::Figure { index, caption } => {
                 let figure = &figures[*index];
                 if output.docx() {
+                    let (width, height) = figure.point_size(440.0, 465.0)?;
                     let image = make_img(
                         figure.png.clone(),
-                        Some(440.),
-                        Some(440. * 485. / 900.),
+                        Some(width),
+                        Some(height),
                         &join(caption),
                     )
                     .ok_or("Cannot include the figure in Word.")?;
@@ -515,7 +606,7 @@ fn print(
                     vec![Inline::Text(anchor.clone(), Fmt::default())],
                     false,
                 ));
-                anchors.push((anchor, format!(r"\noindent\begin{{minipage}}{{\linewidth}}\includegraphics[width=\linewidth]{{{}}}\par\smallskip", figure.file)));
+                anchors.push((anchor, format!(r"\noindent\begin{{minipage}}{{\linewidth}}\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio]{{{}}}\par\smallskip", figure.pdf_file())));
                 tex.blocks.push(word_paragraph(Role::Reference, caption));
                 let anchor = format!("PALIKOIGRAPHIC{}END", anchors.len());
                 tex.blocks.push(basic_paragraph(
@@ -567,17 +658,34 @@ fn print(
         }
         bundle.write("paper.docx", &craft_docx::write(&doc)?)?;
     }
-    let mut latex = craft_latex::export(&to_doc(&tex))
-        .replace('–', "--").replace('—', "---").replace('°', "\\textdegree{}")
-        .replacen("\\begin{document}", "\\usepackage{graphicx,amsmath,amssymb}\n\\setlength{\\emergencystretch}{3em}\n\\begin{document}", 1);
+    let exported = craft_latex::export(&to_doc(&tex));
+    let mut latex = tex_symbols(&tex_table_widths(&exported, &table_widths)?).replacen(
+        "\\begin{document}",
+        "\\usepackage[a4paper,margin=20.5mm]{geometry}\n\\usepackage{graphicx,amsmath,amssymb,xurl}\n\\urlstyle{same}\n\\setlength{\\emergencystretch}{3em}\n\\begin{document}",
+        1,
+    );
+    for (index, url) in urls.iter().enumerate() {
+        let anchor = format!("PALIKOIURL{index}END");
+        let Some((start, _)) = latex.match_indices(&anchor).next() else {
+            return Err("The LaTeX exporter lost a source link.".into());
+        };
+        if latex[start + anchor.len()..].contains(&anchor) {
+            return Err("The LaTeX export contains an ambiguous source link.".into());
+        }
+        latex.replace_range(
+            start..start + anchor.len(),
+            &format!(r"\nolinkurl{{{url}}}"),
+        );
+    }
     for (name, content) in anchors {
         replace_anchor(&mut latex, &name, &content)?;
     }
     bundle.write("paper.tex", latex.as_bytes())?;
+    let vectors = crate::pdf::export_figures(figures, bundle)?;
     if output.pdf() {
         bundle.write(
             "paper.pdf",
-            &crate::pdf::render(layout, subtitle, elements, figures)?,
+            &crate::pdf::render(layout, subtitle, elements, figures, &vectors)?,
         )?;
     }
     Ok(())
@@ -607,9 +715,11 @@ pub(crate) fn write(
     bundle.write(
         "citations.json",
         &serde_json::to_vec_pretty(&json!({
-            "style": STYLE, "guide": GUIDE, "records": layout.references
+            "style": layout.citation_style.name(), "guide": layout.citation_style.guide(),
+            "records": layout.references
         }))?,
     )?;
+    references::exchange::write(&layout.references, bundle)?;
     bundle.write("manuscript.json", &serde_json::to_vec_pretty(layout)?)?;
     Ok(elements
         .iter()
@@ -654,5 +764,13 @@ mod tests {
         let mut duplicate = format!("{anchor}\n{anchor}\n");
         assert!(replace_anchor(&mut duplicate, anchor, "ambiguous").is_err());
         assert_eq!(duplicate, format!("{anchor}\n{anchor}\n"));
+    }
+
+    #[test]
+    fn latex_preserves_scientific_digits_and_citation_punctuation() {
+        assert_eq!(
+            tex_symbols("²⁰⁶Pb and H₂O in ‘Δσ’"),
+            r"\textsuperscript{2}\textsuperscript{0}\textsuperscript{6}Pb and H\textsubscript{2}O in \textquoteleft{}\ensuremath{\Delta}\ensuremath{\sigma}\textquoteright{}"
+        );
     }
 }

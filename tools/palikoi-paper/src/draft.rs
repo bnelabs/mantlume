@@ -32,6 +32,14 @@ pub(crate) fn prompt(author_copy: &str) -> String {
 
 pub(crate) fn completion_text(endpoint: &str, model: &str, prompt: &str) -> Result<String> {
     loopback(endpoint)?;
+    request_payload(
+        &format!("{endpoint}/chat/completions"),
+        &payload(model, prompt)?,
+        None,
+    )
+}
+
+pub(crate) fn payload(model: &str, prompt: &str) -> Result<String> {
     if prompt.len() > 48_000 {
         return Err("The drafting prompt exceeds 48 KB.".into());
     }
@@ -39,20 +47,29 @@ pub(crate) fn completion_text(endpoint: &str, model: &str, prompt: &str) -> Resu
         max_tokens: 1600,
         temperature: 0.1,
     };
+    Ok(serde_json::to_string(&json!({
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": options.max_tokens,
+        "temperature": options.temperature,
+    }))?)
+}
+
+pub(crate) fn request_payload(url: &str, payload: &str, api_key: Option<&str>) -> Result<String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(0)
+        .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(150)))
         .build()
         .into();
-    let mut response = agent
-        .post(format!("{endpoint}/chat/completions"))
-        .send_json(json!({
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": options.max_tokens,
-            "temperature": options.temperature,
-        }))?;
+    let mut request = agent.post(url).header("Content-Type", "application/json");
+    if let Some(key) = api_key {
+        request = request.header("Authorization", format!("Bearer {key}"));
+    }
+    let mut response = request
+        .send(payload.as_bytes())
+        .map_err(|_| "Could not complete the request to the configured model provider.")?;
     if !response.status().is_success() {
         return Err(format!("Drafting endpoint returned HTTP {}.", response.status()).into());
     }
@@ -60,15 +77,20 @@ pub(crate) fn completion_text(endpoint: &str, model: &str, prompt: &str) -> Resu
         .body_mut()
         .with_config()
         .limit(96_000)
-        .read_json()?;
+        .read_json()
+        .map_err(|_| "The model provider did not return a readable completion.")?;
     if let Some(state) = reply
         .pointer("/choices/0/finish_reason")
         .and_then(Value::as_str)
         && state != "stop"
     {
-        return Err(format!("Draft stopped before completion ({state}).").into());
+        return Err("The model provider stopped before a complete reply.".into());
     }
-    Ok(crate::text(&reply, "/choices/0/message/content")?.to_owned())
+    let content = crate::text(&reply, "/choices/0/message/content")?;
+    if api_key.is_some_and(|key| content.contains(key)) {
+        return Err("The provider reply contained a credential and was discarded.".into());
+    }
+    Ok(content.to_owned())
 }
 
 pub(crate) fn complete(endpoint: &str, model: &str, prompt: &str) -> Result<String> {

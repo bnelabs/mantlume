@@ -1,16 +1,25 @@
 use super::ffi::{
     NIL, Obj, Sel, allocation, class, register, release, rust_string, selector, send, string,
 };
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex, OnceLock};
 
-type Completion = Box<dyn FnOnce(Result<Vec<u8>, String>) + Send>;
+type Completion = Box<dyn FnOnce(Result<Response, String>) + Send>;
+
+#[derive(Debug)]
+pub(crate) struct Response {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) status: isize,
+    pub(crate) final_url: String,
+    pub(crate) headers: BTreeMap<String, String>,
+}
 
 struct Transfer {
     done: Completion,
     bytes: Vec<u8>,
     limit: usize,
     oversized: bool,
+    with_metadata: bool,
 }
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
@@ -79,8 +88,8 @@ extern "C" fn finish(_: Obj, _: Sel, session: Obj, task: Obj, error: Obj) {
     } else if !error.is_null() {
         Err(failure(error))
     } else {
+        let response = unsafe { send!(task, "response" => Obj) };
         let status = unsafe {
-            let response = send!(task, "response" => Obj);
             if send!(response, "isKindOfClass:" => bool, class(c"NSHTTPURLResponse") => Obj) {
                 send!(response, "statusCode" => isize)
             } else {
@@ -92,10 +101,55 @@ extern "C" fn finish(_: Obj, _: Sel, session: Obj, task: Obj, error: Obj) {
         } else if transfer.bytes.is_empty() {
             Err("The publisher returned an empty response.".into())
         } else {
-            Ok(transfer.bytes)
+            let (final_url, headers) = if transfer.with_metadata {
+                details(response)
+            } else {
+                (String::new(), BTreeMap::new())
+            };
+            Ok(Response {
+                bytes: transfer.bytes,
+                status,
+                final_url,
+                headers,
+            })
         }
     };
     (transfer.done)(result);
+}
+
+fn details(response: Obj) -> (String, BTreeMap<String, String>) {
+    unsafe {
+        let url = send!(response, "URL" => Obj);
+        let url = rust_string(send!(url, "absoluteString" => Obj));
+        let fields = send!(response, "allHeaderFields" => Obj);
+        let keys = send!(fields, "allKeys" => Obj);
+        let count = send!(keys, "count" => usize);
+        let headers = (0..count)
+            .map(|index| {
+                let key = send!(keys, "objectAtIndex:" => Obj, index => usize);
+                let value = send!(fields, "objectForKey:" => Obj, key => Obj);
+                (
+                    rust_string(send!(key, "description" => Obj)),
+                    rust_string(send!(value, "description" => Obj)),
+                )
+            })
+            .collect();
+        (url, headers)
+    }
+}
+
+pub(crate) fn capture(url: &str, limit: usize) -> Result<Response, String> {
+    let _pool = super::ffi::Pool::new();
+    let session = Session::new(1, 12.0, 35.0);
+    let (send, receive) = std::sync::mpsc::channel();
+    if !session.fetch_response(url, None, 12.0, limit, true, move |response| {
+        let _ = send.send(response);
+    }) {
+        return Err("Use a valid HTTPS data URL.".into());
+    }
+    receive
+        .recv_timeout(std::time::Duration::from_secs(38))
+        .map_err(|error| format!("Wait for the publisher response: {error}"))?
 }
 
 pub(super) struct Session(Obj);
@@ -144,6 +198,20 @@ impl Session {
         limit: usize,
         done: impl FnOnce(Result<Vec<u8>, String>) + Send + 'static,
     ) -> bool {
+        self.fetch_response(url, accept, timeout, limit, false, move |response| {
+            done(response.map(|response| response.bytes));
+        })
+    }
+
+    fn fetch_response(
+        &self,
+        url: &str,
+        accept: Option<&str>,
+        timeout: f64,
+        limit: usize,
+        with_metadata: bool,
+        done: impl FnOnce(Result<Response, String>) + Send + 'static,
+    ) -> bool {
         if !url.starts_with("https://") {
             return false;
         }
@@ -157,6 +225,9 @@ impl Session {
             if let Some(accept) = accept {
                 send!(request, "setValue:forHTTPHeaderField:" => (), string(accept) => Obj, string("Accept") => Obj);
             }
+            if with_metadata {
+                send!(request, "setValue:forHTTPHeaderField:" => (), string("identity") => Obj, string("Accept-Encoding") => Obj);
+            }
             let task = send!(self.0, "dataTaskWithRequest:" => Obj, request => Obj);
             if task.is_null() {
                 return false;
@@ -169,6 +240,7 @@ impl Session {
                     bytes: Vec::new(),
                     limit,
                     oversized: false,
+                    with_metadata,
                 },
             );
             send!(task, "resume" => ());
@@ -219,6 +291,7 @@ mod tests {
                         bytes: Vec::new(),
                         limit: 1024,
                         oversized: false,
+                        with_metadata: false,
                     },
                 );
                 send!(task, "cancel" => ());

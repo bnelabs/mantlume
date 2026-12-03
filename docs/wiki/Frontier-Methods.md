@@ -1,0 +1,50 @@
+# Compositional methods
+
+`palikoi compositional analyze INPUT.json` evaluates `compositional-aitchison/v1`. The receipt pins the request and reports all part coordinates in the declared order. Explicit transforms require finite positive parts. Use the data-quality workflow to review censored and missing observations beforehand.
+
+```json
+{
+  "operation": "transforms",
+  "parts": [60, 33, 7],
+  "other": [52, 37, 11],
+  "power": 0.5,
+  "partition": [
+    {"positive": [1], "negative": [2]},
+    {"positive": [1, 2], "negative": [3]}
+  ]
+}
+```
+
+Closure scales positive parts to sum to one. Perturbation closes the component-wise product and powering closes the component-wise power. The CLR coordinates subtract their log mean and the ALR coordinates subtract the log of the one-based reference part. The ILR transform uses the orthonormal sequential balances by default. You can supply an explicit partition with one-based part indices. The implementation checks orthonormality. Aitchison distance is Euclidean distance in CLR or ILR coordinates.
+
+Use `operation: "pca"` and an array of `samples` with identical part order to calculate ordinary covariance PCA in CLR space. Outputs include eigenvalues, feature loadings by column and scores. Preserve the part labels with your inputs. The corresponding MCP tool is `analyze_compositional_data`. [Data quality and outlier screening](Data-Quality.md)
+
+`regression` fits one linear response per ILR balance using the aligned `predictors` rows and an intercept. Coefficients retain the supplied predictor order and input scales. `discriminate` takes source `labels` for the training samples and a batch of `queries`. It reports nearest-centroid assignments by Aitchison distance and leave-one-out accuracy for groups with enough training records.
+
+## Barrier kriging
+
+`palikoi spatial krige INPUT.json` predicts a measured quantity within independent terranes. Supply `observations` with value, units, and optional measurement standard deviation, plus `queries` on the same coordinates. Use projected `x_m` and `y_m`, or decimal degrees with a shared geographic `origin` for the regional local plane.
+
+Separate terranes through explicit labels, domain-spanning straight barriers or a digest-pinned installed polygon layer. The covariance matrix has independent blocks. The solver estimates an ordinary kriging mean and variance within each observed block. Queries in unobserved regions return an explicit status. Anisotropy uses a clockwise azimuth from north and a major-to-minor range ratio. Fit spherical, exponential and Matérn 3/2 covariance by weighted least squares on within-terrane variogram bins, or supply explicit parameters. The report includes leave-one-out errors, R² and empirical 95% coverage conditional on the chosen variogram. A two-terrane step control tests both sides to 10⁻¹².
+
+## Geological transects and physics
+
+`palikoi section build INPUT.json` combines a selected native elevation grid, sampled survey units and projected boreholes along a great-circle section. Survey contacts are brackets between sample positions. Give `fault_layers` to intersect the section with installed traces and preserve the matching feature IDs and layer pins. Explicit structural projections retain their apparent dip, throw and source. The section preserves the native elevation datum, missing grid coverage and distinct borehole depth references. [Atlas packs and borehole sections](Atlas-Packs.md)
+
+`palikoi section gravity INPUT.json` integrates the vertical gravity from closed simple density polygons with infinite strike. Use metre coordinates, positive-downward depth and kg/m³ density contrast. The output gives downward-positive gravity in mGal and residuals when stations provide independent observations. Analytical cylinder and wide-slab controls agree to 10⁻⁶ mGal. [Talwani, Worzel and Landisman (1959)](https://doi.org/10.1029/JZ064i001p00049)
+
+`palikoi section thermal INPUT.json` solves a rectangular steady conductive grid with harmonic conductivity at cell faces, fixed surface and basal temperatures, and fixed or insulating sides. Provide conductivity in W/(m·K) and heat production in W/m³. The solver reports its convergence tolerance, upward heat flow at the first grid face and linearly interpolated isotherm crossings. A layered control uses the analytical thermal resistance at each interface. A two-dimensional sinusoidal boundary benchmark verifies second-order refinement.
+
+An optional `heat_flow_calibration` block takes a replayable IHFC Study `observations` report, explicit `stations` with `record_id`, one-based model `column` and `registration_source`, plus `minimum_offset_c` and `maximum_offset_c`. A second solve measures the linear first-face flux response to a 1 °C shift in basal temperature. Bounded least squares fits one uniform basal shift. The receipt reports the original and fitted flux at every registered station and records whether the fit reached a bound. Use independent data to verify a calibrated section and keep the station-to-column assignment explicit. [IHFC workflow](Study-Workspace.md#dorset-and-balfour)
+
+## Scientific claim audit
+
+`palikoi study claim-audit INPUT.json` replays an approved comparison between distinct null and alternative hypotheses. A request states the quantitative claim, the minimum standardized squared-error reduction, the maximum standardized residual and the required number of independent evidence streams. Every reserved observation belongs to exactly one declared stream.
+
+The report records within-scope held-out error, available ΔWAIC, missing predictions and every disconfirming record. The analytical robustness calculation evaluates exact extrema across independent ±1σ intervals on the observed values. An optional verified Sobol receipt provides a separate parameter-sensitivity record. The declared evidence sources and the full comparison remain inspectable by their digests. Classification is governed by the specified criterion and comparison scope. [Competing hypotheses](Study-Workspace.md#competing-hypotheses)
+
+## Diagnose reference residuals
+
+Use `palikoi research diagnose INPUT.json` or the MCP tool `diagnose_reference_residuals`. Set `case` to `whetstone`, `acebuches`, `16lzwx2` or `west-buchan`. Install the matching reference grid or field packs. For field comparisons an optional `project` can supply a replayable archived coupled project for the same bound specimen.
+
+The capsule comparisons keep melt and mineral modes on their published weight or volume bases and retain the grid's phase-boundary records. The field controls compare the saved baseline with one-at-a-time retained-water and redox sensitivities, then compare 0% and 50% garnet isolation under identical v3 heat settings. Whetstone uses 2 and 6 g retained water per 100 g modeled dry oxides. West Buchan uses the previously documented 0.75 and 4 g controls. Both vary modeled initial ferric fraction by ±0.05 within 0–1. These values are scenario inputs. Analytical uncertainties and the unavailable fixed-grid sensitivities are explicit fields in the report. [Whetstone field modes](Whetstone-Lake.md) · [West Buchan](Buchan-Transect.md) · [Capsule controls](Metabasite.md)

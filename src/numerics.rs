@@ -125,6 +125,63 @@ pub(crate) fn chi_square_tail(statistic: f64, dof: usize) -> f64 {
     }
 }
 
+/// Jacobi eigendecomposition of a symmetric matrix. Return descending
+/// eigenvalues and a matrix whose columns are the corresponding eigenvectors.
+pub(crate) fn symmetric_eigen(mut matrix: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let n = matrix.len();
+    let mut eigenvectors: Vec<_> = (0..n)
+        .map(|i| (0..n).map(|j| f64::from(i == j)).collect::<Vec<_>>())
+        .collect();
+    let scale = matrix
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i].abs())
+        .fold(0.0, f64::max);
+    for _ in 0..(32 * n * n) {
+        let mut largest = 0.0;
+        let (mut i, mut j) = (0, 1);
+        for (a, row) in matrix.iter().enumerate() {
+            for (b, &value) in row.iter().enumerate().skip(a + 1) {
+                if value.abs() > largest {
+                    (largest, i, j) = (value.abs(), a, b);
+                }
+            }
+        }
+        if largest <= 1e-14 * scale.max(1.0) {
+            break;
+        }
+        let offdiag = matrix[i][j];
+        let tau = (matrix[j][j] - matrix[i][i]) / (2.0 * offdiag);
+        let tangent = 1.0_f64.copysign(tau) / (tau.abs() + (1.0 + tau * tau).sqrt());
+        let cosine = 1.0 / (1.0 + tangent * tangent).sqrt();
+        let sine = tangent * cosine;
+        matrix[i][i] -= tangent * offdiag;
+        matrix[j][j] += tangent * offdiag;
+        matrix[i][j] = 0.0;
+        matrix[j][i] = 0.0;
+        for k in 0..n {
+            if k != i && k != j {
+                let (a, b) = (matrix[k][i], matrix[k][j]);
+                matrix[k][i] = cosine * a - sine * b;
+                matrix[k][j] = sine * a + cosine * b;
+                matrix[i][k] = matrix[k][i];
+                matrix[j][k] = matrix[k][j];
+            }
+            let (a, b) = (eigenvectors[k][i], eigenvectors[k][j]);
+            eigenvectors[k][i] = cosine * a - sine * b;
+            eigenvectors[k][j] = sine * a + cosine * b;
+        }
+    }
+    let mut order: Vec<_> = (0..n).collect();
+    order.sort_by(|&i, &j| matrix[j][j].total_cmp(&matrix[i][i]));
+    let values = order.iter().map(|&index| matrix[index][index]).collect();
+    let vectors = eigenvectors
+        .iter()
+        .map(|row| order.iter().map(|&index| row[index]).collect())
+        .collect();
+    (values, vectors)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,15 +1,21 @@
+mod map;
+
 use super::{migrate, transect_csv};
 use crate::data::Body;
 use crate::experiment::{Coordinate, field, label, locate};
 use crate::geometry::Vec3;
 use crate::json::Value;
 use crate::packs::{Dataset, Extent, Kind, Pack, sha256_hex};
-use crate::{mars_norm, metapelite, petrology};
+use crate::{mars_norm, metabasite, metapelite, petrology};
 use std::io::Write as _;
 use std::path::Path;
 
 const FORMAT: &str = "palikoi-paper-evidence/1";
+const ANALYSIS_FORMAT: &str = "palikoi-analysis-evidence/1";
 const METHODS: &str = "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/Methods.md";
+const BASINS: &str =
+    "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/Stratigraphy-and-Basins.md";
+const M0027A_PICKS: &str = "https://doi.org/10.1594/PANGAEA.761245";
 pub(crate) const DEFAULT_RADIUS_KM: f64 = 25.0;
 
 fn citation(key: &str, text: &str, url: &str, terms: Value) -> Value {
@@ -120,6 +126,11 @@ fn model(
             "The equilibrium model evaluates the measured oxide composition after explicit preparation of water and iron. The saved pressure and temperature path supplies independent states. Reported phase weights use the modeled wet bulk.",
             vec![equilibrium()],
         )),
+        metabasite::RESULT_FORMAT => Ok((
+            "Fixed-bulk metabasite equilibrium",
+            "The prescribed pressure and temperature states sample the pinned equilibrium grid at a fixed bulk composition. Phase proportions at unresolved boundaries are kept missing.",
+            vec![equilibrium()],
+        )),
         petrology::RESULT_FORMAT => Ok((
             "Modal trace-element partitioning",
             "The trace-element calculation uses a prescribed mineral assemblage, modal fractions, mineral–melt partition coefficients and melt fraction. The scenario identifies the selected process and its calibration source.",
@@ -142,7 +153,7 @@ fn model(
     }
 }
 
-pub(super) fn windows(site: Coordinate, angular: f64) -> Vec<Extent> {
+pub(crate) fn windows(site: Coordinate, angular: f64) -> Vec<Extent> {
     let lat = site.lat.to_radians();
     let south = (site.lat - angular.to_degrees()).max(-90.0);
     let north = (site.lat + angular.to_degrees()).min(90.0);
@@ -195,7 +206,7 @@ fn area(
         .filter(|pack| pack.body == body)
         .collect();
     packs.sort_by(|a, b| (&a.id, &a.version).cmp(&(&b.id, &b.version)));
-    for pack in packs {
+    for pack in &packs {
         for layer in &pack.layers {
             considered += 1;
             let mut points = Vec::new();
@@ -280,6 +291,7 @@ fn area(
             ]));
         }
     }
+    let map = map::site_map(project, site, radius, radius_km, &packs, &layers)?;
     Ok(Value::object([
         ("body", body.name().into()),
         ("latitude", site.lat.into()),
@@ -288,7 +300,13 @@ fn area(
         ("reference_sphere_radius_m", radius.into()),
         ("layers_considered", (considered as f64).into()),
         ("layers", Value::Array(layers)),
+        ("map", map),
     ]))
+}
+
+pub(crate) fn viewer_map(project: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    let area = area(project, installed, DEFAULT_RADIUS_KM, &mut Vec::new())?;
+    Ok(field(&area, "map")?.clone())
 }
 
 pub(crate) fn build(saved: &Value, installed: &[&Pack], radius_km: f64) -> Result<Value, String> {
@@ -408,6 +426,263 @@ pub(crate) fn comparison(saved: &Value, installed: &[&Pack]) -> Result<Value, St
     );
     evidence.insert("hypothesis_comparison".into(), comparison);
     Ok(Value::Object(evidence))
+}
+
+pub(crate) fn analysis(saved: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    let format = label(saved, "format")?;
+    let mut experiment_sources = Vec::new();
+    let (rebuilt, summary, method, method_url) = match format {
+        crate::geochronology::SUMMARY
+        | crate::geochronology::COMPARE
+        | crate::geochronology::CONCORDIA
+        | crate::geochronology::LUHF => (
+            crate::geochronology::replay(saved)?,
+            "Geochronology and isotope evidence",
+            "The verified calculation retains the reported analytical inputs, age or isotope units and method settings.",
+            "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/Geochronology.md",
+        ),
+        crate::gibbs::MB | crate::gibbs::IG => {
+            let rebuilt = crate::gibbs::run(field(saved, "request")?)?;
+            if rebuilt.get("request_sha256") != saved.get("request_sha256")
+                || rebuilt.get("result") != saved.get("result")
+            {
+                return Err("The Gibbs analysis differs from the archived calculation.".into());
+            }
+            (
+                rebuilt,
+                "Live Gibbs equilibrium",
+                "The Gibbs minimum uses the explicit bulk, thermodynamic calibration, and pressure–temperature path.",
+                METHODS,
+            )
+        }
+        crate::stratigraphy::backstrip::FORMAT => (
+            super::study::replay(saved, installed)?,
+            "Basin subsidence by backstripping",
+            "Sediment layers were decompacted by preserving solid thickness. The Airy calculation removes the local sediment and water loads using the specified densities. The archived request records the depth, age, lithology, paleowater and eustatic assumptions.",
+            BASINS,
+        ),
+        metabasite::RESULT_FORMAT
+        | metapelite::RESULT_FORMAT
+        | metapelite::coupled::RESULT_FORMAT
+        | mars_norm::RESULT_FORMAT
+        | petrology::RESULT_FORMAT
+        | crate::whole_rock::RESULT_FORMAT
+        | crate::metamorphic::RESULT_FORMAT
+        | "mantlume-calcite-experiment-result/1"
+        | "mantlume-sulfate-experiment-result/1"
+        | "mantlume-toluca-assay-mixing-result/1" => {
+            let request = field(saved, "request")?;
+            let rebuilt = crate::experiment::replay_with_math(
+                request,
+                installed.iter().copied(),
+                super::saved_math(request, saved)?,
+            )?;
+            if let Some(path) = super::difference(Some(saved), Some(&rebuilt), 0.0) {
+                return Err(format!(
+                    "The archived experiment differs from replay at {path}."
+                ));
+            }
+            for key in ["assay", "bulk", "path", "local_equilibrium_grid"] {
+                if let Some(source) = request
+                    .get(key)
+                    .and_then(|input| input.get("source"))
+                    .and_then(Value::text)
+                {
+                    cite_source(
+                        &mut experiment_sources,
+                        &format!("analysis-source-{key}"),
+                        source,
+                    );
+                }
+            }
+            let energetic = saved.get("model").and_then(Value::text)
+                == Some(metapelite::coupled::ENERGETIC_MODEL);
+            let (summary, method, _) = model(format, energetic).unwrap_or((
+                format,
+                "The experiment was replayed from the archived request with its recorded source observations and model settings.",
+                Vec::new(),
+            ));
+            (rebuilt, summary, method, METHODS)
+        }
+        _ => {
+            let workflow = crate::research::WORKFLOWS
+                .iter()
+                .find(|entry| entry.format == format);
+            let summary = workflow.map_or(format, |entry| entry.tool);
+            let method = workflow.map_or(
+                "The archived study receipt was verified by replay.",
+                |entry| entry.description,
+            );
+            let rebuilt = super::study::replay(saved, installed)?;
+            (rebuilt, summary, method, METHODS)
+        }
+    };
+    let mut references = vec![citation(
+        "methods",
+        "Palikoi scientific methods",
+        method_url,
+        Value::Null,
+    )];
+    references.extend(experiment_sources);
+    if format == crate::cross_section::SECTION {
+        cite_section(field(&rebuilt, "result")?, &mut references)?;
+    }
+    if let Some(source) = rebuilt.get("request").and_then(|r| r.get("source")) {
+        if let Some(text) = source.text() {
+            cite_source(&mut references, "analysis-source", text);
+            if format == crate::stratigraphy::backstrip::FORMAT
+                && text.contains("PANGAEA.761245")
+                && !references
+                    .iter()
+                    .any(|row| row.get("url").and_then(Value::text) == Some(M0027A_PICKS))
+            {
+                references.push(citation(
+                    "m0027a-depth",
+                    "Expedition 313 Scientists (2010), correlation of seismic sequence boundaries to core surfaces, IODP Hole 313-M0027A",
+                    M0027A_PICKS,
+                    "CC BY 3.0".into(),
+                ));
+            }
+        } else if let Some(url) = source
+            .get("citation_url")
+            .or_else(|| source.get("source_url"))
+            .and_then(Value::text)
+            && url.starts_with("https://")
+        {
+            let title = source
+                .get("citation")
+                .or_else(|| source.get("title"))
+                .and_then(Value::text)
+                .unwrap_or("Analytical source");
+            references.push(citation("analysis-source", title, url, Value::Null));
+        }
+    }
+    Ok(analysis_evidence(
+        rebuilt,
+        summary,
+        method,
+        references,
+        Vec::new(),
+    ))
+}
+
+fn cite_section(section: &Value, references: &mut Vec<Value>) -> Result<(), String> {
+    let mut include = |source: &str, url: &str, terms: Value| {
+        if !references
+            .iter()
+            .any(|item| item.get("url").and_then(Value::text) == Some(url))
+        {
+            let key = format!("analysis-source-{}", references.len());
+            references.push(citation(&key, source, url, terms));
+        }
+    };
+    let terrain = field(section, "terrain_source")?;
+    let layers = ["survey_sections", "borehole_sections"]
+        .into_iter()
+        .flat_map(|name| super::study::rows(section, name))
+        .filter_map(|row| row.get("source"));
+    let faults = super::study::rows(section, "mapped_fault_crossings")
+        .iter()
+        .filter_map(|row| row.get("layer"));
+    for source in std::iter::once(terrain).chain(layers).chain(faults) {
+        let layer = field(source, "layer")?;
+        include(
+            label(layer, "source")?,
+            label(layer, "source_url")?,
+            field(layer, "license")?.clone(),
+        );
+    }
+    for hole in super::study::rows(section, "borehole_sections")
+        .iter()
+        .flat_map(|row| super::study::rows(row, "columns"))
+        .filter(|row| row.get("core_source").is_some())
+        .take(64)
+    {
+        for key in ["core_source", "boundary_source"] {
+            let table = field(hole, key)?;
+            // Publisher citations end with the DOI already stored separately.
+            let url = label(table, "url")?;
+            let text = label(table, "citation")?.trim_end_matches(url).trim_end();
+            include(text, url, crate::packs::subsurface::LICENSE.into());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn quality(input: &Path, installed: &[&Pack]) -> Result<Value, String> {
+    let report = crate::qa::audit(input, installed)?;
+    let titles = [
+        (
+            "Analytical closure and charge balance",
+            "Distributions of compatible oxide totals and aqueous charge-balance errors.",
+        ),
+        (
+            "Missingness and censoring",
+            "Sample-level matrix of observed, censored, missing and invalid records.",
+        ),
+        (
+            "Compositional diagnostics",
+            "CLR PCA and robust Mahalanobis Q–Q comparison.",
+        ),
+        (
+            "Bivariate screening",
+            "Harker or duplicate-precision screening across comparable measurements.",
+        ),
+        (
+            "Spatial integrity",
+            "Sample positions with location and map-unit flags.",
+        ),
+    ];
+    let figures = crate::qa::plot_files(&report)?
+        .into_iter()
+        .zip(titles)
+        .map(|((name, svg), (title, caption))| {
+            Value::object([
+                ("name", name.into()),
+                ("title", title.into()),
+                ("caption", caption.into()),
+                ("svg_sha256", sha256_hex(svg.as_bytes()).into()),
+                ("svg", svg.into()),
+            ])
+        })
+        .collect();
+    Ok(analysis_evidence(
+        report,
+        "Geoscience data quality audit",
+        "The audit checked available geochemical, statistical, spatial and provenance measures on their declared basis.",
+        vec![citation(
+            "methods",
+            "Palikoi data quality methods",
+            "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/Data-Quality.md",
+            Value::Null,
+        )],
+        figures,
+    ))
+}
+
+fn analysis_evidence(
+    analysis: Value,
+    summary: &str,
+    method: &str,
+    references: Vec<Value>,
+    figures: Vec<Value>,
+) -> Value {
+    Value::object([
+        ("format", ANALYSIS_FORMAT.into()),
+        (
+            "generator",
+            format!("Palikoi {}", env!("CARGO_PKG_VERSION")).into(),
+        ),
+        (
+            "analysis_sha256",
+            sha256_hex(analysis.encode().as_bytes()).into(),
+        ),
+        ("analysis", analysis),
+        ("summary", summary.into()),
+        ("method_description", method.into()),
+        ("references", Value::Array(references)),
+        ("figures", Value::Array(figures)),
+    ])
 }
 
 pub(crate) fn save(path: &Path, evidence: &Value) -> Result<(), String> {

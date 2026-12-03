@@ -9,7 +9,7 @@ The draft includes the research question, study area, methods, inputs and units,
 - Use **Add block** for a section, prose, web link, attachment, table or equation. The same menu includes tables, figures and equations generated from the replay. Select a block to edit it, move it or exclude it from the manuscript.
 - Paste tab-separated rows into a custom table. Write LaTeX in a custom equation block. Add source URLs as links, or attach files to the portable bundle. An individual attachment can use up to 32 MB, with 96 MB total per bundle.
 - Use **Citations** to insert an author–date reference or add a source with its authors, year, title and publisher or journal. A citation marker such as `[[source-id|p. 12]]` adds a pinpoint citation. Uncited records stay in the edit file so they can be used later. The printed reference list includes cited records. Review any incomplete source fields before submission. [Open University Cite Them Right Harvard guide](https://university.open.ac.uk/library/referencing-and-plagiarism/quick-guide-to-harvard-referencing-cite-them-right)
-- **Save layout** stores a JSON draft for editing later. **Open layout** checks the verified project and study-area digests. Export editable Word, PDF, or both. The bundle includes the author's layout, a LaTeX copy, original evidence, SHA-256 checksums, and SVG and 1800-pixel PNG figures. Attachments and model playback travel alongside the manuscript.
+- **Save layout** stores a JSON draft for editing later. **Open layout** checks the verified project and study-area digests. Export editable Word, PDF, or both. The bundle includes the author's layout, a LaTeX copy, original evidence, SHA-256 checksums, and SVG, vector PDF and 1800-pixel PNG figures. Attachments and model playback travel alongside the manuscript.
 
 | Supported replay | Study output |
 | --- | --- |
@@ -18,7 +18,7 @@ The draft includes the research question, study area, methods, inputs and units,
 | Apollo modal partitioning | Measured trace assay and model melt for the first saved case, plus all saved cases and their uncertainties in the verified JSON |
 | Mars dry CIPW norm | Mineral weights for the prescribed ferric-iron scenarios and the measured APXS assay |
 
-Modeled pressure–temperature paths get a GIF with the saved step and elapsed time. Word uses editable native equations and tables. PDF uses the same block order and Harvard citations, with typeset equations, figures and page numbers.
+Modeled pressure–temperature paths get a GIF with the saved step and elapsed time. Word uses editable native equations and tables. The PDF manuscript embeds vector charts and maps. The LaTeX copy uses the individual figure PDFs.
 
 For an energetic coupled project, the manuscript includes the garnet-core mass balance, phase enthalpy equation and interval energy budget. The supplement includes the heat and core columns from the verified v3 replay. [Coupled model inputs and accounting](Coupled-Transect.md#optional-heat-exchange-and-garnet-fractionation)
 
@@ -32,6 +32,12 @@ palikoi-paper template EVIDENCE.json > EDITOR-TEMPLATE.json
 palikoi-paper EVIDENCE.json NEW_PAPER_FOLDER --format both --author "Author Name" --question "Research question"
 palikoi-paper EVIDENCE.json ANOTHER_PAPER_FOLDER --format pdf --manuscript manuscript.json
 ```
+
+Use `--citation-style harvard|agu|gsa|nature|elsevier` to select citation and reference formatting. The bundle includes BibTeX, RIS and CSL-JSON for the full editable reference pool. Harvard is the default. Nature references follow order of first citation.
+
+`palikoi study export-paper RECEIPT.json EVIDENCE.json` accepts replayable analysis receipts, including geochronology, backstripping, Gibbs, uncertainty, cross-section workflows and saved `palikoi experiment` results. Its analysis evidence retains the exact replayed JSON and digest. The default draft includes domain figures for selected geochronology, basin, section and petrology outputs. `palikoi qa export-paper INPUT --out EVIDENCE.json` builds the five diagnostic visuals directly from the audited source. The companion exports these SVGs and tags their PNG versions at 300 DPI.
+
+The geological section figure plots terrain elevations, sampled contact brackets, surface fault crossings and explicitly projected dips. For archived IODP core runs, a companion panel shows recovery and reported boundary picks on the local seafloor depth scale. Each section receipt retains the full survey and borehole records with their source pins.
 
 The template response contains a `manuscript` object and a list of available model and evidence blocks. Pass the edited `manuscript` object as a standalone JSON file. The bundle stores it as `manuscript.json`. A relative attachment path resolves against the layout's folder. Preserve the project, its installed pack editions and source terms with the export.
 
@@ -51,7 +57,7 @@ The companion saves the manuscript's evidence summary and citations in `ai-promp
 palikoi-paper EVIDENCE.json NEW_PAPER_FOLDER --ai-endpoint http://127.0.0.1:11434/v1 --model YOUR_MODEL_ID
 ```
 
-The companion's `ask-study` command reads `palikoi-local-assistant-context/1` and the original `mantlume-local-assistant-context/1`. It returns `palikoi-local-study-advice/1` for review. The Study workspace also recognizes advice labeled `mantlume-local-study-advice/1`.
+The companion's `preview-study ENDPOINT MODEL` command reads `palikoi-assistant-context/2` and returns the destination, exact outgoing body and approval SHA-256. Use the returned digest with `ask-study ENDPOINT MODEL --approve SHA256` and the same context. For HTTPS providers pass `--key-env ENV_NAME` to both commands. Version 2 advice records the prompt and reply digests, proposals and prose checks. The companion also supports the two original local context editions.
 
 ## Build and verify
 
@@ -62,4 +68,6 @@ CARGO_TARGET_DIR="$(mktemp -d)" cargo build --locked --release --manifest-path t
 bash tools/package_macos.sh /path/to/palikoi /path/to/Palikoi.app /path/to/palikoi-paper /path/to/craft-libs
 ```
 
-With the published projects and their packs staged by version, `tools/validate_paper_export.py` checks the five study bundles, evidence pins, manuscript formats, equations, figures and scientific supplements.
+With the published projects and packs staged by version, `tools/validate_paper_export.py` checks the five study bundles, evidence pins, manuscript formats, equations, figures and scientific supplements. Add `--west-buchan PATH` for the saved West Buchan project and its two packs. Add `--analysis-controls` to verify the IODP 313 backstripping manuscript and the geochronology manuscript in all five citation styles. Pass the local ETOPO2 pack with `--section-terrain PATH` to verify the profile and core recovery figure using all three expedition logs.
+
+Project manuscripts can include a local geological map from the bound survey's actual vector geometry and registered nearby observations. The archived study area records the map datum, scale, shape limits and source digests. IODP 313 backstripping additionally uses the cited M0027A depth and age context and tabulates the subsidence bracket due to paleowater depth. [M0027A source depths](https://doi.pangaea.de/10.1594/PANGAEA.761245) · [Browning et al. chronology](https://pubs.usgs.gov/publication/70060019)

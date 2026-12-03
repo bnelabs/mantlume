@@ -15,7 +15,7 @@ use crate::reference_data::{ACEBUCHES_MANIFEST, ACEBUCHES_TABLE, CAPSULE_MANIFES
 
 pub(crate) const EXAMPLE: &str = include_str!("../examples/acebuches-metabasite-path.json");
 pub(crate) const HELD_OUT_EXAMPLE: &str = include_str!("../examples/16lzwx2-metabasite-path.json");
-const CAPSULE_OBSERVATIONS: &str = include_str!("../tests/fixtures/16lzwx2-wang.json");
+pub(crate) const CAPSULE_OBSERVATIONS: &str = include_str!("../tests/fixtures/16lzwx2-wang.json");
 pub(crate) const HELD_OUT_ID: &str = "eastern-himalaya-16lzwx2";
 const ACEBUCHES_ID: &str = "acebuches-amphibolite";
 

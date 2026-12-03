@@ -42,6 +42,7 @@ pub(super) fn import() {
                         study::RECEIPT
                         | study::LEGACY_RECEIPT
                         | study::OBSERVATIONS
+                        | study::OBSERVATIONS_V1
                         | study::LEGACY_OBSERVATIONS
                         | study::ANALYSIS,
                     ) => study::replay(&saved, &installed),
@@ -88,7 +89,7 @@ pub(super) fn import() {
                 }
                 if matches!(
                     document.get("format").and_then(Value::text),
-                    Some(study::OBSERVATIONS | study::LEGACY_OBSERVATIONS)
+                    Some(study::OBSERVATIONS | study::OBSERVATIONS_V1 | study::LEGACY_OBSERVATIONS)
                 ) {
                     if let Err(error) =
                         with_state(|state| study_view::restore_observations(state, &document))

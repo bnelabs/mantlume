@@ -9,7 +9,11 @@ Open Palikoi to see Earth. The other bodies appear in the body selector, and eac
 
 Use **1**, **2**, **3** and **4** to switch workspaces. **F** opens place search, **0** resets the view, and **Space** starts or pauses the current timeline.
 
+Press **⌘K** on macOS to search commands, bodies and catalogued sites.
+
 In the local candidate, **Study** or **S** opens the map-led workspace. Import a saved coupled project to review the bound assay, regional observations and modeled section. [Study workspace](Study-Workspace.md)
+
+Use `palikoi project export-viewer INPUT.json NEW.html` to open a saved study in a browser offline. The file carries the archived evidence, plot controls and a digest check. [Viewer exports](Exports.md#offline-browser-viewer)
 
 To add publisher geology, import an extracted atlas-pack folder or its manifest. **Data sources** offers curated packs, direct queries of selected public records, reviewed literature, and dated sample table imports. Use **Manage layers** to choose which installed datasets appear and click the map for exact source records. **Explore planetary imagery** opens close views on the Moon, Mars, Venus, Mercury, Ceres, Vesta and Io. [Pack downloads and loading](Atlas-Packs.md) · [Dates and public databases](Literature-Sources.md)
 

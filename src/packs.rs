@@ -6,7 +6,7 @@ pub(crate) mod literature;
 pub(crate) mod plate_model;
 mod plate_rotation;
 pub(crate) mod plate_topology;
-mod point_import;
+pub(crate) mod point_import;
 pub(crate) mod profile;
 pub(crate) mod public_data;
 mod sha256;
@@ -96,6 +96,7 @@ pub struct Layer {
     pub description: String,
     pub record_schema: Option<String>,
     publisher_response: Option<public_data::PublisherResponse>,
+    expected_sha256: Option<String>,
     #[cfg(target_os = "macos")]
     pub default_enabled: bool,
     pub kind: Kind,
@@ -273,7 +274,7 @@ impl FileStamp {
     }
 }
 
-fn read_at_most(path: &Path, max: u64) -> Result<Vec<u8>, String> {
+pub(crate) fn read_at_most(path: &Path, max: u64) -> Result<Vec<u8>, String> {
     let stamp = FileStamp::read(path, max)?;
     read_stamped_file(path, &stamp, max)
 }
@@ -526,6 +527,18 @@ impl Layer {
             .get("publisher_response")
             .map(|response| public_data::PublisherResponse::open(folder, response, total_bytes))
             .transpose()?;
+        let expected_sha256 = entry
+            .get("file_sha256")
+            .map(|value| {
+                value
+                    .text()
+                    .filter(|digest| {
+                        digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    })
+                    .map(str::to_owned)
+                    .ok_or("Expected a layer SHA-256 digest.")
+            })
+            .transpose()?;
         Ok(Self {
             id,
             kind,
@@ -549,6 +562,7 @@ impl Layer {
             description: required(entry, "description")?.into(),
             record_schema,
             publisher_response,
+            expected_sha256,
             #[cfg(target_os = "macos")]
             default_enabled: matches!(entry.get("default_enabled"), Some(Value::Bool(true))),
         })
@@ -569,6 +583,13 @@ impl Layer {
             return Err("The layer path changed. Reopen the pack and retry.".into());
         }
         let bytes = read_stamped_file(&self.file, &self.stamp, MAX_LAYER_BYTES)?;
+        if self
+            .expected_sha256
+            .as_ref()
+            .is_some_and(|expected| sha256::hex(&bytes) != *expected)
+        {
+            return Err(format!("Layer {} differs from its SHA-256 pin.", self.id));
+        }
         let dataset = match &self.grid_metadata {
             Some(entry) => Dataset::Grid(Grid::read(bytes, entry)?),
             None => Dataset::Vector(Vector::read(bytes, self.kind)?),

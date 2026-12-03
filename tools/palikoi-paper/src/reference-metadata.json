@@ -60,6 +60,21 @@
     "title": "MAGEMin, an Efficient Gibbs Energy Minimizer: Application to Igneous Systems",
     "year": "2022"
   },
+  "https://doi.org/10.1130/ges00857.1": {
+    "authors": "Browning, J.V.; Miller, K.G.; Sugarman, P.J.; Barron, J.; McCarthy, F.M.G.; Kulhanek, D.K.; Katz, M.E.; Feigenson, M.D.",
+    "details": "9(6), pp. 1434–1456",
+    "kind": "journal",
+    "publication": "Geosphere",
+    "title": "Chronology of Eocene–Miocene sequences on the New Jersey shallow shelf: Implications for regional, interregional, and global correlations",
+    "year": "2013"
+  },
+  "https://doi.org/10.1594/pangaea.761245": {
+    "authors": "Expedition 313 Scientists",
+    "kind": "dataset",
+    "publication": "PANGAEA",
+    "title": "Correlation of seismic sequence boundaries to core surfaces, IODP Hole 313-M0027A",
+    "year": "2010"
+  },
   "https://doi.org/10.1093/petrology/25.4.894": {
     "accessed": "2 December 2026",
     "authors": "England, P.C.; Thompson, A.B.",
@@ -113,6 +128,22 @@
     "publication": "Journal of the Geological Society",
     "title": "Metamorphism of the Buchan type-area, NE Scotland and its relation to the adjacent Barrovian domain",
     "year": "2022"
+  },
+  "https://doi.org/10.1144/gsjgs.152.2.0383": {
+    "authors": "Dempster, T.J.; Hudson, N.F.C.; Rogers, G.",
+    "details": "152(2), pp. 383–390",
+    "kind": "journal",
+    "publication": "Journal of the Geological Society",
+    "title": "Metamorphism and cooling of the NE Dalradian",
+    "year": "1995"
+  },
+  "https://doi.org/10.2138/am-2001-11-1208": {
+    "authors": "López, S.; Castro, A.",
+    "details": "86(11–12), pp. 1396–1403",
+    "kind": "journal",
+    "publication": "American Mineralogist",
+    "title": "Determination of the fluid–absent solidus and supersolidus phase relationships of MORB-derived amphibolites in the range 4–14 kbar",
+    "year": "2001"
   },
   "https://doi.org/10.4095/pf995j5tgu": {
     "accessed": "2 December 2026",

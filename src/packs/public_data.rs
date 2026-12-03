@@ -23,6 +23,7 @@ const PDS_SEARCH: &str = "https://pds.nasa.gov/api/search/1/products";
 pub(crate) const MAX_RESPONSE_BYTES: u64 = 8 * MIB;
 pub(super) const RESPONSE_FILE: &str = "publisher-response.json";
 pub(super) const TABLE_FILE: &str = "publisher-response.csv";
+pub(crate) const INGEST_SOURCE_FILE: &str = "ingest-source.bin";
 const MAX_RECORDS: usize = 250;
 
 pub(crate) const AUSTRALIA: &[(&str, &str)] = &[
@@ -634,6 +635,7 @@ impl PublisherResponse {
         let limit = match name {
             RESPONSE_FILE => MAX_RESPONSE_BYTES,
             TABLE_FILE => super::georoc::MAX_SOURCE_BYTES,
+            INGEST_SOURCE_FILE => crate::ingest::SOURCE_LIMIT,
             _ => return Err("Expected a supported publisher response filename.".into()),
         };
         if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {

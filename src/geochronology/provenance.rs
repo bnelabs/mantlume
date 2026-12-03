@@ -213,7 +213,7 @@ fn mds(distance: &[Vec<f64>]) -> (Vec<[f64; 2]>, [f64; 2]) {
         .map(|row| row.iter().map(|d| d * d).sum::<f64>() / n as f64)
         .collect();
     let grand = means.iter().sum::<f64>() / n as f64;
-    let mut matrix: Vec<_> = distance
+    let matrix: Vec<_> = distance
         .iter()
         .enumerate()
         .map(|(i, row)| {
@@ -223,55 +223,11 @@ fn mds(distance: &[Vec<f64>]) -> (Vec<[f64; 2]>, [f64; 2]) {
                 .collect::<Vec<_>>()
         })
         .collect();
-    let mut eigenvectors: Vec<_> = (0..n)
-        .map(|i| (0..n).map(|j| f64::from(i == j)).collect::<Vec<_>>())
-        .collect();
-    let scale = matrix
-        .iter()
-        .enumerate()
-        .map(|(i, row)| row[i].abs())
-        .fold(0.0, f64::max);
-    for _ in 0..(32 * n * n) {
-        let mut largest = 0.0;
-        let (mut i, mut j) = (0, 1);
-        for (a, row) in matrix.iter().enumerate() {
-            for (b, &value) in row.iter().enumerate().skip(a + 1) {
-                if value.abs() > largest {
-                    (largest, i, j) = (value.abs(), a, b);
-                }
-            }
-        }
-        if largest <= 1e-14 * scale.max(1.0) {
-            break;
-        }
-        let offdiag = matrix[i][j];
-        let tau = (matrix[j][j] - matrix[i][i]) / (2.0 * offdiag);
-        let tangent = 1.0_f64.copysign(tau) / (tau.abs() + (1.0 + tau * tau).sqrt());
-        let cosine = 1.0 / (1.0 + tangent * tangent).sqrt();
-        let sine = tangent * cosine;
-        matrix[i][i] -= tangent * offdiag;
-        matrix[j][j] += tangent * offdiag;
-        matrix[i][j] = 0.0;
-        matrix[j][i] = 0.0;
-        for k in 0..n {
-            if k != i && k != j {
-                let (a, b) = (matrix[k][i], matrix[k][j]);
-                matrix[k][i] = cosine * a - sine * b;
-                matrix[k][j] = sine * a + cosine * b;
-                matrix[i][k] = matrix[k][i];
-                matrix[j][k] = matrix[k][j];
-            }
-            let (a, b) = (eigenvectors[k][i], eigenvectors[k][j]);
-            eigenvectors[k][i] = cosine * a - sine * b;
-            eigenvectors[k][j] = sine * a + cosine * b;
-        }
-    }
-    let mut order: Vec<_> = (0..n).collect();
-    order.sort_by(|&i, &j| matrix[j][j].total_cmp(&matrix[i][i]));
-    let values = [matrix[order[0]][order[0]], matrix[order[1]][order[1]]];
+    let (eigenvalues, eigenvectors) = crate::numerics::symmetric_eigen(matrix);
+    let values = [eigenvalues[0], eigenvalues[1]];
     let coordinates = eigenvectors
         .into_iter()
-        .map(|row| std::array::from_fn(|axis| row[order[axis]] * values[axis].max(0.0).sqrt()))
+        .map(|row| std::array::from_fn(|axis| row[axis] * values[axis].max(0.0).sqrt()))
         .collect();
     (coordinates, values)
 }

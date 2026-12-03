@@ -11,11 +11,14 @@ use crate::{
 use std::io::{self, BufRead, Read, Write};
 use std::path::PathBuf;
 
+mod entrypoints;
+
 const PROTOCOL: &str = "2025-11-25";
 const LEGACY_PROTOCOL: &str = "2025-03-26";
 const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 
 fn tool(name: &str, description: &str, input: Value, structured_schema: bool) -> Value {
+    let creates_pack = name == "create_ingest_pack";
     let mut fields = vec![
         ("name", name.into()),
         ("description", description.into()),
@@ -23,9 +26,12 @@ fn tool(name: &str, description: &str, input: Value, structured_schema: bool) ->
         (
             "annotations",
             Value::object([
-                ("readOnlyHint", Value::Bool(name != "execute_study_run")),
+                (
+                    "readOnlyHint",
+                    Value::Bool(name != "execute_study_run" && !creates_pack),
+                ),
                 ("destructiveHint", Value::Bool(false)),
-                ("idempotentHint", Value::Bool(true)),
+                ("idempotentHint", Value::Bool(!creates_pack)),
                 ("openWorldHint", Value::Bool(false)),
             ]),
         ),
@@ -43,6 +49,27 @@ fn output_schema(name: &str) -> Value {
         "verify_atlas_pack" => &[("id", "string"), ("version", "string"), ("layers", "array")],
         "list_project_assays" => &[("assays", "array")],
         "read_terrain_profile" => &[("csv", "string")],
+        "sniff_data_file" => &[
+            ("format", "string"),
+            ("recipe", "object"),
+            ("source_sha256", "string"),
+        ],
+        "preview_ingest_mapping" => &[
+            ("format", "string"),
+            ("records", "array"),
+            ("recipe_sha256", "string"),
+        ],
+        "create_ingest_pack" => &[("format", "string"), ("files_sha256", "object")],
+        "convert_coordinates" => &[
+            ("format", "string"),
+            ("result", "object"),
+            ("request_sha256", "string"),
+        ],
+        "audit_data_quality" => &[
+            ("format", "string"),
+            ("findings", "array"),
+            ("diagnostics", "object"),
+        ],
         "run_geochron_summary"
         | "compare_age_distributions"
         | "run_upb_concordia"
@@ -332,6 +359,14 @@ fn tool_list(protocol: &str) -> Value {
                     ),
                 ),
             ])),
+        ),
+        tool(
+            "read_analysis_paper_evidence",
+            "Verify a scientific receipt and return manuscript evidence with source pins.",
+            required_schema(
+                [("receipt", Value::object([("type", "object".into())]))],
+                &["receipt"],
+            ),
         ),
         tool(
             "read_study_observations",
@@ -794,13 +829,15 @@ fn tool_list(protocol: &str) -> Value {
         ),
     ];
     tools.extend(crate::research::WORKFLOWS.iter().map(|workflow| {
-        let properties = Value::object(
-            workflow
-                .required
-                .iter()
-                .chain(workflow.optional)
-                .map(|&(key, kind)| (key, Value::object([("type", kind.into())]))),
-        );
+        let properties = Value::object(workflow.required.iter().chain(workflow.optional).map(
+            |&(key, kind)| {
+                let types = kind.split_once("-or-").map_or_else(
+                    || kind.into(),
+                    |(first, second)| Value::Array(vec![first.into(), second.into()]),
+                );
+                (key, Value::object([("type", types)]))
+            },
+        ));
         let required = Value::Array(
             workflow
                 .required
@@ -825,6 +862,51 @@ fn tool_list(protocol: &str) -> Value {
             ),
         )
     }));
+    let path = || ("path", Value::object([("type", "string".into())]));
+    let recipe = || ("recipe", Value::object([("type", "object".into())]));
+    tools.extend([
+        tool(
+            "sniff_data_file",
+            "Inspect a local delimited or fixed-width table and propose a mapping.",
+            required_schema([path()], &["path"]),
+        ),
+        tool(
+            "preview_ingest_mapping",
+            "Apply a proposed mapping to the first 20 rows of a local source.",
+            required_schema([path(), recipe()], &["path", "recipe"]),
+        ),
+        tool(
+            "create_ingest_pack",
+            "Create a new offline pack with source bytes, mapping and normalized rows.",
+            required_schema(
+                [
+                    path(),
+                    recipe(),
+                    ("destination", Value::object([("type", "string".into())])),
+                ],
+                &["path", "recipe", "destination"],
+            ),
+        ),
+        tool(
+            "verify_ingest_pack",
+            "Verify the source, recipe and normalized records by SHA-256 and replay.",
+            required_schema([path()], &["path"]),
+        ),
+        tool(
+            "audit_data_quality",
+            "Read a dataset, verify available pins and screen chemistry, locations and data completeness.",
+            required_schema(
+                [
+                    path(),
+                    ("include_plots", Value::object([("type", "boolean".into())])),
+                    ("pack_paths", Value::object([
+                        ("type", "array".into()), ("items", Value::object([("type", "string".into())])),
+                    ])),
+                ],
+                &["path"],
+            ),
+        ),
+    ]);
     tools.push(tool("run_paleobio_analysis", "Reconstruct pinned PBDB collections and estimate midpoint diversity from the selected sample.",
         required_schema([("request", schema(Value::object([
             ("fossils", schema(Value::object([]))), ("plate_model", schema(Value::object([]))),
@@ -1190,6 +1272,66 @@ fn invoke(atlas: &mut Atlas, name: &str, args: &Value) -> Result<Value, String> 
         return workflow.run(request, &installed);
     }
     match name {
+        "audit_data_quality" => {
+            experiment::fields(
+                args,
+                "quality tool arguments",
+                &["path", "pack_paths", "include_plots"],
+            )?;
+            let path = std::path::Path::new(experiment::label(args, "path")?);
+            let supplied;
+            let packs = if let Some(paths) = args.get("pack_paths") {
+                let paths = experiment::list(paths, "quality context packs", 0, 48)?
+                    .iter()
+                    .map(|path| {
+                        path.text()
+                            .map(PathBuf::from)
+                            .ok_or("Choose atlas pack paths.")
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                supplied = packs::open_manifests(&paths)?;
+                supplied.iter().collect::<Vec<_>>()
+            } else {
+                atlas.load()?.iter().collect::<Vec<_>>()
+            };
+            let mut report = crate::qa::audit(path, &packs)?;
+            if args.get("include_plots") == Some(&Value::Bool(true)) {
+                let plots = crate::qa::plot_files(&report)?;
+                if let Value::Object(fields) = &mut report {
+                    fields.insert(
+                        "plots".into(),
+                        Value::object(plots.into_iter().map(|(name, svg)| (name, svg.into()))),
+                    );
+                }
+            }
+            Ok(report)
+        }
+        "sniff_data_file" | "verify_ingest_pack" => {
+            experiment::fields(args, "ingest tool arguments", &["path"])?;
+            let path = std::path::Path::new(experiment::label(args, "path")?);
+            if name == "sniff_data_file" {
+                crate::ingest::sniff(path)
+            } else {
+                crate::ingest::verify(path)
+            }
+        }
+        "preview_ingest_mapping" | "create_ingest_pack" => {
+            let creating = name == "create_ingest_pack";
+            let fields: &[_] = if creating {
+                &["path", "recipe", "destination"]
+            } else {
+                &["path", "recipe"]
+            };
+            experiment::fields(args, "mapping tool arguments", fields)?;
+            let path = std::path::Path::new(experiment::label(args, "path")?);
+            let recipe = experiment::field(args, "recipe")?;
+            if creating {
+                let destination = std::path::Path::new(experiment::label(args, "destination")?);
+                crate::ingest::create(path, recipe, destination)
+            } else {
+                crate::ingest::preview(path, recipe, 20)
+            }
+        }
         "run_live_gibbs" => crate::gibbs::run(experiment::field(args, "experiment")?),
         "run_paleobio_analysis" => {
             let installed: Vec<_> = atlas.load()?.iter().collect();
@@ -1334,6 +1476,15 @@ fn invoke(atlas: &mut Atlas, name: &str, args: &Value) -> Result<Value, String> 
                 .transpose()?
                 .unwrap_or(crate::project::paper_evidence::DEFAULT_RADIUS_KM);
             crate::project::paper_evidence::build(saved, &packs, radius)
+        }
+        "read_analysis_paper_evidence" => {
+            let saved = experiment::field(args, "receipt")?;
+            let packs = atlas.load()?.iter().collect::<Vec<_>>();
+            if experiment::label(saved, "format")? == crate::project::study::COMPARISON {
+                crate::project::paper_evidence::comparison(saved, &packs)
+            } else {
+                crate::project::paper_evidence::analysis(saved, &packs)
+            }
         }
         "read_study_observations"
         | "analyze_study_observations"
@@ -1835,6 +1986,10 @@ impl Server {
                                 Value::object([("listChanged", Value::Bool(false))]),
                             ),
                             ("resources", Value::object([])),
+                            (
+                                "prompts",
+                                Value::object([("listChanged", Value::Bool(false))]),
+                            ),
                         ]),
                     ),
                     (
@@ -1847,6 +2002,16 @@ impl Server {
                 ])
             }
             "ping" => Value::object([]),
+            "prompts/list" => entrypoints::prompts(),
+            "prompts/get" => {
+                let Some(params) = params else {
+                    return Some(error(id, -32602.0, "A prompt name is required."));
+                };
+                match entrypoints::prompt(params) {
+                    Ok(prompt) => prompt,
+                    Err(message) => return Some(error(id, -32602.0, &message)),
+                }
+            }
             "tools/list" => tool_list(self.protocol),
             "tools/call" => {
                 let Some(name) = params.and_then(|p| p.get("name")).and_then(Value::text) else {
@@ -1860,9 +2025,7 @@ impl Server {
                 content(invoke(&mut self.atlas, name, args))
             }
             "resources/list" => resource_list(),
-            "resources/templates/list" => {
-                Value::object([("resourceTemplates", Value::Array(Vec::new()))])
-            }
+            "resources/templates/list" => entrypoints::templates(),
             "resources/read" => {
                 let Some(uri) = params.and_then(|p| p.get("uri")).and_then(Value::text) else {
                     return Some(error(id, -32602.0, "A resource URI is required."));
@@ -1875,7 +2038,10 @@ impl Server {
                     },
                     _ => match EXAMPLES.iter().find(|(candidate, _, _)| *candidate == uri) {
                         Some((_, _, example)) => (*example).to_owned(),
-                        None => return Some(error(id, -32002.0, "Resource not found.")),
+                        None => match entrypoints::resource(&mut self.atlas, uri) {
+                            Ok(resource) => resource.encode(),
+                            Err(message) => return Some(error(id, -32002.0, &message)),
+                        },
                     },
                 };
                 Value::object([(
@@ -1928,7 +2094,30 @@ fn serve_io(mut input: impl BufRead, mut output: impl Write, limit: usize) -> io
             match std::str::from_utf8(&line) {
                 Ok(text) if text.trim().is_empty() => continue,
                 Ok(text) => match parse(text) {
-                    Ok(message) => server.respond(message),
+                    Ok(message) => {
+                        let token = entrypoints::progress_token(&message);
+                        if let Some(token) = &token {
+                            writeln!(
+                                output,
+                                "{}",
+                                entrypoints::progress(token, 1.0, "Calculation started").encode()
+                            )?;
+                            output.flush()?;
+                        }
+                        let response = server.respond(message);
+                        if let (Some(token), Some(response)) = (&token, &response)
+                            && response.get("result").is_some_and(|result| {
+                                result.get("isError") != Some(&Value::Bool(true))
+                            })
+                        {
+                            writeln!(
+                                output,
+                                "{}",
+                                entrypoints::progress(token, 2.0, "Result ready").encode()
+                            )?;
+                        }
+                        response
+                    }
                     Err(e) => Some(error(Value::Null, -32700.0, &e)),
                 },
                 Err(_) => Some(error(Value::Null, -32700.0, "MCP requests must be UTF-8.")),

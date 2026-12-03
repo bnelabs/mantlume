@@ -154,6 +154,9 @@ fn measured(evidence: &Value) -> Result<Rows> {
 }
 
 pub(crate) fn tables(evidence: &Value) -> Result<BTreeMap<&'static str, Rows>> {
+    if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
+        return Ok(BTreeMap::new());
+    }
     let result = &evidence["project"]["simulation"];
     let request = &result["request"];
     let format = text(result, "/format")?;

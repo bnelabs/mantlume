@@ -47,9 +47,20 @@ The opt-in v3 transect accounts for reaction enthalpy, extracted heat and isolat
 | 8 · Geophysics and planetary methods | ComCat, pinned fault traces and terrain, Okada with DC3D checks, lunar and Mars crater ages, general neutral-atom XRD, spectral NNLS and modified Gaussian fits. The Apollo count replay quantifies the difference between two published age laws. The Dourbes flight spectrum supplies a positive absorption control. [Geophysics and tectonics](docs/wiki/Geophysics-and-Tectonics.md) · [Planetary projects](docs/wiki/Planetary-Projects.md) | Apollo 15 contributes to the revised chronology's calibration. Independent dating still requires a separate surface. The Hastah Tsaadah result is limited to the tested window. |
 | 9 · Emulators and hypothesis comparisons | Nominal-90% intervals covered 43 of 44 independent GEOROC assays. Mixed CLI requests were 13.2× faster and all eight out-of-domain challenges used exact fallback. Study approval, suite replay and manuscript export passed offline, including the West Buchan WAIC comparison. [GEOROC benchmark](docs/wiki/Gibbs-Emulator-Benchmark.md) · [Study comparisons](docs/wiki/Study-Workspace.md#competing-hypotheses) | The current emulator is calibrated for the stated dry domain and its interval half-width is 20.1 weight percentage points. Tighter tolerances use exact Gibbs. |
 
+## Round 2 candidate and open acceptance work
+
+| Sprint | Available in the candidate | Open acceptance work |
+| --- | --- | --- |
+| 11 · Ingestion | Replayable table and atlas ingestion, raw HTTP response capture, and read-only extraction from SQLite, GeoPackage, Excel, Shapefile and classic NetCDF. [Data ingestion](docs/wiki/Data-Ingestion.md) | PostgreSQL/PostGIS extraction, binary WCS coverage normalization and sub-metre OSGB datum conversion. |
+| 12 · Data quality | CLI and MCP audits, five graphical diagnostics and per-assay Study quality summaries. [Data quality](docs/wiki/Data-Quality.md) | Linked native QA dashboard with diagnostic selection and map highlighting. |
+| 13 · Scientific methods | Compositional models, terrane-block kriging, mapped fault crossings, section physics, four reference diagnoses and evidence-linked claim audits. [Frontier methods](docs/wiki/Frontier-Methods.md) | General curved barrier covariance, regional lithology and heat-flow calibration, calibrated isograds, formal Bayes factors and independent capsule water/redox contrasts. |
+| 14 · Manuscripts | Evidence-locked document bundles, bibliography interchange, geological maps, section profiles and core-recovery panels, and vector PDF figures. [Research papers](docs/wiki/Research-Papers.md) | Regional history strip, continuous subsurface lithology and combined gravity and thermal overlays, broader domain panels, and author metadata such as ORCID and CRediT roles. |
+| 15 · Native workspace and viewer | Native command search, inline assistant form and a portable HTML dossier. [Study workspace](docs/wiki/Study-Workspace.md) · [Exports](docs/wiki/Exports.md) | Native chart controls and import wizard, remaining modal controls and app-state consolidation, VoiceOver coverage and browser replay on Windows and Linux. |
+| 16 · Research assistant | Reviewed local and HTTPS requests, typed sensitivity suggestions, prose checks and MCP prompts, resources and progress. [Agent integration](docs/wiki/Agent-Integration.md) | Reviewed action cards for ingestion, comparison and inversion, and manuscript edits. Live provider and external harness comparisons. |
+
 ## Post-1.0 investigations
 
-- Evaluate a read-only browser viewer against the same source coordinates, units and replayed values. Decide on any additional runtime separately.
+- Evaluate independent browser replay across the wider range of scientific records and publication formats.
 - Evaluate optional emulators against the scientific models and independent measurements using specimen-level or experiment-level holdouts. Publish uncertainty and behavior outside the calibrated domain.
 - Expand crystal and molecule formats with accuracy and round-trip checks. Evaluate compressed scientific playback once the native views have source-to-render controls.
 

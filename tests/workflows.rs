@@ -289,6 +289,518 @@ fn both_live_gibbs_bases_and_emulator_fallback_match_cli_and_mcp() {
 }
 
 #[test]
+fn messy_table_mapping_preserves_raw_bytes_and_replays_in_cli_and_mcp() {
+    let scratch = Scratch::new();
+    let source = b"# Synthetic publisher control\r\nLaboratory report;;;;;\r\n\
+        Sample ID;Site;SiO2;Age;Nd;WKT\r\n;;wt%;ka;ppm;\r\n\
+        S1;R\xe9union;12,4 \xb1 0,3 (2sigma);1.234,5;<0,02;POINT (55.5 -21)\r\n\
+        S2;R\xe9union;-;2.000,0;BDL;POINT (55.6 -21.1)\r\n\
+        Note: limits vary by analyte\r\n";
+    fs::write(scratch.0.join("samples.csv"), source).unwrap();
+    let mut mcp = scratch.mcp();
+    let sniff = scratch.cli(&["ingest", "sniff", "samples.csv"]);
+    assert_tool_result(
+        &mcp.call("sniff_data_file", r#"{"path":"samples.csv"}"#),
+        &sniff,
+    );
+    assert!(sniff.contains(r#""encoding":"latin-1""#), "{sniff}");
+    assert!(sniff.contains(r#""decimal":",""#), "{sniff}");
+    let recipe = sniff
+        .split_once(r#""recipe":"#)
+        .unwrap()
+        .1
+        .rsplit_once(r#","sample_rows":"#)
+        .unwrap()
+        .0;
+    fs::write(scratch.0.join("recipe.json"), recipe).unwrap();
+    let preview = scratch.cli(&["ingest", "preview", "samples.csv", "recipe.json"]);
+    assert_tool_result(
+        &mcp.call(
+            "preview_ingest_mapping",
+            &format!(r#"{{"path":"samples.csv","recipe":{recipe}}}"#),
+        ),
+        &preview,
+    );
+    assert!(preview.contains(r#""detection_limit":0.02"#));
+    assert!(preview.contains(r#""detection_limit":null,"raw":"BDL""#));
+    assert!(preview.contains(
+        r#""source_unit":"ka","source_value":1234.5,"status":"observed","unit":"Ma","value":1.2345"#
+    ));
+    assert!(preview.contains(r#""basis":"2sigma""#));
+    assert!(preview.contains(r#""coordinates":[55.5,-21],"type":"Point""#));
+    assert!(preview.contains("Réunion") && preview.contains("Note: limits vary by analyte"));
+    let manifest = scratch.cli(&["ingest", "map", "samples.csv", "recipe.json", "offline"]);
+    assert_eq!(
+        fs::read(scratch.0.join("offline/source.bin")).unwrap(),
+        source
+    );
+    assert_eq!(scratch.cli(&["ingest", "verify", "offline"]), manifest);
+    assert_tool_result(
+        &mcp.call(
+            "create_ingest_pack",
+            &format!(r#"{{"path":"samples.csv","recipe":{recipe},"destination":"from-mcp"}}"#),
+        ),
+        &manifest,
+    );
+    assert_tool_result(
+        &mcp.call("verify_ingest_pack", r#"{"path":"from-mcp"}"#),
+        &manifest,
+    );
+    fs::write(scratch.0.join("offline/normalized.json"), "{}").unwrap();
+    let tamper = scratch
+        .command()
+        .args(["ingest", "verify", "offline"])
+        .output()
+        .unwrap();
+    assert!(!tamper.status.success());
+    assert!(String::from_utf8_lossy(&tamper.stderr).contains("SHA-256 pin"));
+    mcp.finish();
+}
+
+#[test]
+fn geographic_files_and_las_reopen_as_verified_atlas_packs() {
+    let scratch = Scratch::new();
+    let cases = [
+        (
+            "geojson",
+            "polygons",
+            r#"{"type":"FeatureCollection","features":[
+          {"type":"Feature","id":"outcrop","properties":{"lithology":"pelite"},"geometry":{
+            "type":"Polygon","coordinates":[[[2,48],[3,48],[3,49],[2,48]]]}}]}"#,
+            r#""lithology":"pelite""#,
+        ),
+        (
+            "gml",
+            "polygons",
+            r#"<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:s="urn:palikoi:control">
+              <wfs:boundedBy><gml:Envelope srsName="urn:ogc:def:crs:EPSG::4326"/></wfs:boundedBy>
+              <wfs:member><s:unit gml:id="outcrop-1"><s:name>Pelite</s:name><s:shape>
+              <gml:Polygon><gml:exterior><gml:LinearRing>
+              <gml:posList count="4">48 2 48 3 49 3 48 2</gml:posList>
+              </gml:LinearRing></gml:exterior></gml:Polygon>
+              </s:shape></s:unit></wfs:member></wfs:FeatureCollection>"#,
+            r#""id":"outcrop-1""#,
+        ),
+        (
+            "kml",
+            "points",
+            r#"<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2">
+          <Document><Placemark><name>A &amp; B</name><Point><coordinates>2,48,0</coordinates>
+          </Point></Placemark></Document></kml>"#,
+            "A & B",
+        ),
+        (
+            "gpx",
+            "lines",
+            r#"<gpx version="1.1" creator="Palikoi">
+          <trk><name>Survey traverse</name><trkseg>
+          <trkpt lat="48" lon="2"/><trkpt lat="48.01" lon="2.02"/>
+          </trkseg></trk></gpx>"#,
+            "Survey traverse",
+        ),
+        (
+            "las",
+            "borehole-logs",
+            "~Version\nVERS. 2.0 : version\nWRAP. NO : rows\n\
+          ~Well\nNULL. -999.25 : sentinel\nWELL. Control : id\nLATI. 48\nLONG. 2\n\
+          ~Curve\nDEPT.M : measured depth\nGR.API : gamma\n~Ascii\n100 42\n101 -999.25\n",
+            r#""raw":"-999.25","source_unit":"API","status":"missing","unit":null,"value":null"#,
+        ),
+    ];
+    for (format, layer, data, evidence) in cases {
+        fs::write(scratch.0.join("source"), data).unwrap();
+        let created = scratch.cli(&["ingest", format, "source", format]);
+        assert_eq!(scratch.cli(&["atlas", "verify", format]), created);
+        let record = scratch.cli(&["atlas", "feature", format, layer, "1"]);
+        assert!(record.contains(evidence), "{record}");
+        if format == "gml" {
+            assert!(
+                scratch
+                    .cli(&["atlas", "inspect", format, "48.2", "2.4"])
+                    .contains(evidence)
+            );
+            assert!(
+                !scratch
+                    .cli(&["atlas", "inspect", format, "2.4", "48.2"])
+                    .contains(evidence)
+            );
+        }
+        assert_eq!(
+            fs::read(scratch.0.join(format).join("ingest-source.bin")).unwrap(),
+            data.as_bytes()
+        );
+    }
+    let mut mcp = scratch.mcp();
+    let conversion = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["ingest", "coordinates"],
+        "convert_coordinates",
+        "request",
+        r#"{"system":"geographic","latitude":"37°45'18.2\"N","longitude":"2° W"}"#,
+    );
+    assert!(conversion.contains(r#""longitude_deg":-2"#));
+    mcp.finish();
+}
+
+#[test]
+fn archived_erddap_json_keeps_the_http_receipt_types_and_nulls() {
+    let scratch = Scratch::new();
+    let raw = concat!(
+        r#"{"table":{"columnNames":["sample id","longitude","latitude","temperature"],"#,
+        r#""columnTypes":["String","double","double","double"],"#,
+        r#""columnUnits":[null,"degrees_east","degrees_north","degree_C"],"#,
+        r##""rows":[["0007",2,48,14.25],["#12",3,49,null]]}}"##,
+    );
+    let digest = "3d19b0975906e26f7d8fbab7521cf71837d566b7fab4a056fcd767cb45601afb";
+    let path = scratch.0.join("capture");
+    fs::create_dir(&path).unwrap();
+    fs::write(path.join("source.bin"), raw).unwrap();
+    fs::write(path.join("manifest.json"), format!(
+        r#"{{"format":"palikoi-ingest-response/1","body_file":"source.bin","body_bytes":{},"body_sha256":"{digest}","headers":{{"content-type":"application/json"}},"response_url":"https://example.invalid/tabledap/control.json"}}"#,
+        raw.len()
+    )).unwrap();
+    let mut mcp = scratch.mcp();
+    let sniff = scratch.cli(&["ingest", "sniff", "capture"]);
+    assert_tool_result(
+        &mcp.call("sniff_data_file", r#"{"path":"capture"}"#),
+        &sniff,
+    );
+    let recipe = sniff
+        .split_once(r#""recipe":"#)
+        .unwrap()
+        .1
+        .rsplit_once(r#","sample_rows":"#)
+        .unwrap()
+        .0;
+    fs::write(scratch.0.join("recipe.json"), recipe).unwrap();
+    let receipt = scratch.cli(&["ingest", "map", "capture", "recipe.json", "pack"]);
+    assert_eq!(scratch.cli(&["ingest", "verify", "pack"]), receipt);
+    assert!(receipt.contains(r#""http_response":"#));
+    assert_eq!(
+        fs::read(scratch.0.join("pack/source.bin")).unwrap(),
+        raw.as_bytes()
+    );
+    let normalized = fs::read_to_string(scratch.0.join("pack/normalized.json")).unwrap();
+    assert!(normalized.contains(r#""value":"0007""#));
+    assert!(normalized.contains(r##""value":"#12""##));
+    assert!(
+        normalized.contains(r#""raw":"","source_unit":"degree_C","status":"missing","unit":"°C""#)
+    );
+    assert!(normalized.contains(r#""source_unit":"degree_C""#));
+    mcp.finish();
+}
+
+#[test]
+fn data_quality_finds_planted_defects_and_exports_all_diagnostics() {
+    use std::fmt::Write as _;
+
+    let scratch = Scratch::new();
+    write_pack(&scratch);
+    fs::write(
+        scratch.0.join("manifest.json"),
+        manifest("Synthetic Earth survey").replace(r#""body":"Moon""#, r#""body":"Earth""#),
+    )
+    .unwrap();
+    vector(
+        &scratch.0.join("formation.bin"),
+        r#"{"label":"Granodiorite","lithology":"granodiorite"}"#,
+        &[
+            (-1.0, -1.0),
+            (1.0, -1.0),
+            (1.0, 1.0),
+            (-1.0, 1.0),
+            (-1.0, -1.0),
+        ],
+    );
+    let mut table = String::from(
+        "Sample ID,Latitude,Longitude,Lithology,Total (wt%),SiO2 (wt%),MgO (wt%),Al2O3 (wt%),CaO (wt%),FeOT (wt%),Fe2O3T (wt%),Na (meq/L),Cl (meq/L),TopDepth (m),BottomDepth (m),Nd (ppm)\n",
+    );
+    table.push_str("A&B,0,0,pelite,92.3,50,4,16,8,4,6,57,43,12,10,<0.02\n");
+    table.push_str("Swapped,120,48,,100,51,5,15,8,,,,,20,21,1\n");
+    for i in 0..18 {
+        let ca = if i == 17 { 60 } else { 8 + i % 3 };
+        writeln!(
+            table,
+            "S{i},0.{},0.{},,100,{},{},{},{ca},,,, ,{},{},{}",
+            1 + i % 5,
+            1 + i / 5,
+            50 + i % 4,
+            4 + (i * 3) % 5,
+            16 + i % 2,
+            25 + i,
+            26 + i,
+            1 + i % 3,
+        )
+        .unwrap();
+    }
+    fs::write(scratch.0.join("assays.csv"), table).unwrap();
+    let report = scratch.cli(&["qa", "check", "assays.csv", "."]);
+    for id in [
+        "oxide-total",
+        "total-iron-double-count",
+        "aqueous-charge-balance",
+        "null-island",
+        "possible-axis-swap",
+        "coordinate-quantization",
+        "compositional-outlier",
+        "depth-inversion",
+        "map-unit-contradiction",
+    ] {
+        assert!(
+            report.contains(&format!(r#""id":"{id}""#)),
+            "Missing {id} in {report}"
+        );
+    }
+    assert!(report.contains(r#""metric":92.3"#));
+    assert!(report.contains(r#""metric":14"#));
+    let mut mcp = scratch.mcp();
+    assert_tool_result(
+        &mcp.call(
+            "audit_data_quality",
+            r#"{"path":"assays.csv","pack_paths":["."]}"#,
+        ),
+        &report,
+    );
+    let plotted = scratch.cli(&[
+        "qa",
+        "check",
+        "assays.csv",
+        ".",
+        "--out",
+        "report.json",
+        "--plots",
+        "graphs",
+    ]);
+    assert_eq!(
+        fs::read_to_string(scratch.0.join("report.json")).unwrap(),
+        plotted
+    );
+    for name in [
+        "closure.svg",
+        "missingness.svg",
+        "composition.svg",
+        "screening.svg",
+        "spatial.svg",
+    ] {
+        let svg = fs::read_to_string(scratch.0.join("graphs").join(name)).unwrap();
+        assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>\n") && svg.contains("<title>"));
+        assert!(plotted.contains(name));
+    }
+    let composition = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["compositional", "analyze"],
+        "analyze_compositional_data",
+        "request",
+        r#"{"operation":"transforms","parts":[1,2,3],"other":[1,3,4],"power":0.5,
+          "partition":[{"positive":[1],"negative":[2]},{"positive":[1,2],"negative":[3]}]}"#,
+    );
+    assert!(composition.contains(r#""aitchison_distance":"#));
+    mcp.finish();
+}
+
+#[test]
+fn prompts_templates_and_progress_work_across_supported_protocols() {
+    let scratch = Scratch::new();
+    write_pack(&scratch);
+    let request = r#"{"source":"Progress control","seed":15,"base_samples":64,
+        "bootstrap_replicates":0,"model":{"kind":"weighted-sum","coefficients":[1]},
+        "parameters":[{"name":"x","minimum":0,"maximum":1}]}"#;
+    fs::write(scratch.0.join("sensitivity.json"), request).unwrap();
+    let expected = scratch.cli(&["uq", "sobol", "sensitivity.json"]);
+    let input = request.lines().collect::<String>();
+    for protocol in ["2025-03-26", "2025-06-18", "2025-11-25"] {
+        let mut mcp = scratch.mcp();
+        let initialized = mcp.exchange(
+            "initialize",
+            &format!(r#"{{"protocolVersion":"{protocol}"}}"#),
+        );
+        assert!(initialized.contains(r#""prompts":{"listChanged":false}"#));
+        let prompts = mcp.exchange("prompts/list", "{}");
+        for name in [
+            "ingest-and-audit-dataset",
+            "diagnose-model-discrepancy",
+            "build-geological-cross-section",
+            "prepare-journal-manuscript",
+        ] {
+            assert!(prompts.contains(name));
+        }
+        let prompt = mcp.exchange(
+            "prompts/get",
+            r#"{"name":"ingest-and-audit-dataset","arguments":{"target":"assays.csv"}}"#,
+        );
+        assert!(prompt.contains("audit_data_quality") && prompt.contains("assays.csv"));
+        let templates = mcp.exchange("resources/templates/list", "{}");
+        assert!(templates.contains("palikoi://packs/{pack_id}/{version}"));
+        let pack = mcp.exchange(
+            "resources/read",
+            r#"{"uri":"palikoi://packs/synthetic-pack/1.0.0"}"#,
+        );
+        assert!(pack.contains("Synthetic survey") && pack.contains("application/json"));
+        let feature = mcp.exchange(
+            "resources/read",
+            r#"{"uri":"palikoi://features/synthetic-pack/assays/1"}"#,
+        );
+        assert!(feature.contains("S1"));
+        let example = mcp.exchange(
+            "resources/read",
+            r#"{"uri":"palikoi://examples/%63alcite"}"#,
+        );
+        assert!(!example.contains(r#""error":"#), "{example}");
+        writeln!(mcp.input,
+            r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"run_sobol_sensitivity","arguments":{{"request":{input}}},"_meta":{{"progressToken":18446744073709551615}}}}}}"#
+        ).unwrap();
+        for stage in [1, 2] {
+            let mut line = String::new();
+            assert_ne!(mcp.output.read_line(&mut line).unwrap(), 0);
+            assert!(
+                line.contains(r#""method":"notifications/progress""#),
+                "{line}"
+            );
+            assert!(line.contains(&format!(
+                r#""progress":{stage},"progressToken":18446744073709551615"#
+            )));
+        }
+        let mut result = String::new();
+        assert_ne!(mcp.output.read_line(&mut result).unwrap(), 0);
+        assert_tool_result(&result, &expected);
+        mcp.finish();
+    }
+}
+
+#[test]
+fn frontier_section_and_regional_interpolation_match_cli_and_mcp() {
+    let scratch = Scratch::new();
+    write_pack(&scratch);
+    let manifest_path = scratch.0.join("manifest.json");
+    let manifest = fs::read_to_string(&manifest_path).unwrap();
+    let fault = fixture_layer("fault", "lines", "https://example.invalid/fault", "");
+    fs::write(
+        &manifest_path,
+        format!("{},{fault}]}}", manifest.strip_suffix("]}").unwrap()),
+    )
+    .unwrap();
+    vector(
+        &scratch.0.join("fault.bin"),
+        "{}",
+        &[(0.0, -0.9), (0.0, 0.9)],
+    );
+    let mut mcp = scratch.mcp();
+    for (command, tool, request) in [
+        (
+            "build",
+            "build_geological_section",
+            r#"{"body":"Moon","start":{"latitude":-0.5,"longitude":-0.5},"end":{"latitude":0.5,"longitude":0.5},
+              "samples":5,"terrain":{"pack":"synthetic-pack","version":"1.0.0","layer":"terrain"},
+              "survey_layers":[{"pack":"synthetic-pack","version":"1.0.0","layer":"formation"}],
+              "fault_layers":[{"pack":"synthetic-pack","version":"1.0.0","layer":"fault"}]}"#,
+        ),
+        (
+            "gravity",
+            "run_section_gravity",
+            r#"{"source":"Synthetic density contrast","density_polygons":[{"id":"block","contrast_kg_m3":300,
+              "vertices":[[0,10],[100,10],[100,50],[0,50]]}],"stations":[{"id":"center","distance_m":50,"depth_m":0}]}"#,
+        ),
+        (
+            "thermal",
+            "run_section_thermal",
+            r#"{"source":"Synthetic column","width":4,"height":5,"dx_m":100,"dz_m":250,
+              "conductivity_w_m_k":2.5,"heat_production_w_m3":0,"surface_c":0,"base_c":100,"isotherms_c":[50]}"#,
+        ),
+    ] {
+        let receipt = scientific_round_trip(
+            &scratch,
+            &mut mcp,
+            &["section", command],
+            tool,
+            "request",
+            request,
+        );
+        if command == "build" {
+            let crossing = receipt
+                .split_once(r#""mapped_fault_crossings":[{"#)
+                .unwrap()
+                .1;
+            let crossing = crossing
+                .split_once(r#"}],"structure_projections""#)
+                .unwrap()
+                .0;
+            assert!(
+                crossing.contains(r#""latitude":0,"#) && crossing.contains(r#""longitude":0,"#),
+                "{crossing}"
+            );
+            assert!(crossing.contains(r#""layer_sha256":"#), "{crossing}");
+        }
+    }
+    let kriging = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["spatial", "krige"],
+        "run_barrier_kriging",
+        "request",
+        r#"{"source":"Two synthetic terranes","unit":"mW/m²","origin":{"latitude":50,"longitude":1},
+          "observations":[{"id":"W1","latitude":50,"longitude":0.99,"terrane":"west","value":40},
+            {"id":"W2","latitude":50.01,"longitude":0.99,"terrane":"west","value":41},
+            {"id":"E1","latitude":50,"longitude":1.01,"terrane":"east","value":95},
+            {"id":"E2","latitude":50.01,"longitude":1.01,"terrane":"east","value":96}],
+          "queries":[{"id":"W","latitude":50.005,"longitude":0.99999,"terrane":"west"}],
+          "variogram":{"model":"matern-3/2","range_m":1000,"partial_sill":4,"nugget":0.01}}"#,
+    );
+    let prediction = kriging
+        .split_once(r#""prediction":"#)
+        .unwrap()
+        .1
+        .split(',')
+        .next()
+        .unwrap()
+        .parse::<f64>()
+        .unwrap();
+    assert!((prediction - 40.5).abs() < 1e-10);
+    assert!(kriging.contains(r#""tested":4"#));
+    mcp.finish();
+}
+
+#[test]
+fn experiment_receipts_replay_for_paper_and_reject_changed_results() {
+    let scratch = Scratch::new();
+    write_pack(&scratch);
+    let mut mcp = scratch.mcp();
+    for input in [
+        include_str!("../examples/apollo-15555-trace.json"),
+        include_str!("../examples/calcite-compare.json"),
+        include_str!("../examples/sulfate-mixing.json"),
+        include_str!("../examples/toluca-assay-mixing.json"),
+    ] {
+        fs::write(scratch.0.join("experiment.json"), input).unwrap();
+        let receipt = scratch.cli(&["experiment", "experiment.json"]);
+        let evidence = scientific_round_trip(
+            &scratch,
+            &mut mcp,
+            &["study", "export-paper"],
+            "read_analysis_paper_evidence",
+            "receipt",
+            &receipt,
+        );
+        assert!(evidence.contains(&format!(r#""analysis":{}"#, receipt.trim())));
+        if input.contains("Synthetic tutorial water") {
+            let changed = receipt.replacen(
+                r#""format":"mantlume-calcite-experiment-result/1""#,
+                r#""format":"mantlume-sulfate-experiment-result/1""#,
+                1,
+            );
+            assert_ne!(receipt, changed);
+            let error = mcp.call(
+                "read_analysis_paper_evidence",
+                &format!(r#"{{"receipt":{}}}"#, changed.trim()),
+            );
+            assert!(error.contains("differs from replay"), "{error}");
+        }
+    }
+    mcp.finish();
+}
+
+#[test]
 #[ignore = "requires the extracted reference packs and a saved coupled control project"]
 fn approved_hypotheses_match_cli_mcp_and_paper_evidence() {
     let scratch = Scratch::new();
@@ -442,6 +954,70 @@ fn write_pack(scratch: &Scratch) {
         grid.extend(value.to_le_bytes());
     }
     fs::write(scratch.0.join("terrain.bin"), grid).unwrap();
+}
+
+#[test]
+fn study_observations_surface_assay_blockers_and_replay_older_editions() {
+    let scratch = Scratch::new();
+    write_pack(&scratch);
+    vector(
+        &scratch.0.join("assays.bin"),
+        r#"{"assay":{"format":"mantlume-assay/1","sample_id":"oxide-closure","source":"Synthetic test fixture","analysis_method":"Synthetic","uncertainty":{"status":"Synthetic"},"measurements":{"kind":"major-oxides","units":"wt_percent","values":{"SiO2":60,"Total":92.3}}}}"#,
+        &[(0.0, 0.0)],
+    );
+    let request = r#"{"body":"Moon","site":{"latitude":0,"longitude":0},"radius_km":1}"#;
+    fs::write(scratch.0.join("site.json"), request).unwrap();
+    let observations = scratch.cli(&["study", "read", "site.json"]);
+    assert!(observations.contains("palikoi-study-observations/2"));
+    assert!(observations.contains(r#""id":"oxide-total""#));
+    assert!(observations.contains(r#""metric":92.3,"#));
+    assert!(observations.contains(r#""severity":"blocker""#));
+    fs::write(scratch.0.join("study.json"), &observations).unwrap();
+    assert_eq!(
+        scratch.cli(&["study", "replay", "study.json"]),
+        observations
+    );
+    let mut mcp = scratch.mcp();
+    assert_tool_result(&mcp.call("read_study_observations", request), &observations);
+    mcp.finish();
+
+    let prefix = observations.find(r#""data_quality":{"#).unwrap();
+    let suffix = observations[prefix..].find(r#","distance_m":"#).unwrap() + prefix;
+    for edition in [
+        "palikoi-study-observations/1",
+        "mantlume-study-observations/1",
+    ] {
+        let old = format!("{}{}", &observations[..prefix], &observations[suffix + 1..])
+            .replace("palikoi-study-observations/2", edition);
+        fs::write(scratch.0.join("old-study.json"), &old).unwrap();
+        assert_eq!(scratch.cli(&["study", "replay", "old-study.json"]), old);
+    }
+}
+
+#[test]
+fn offline_viewer_embeds_the_record_and_both_pins_without_network_dependencies() {
+    let scratch = Scratch::new();
+    let report = concat!(
+        r#"{"findings":[],"format":"palikoi-data-quality/1","title":"</script><img src=x>"}"#,
+        "\n",
+    );
+    fs::write(scratch.0.join("qa.json"), report).unwrap();
+    scratch.cli(&["project", "export-viewer", "qa.json", "study.html"]);
+    let html = fs::read_to_string(scratch.0.join("study.html")).unwrap();
+    assert!(html.starts_with("<!DOCTYPE html>"));
+    assert!(html.contains("Content-Security-Policy"));
+    assert!(html.contains("<svg ") && html.contains("</svg>"));
+    assert!(html.contains(
+        r#""archive_sha256":"c23216e38740bd916f8aaf8deb5bbd19ee59ded1c170092fe11c640b98385301""#
+    ));
+    assert!(html.contains(
+        r#""source_sha256":"78697c81f2c6aeac08b2dc7e87531748a2d10073b284716e1c4acb1f2ae88395""#
+    ));
+    assert!(html.contains(r"\u003c/script\u003e"));
+    assert_eq!(html.matches("</script>").count(), 2);
+    for dependency in ["<script src", "<link ", "@import", "@font-face", "<iframe"] {
+        assert!(!html.contains(dependency), "{dependency}");
+    }
 }
 
 const SETUP: &str = r#"{
@@ -686,6 +1262,33 @@ fn study_analyses_replay_in_the_cli_and_mcp() {
     fs::write(scratch.0.join("observations.json"), &observations).unwrap();
     let mut mcp = scratch.mcp();
     assert_tool_result(&mcp.call("read_study_observations", site), &observations);
+    let thermal = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "thermal"],
+        "run_section_thermal",
+        "request",
+        &format!(
+            r#"{{"source":"Synthetic calibrated flux","width":5,"height":5,"dx_m":100,"dz_m":100,
+          "surface_c":10,"base_c":20,"conductivity_w_m_k":3,"heat_production_w_m3":0,
+          "heat_flow_calibration":{{"observations":{},"minimum_offset_c":-15,"maximum_offset_c":10,
+          "stations":[{{"record_id":"S1","column":3,"registration_source":"Synthetic center projection"}}]}}}}"#,
+            observations.trim()
+        ),
+    );
+    let offset = thermal
+        .split_once(r#""basal_temperature_offset_c":"#)
+        .unwrap()
+        .1
+        .split(',')
+        .next()
+        .unwrap()
+        .parse::<f64>()
+        .unwrap();
+    assert!((offset + 6.0).abs() < 1e-5, "{thermal}");
+    assert!(thermal.contains(r#""observed_w_m2":0.03"#));
+    fs::write(scratch.0.join("thermal.json"), &thermal).unwrap();
+    assert_eq!(scratch.cli(&["study", "replay", "thermal.json"]), thermal);
     for (assumptions, control) in [
         (
             r#"{"analysis":"stratigraphic-correlation","collection_id":"col:1","polygon_id":"F","horizon_age_ma":{"older_ma":155,"younger_ma":152},"source":"Synthetic horizon"}"#,

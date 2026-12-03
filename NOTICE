@@ -19,6 +19,11 @@ contributors under MIT or Apache-2.0. The macOS bundle that includes
 Palikoi Paper carries the pinned upstream license and attribution files
 under Contents/Resources/CraftLibs.
 
+The optional Paper vector PDF export uses VectorCraft geometry and path
+operations through CraftLibs. Copyright (c) 2026 ArtCraft Team and the
+VectorCraft contributors. This use is under Apache-2.0. See LICENSE and
+https://github.com/storytold/vectorcraft/tree/6b3a6b8788ebcb420d69449199cbdf323888d27e.
+
 The bundled neutral-atom scattering factors select rows from the
 DABAX f0_WaasKirf.dat archive, based on Waasmaier and Kirfel (1995),
 DOI 10.1107/S0108767394013292. The archived DABAX notice follows.

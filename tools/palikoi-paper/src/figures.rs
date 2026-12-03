@@ -1,3 +1,5 @@
+mod section;
+
 use crate::{Bundle, Result, array, number, text};
 use craft_svg::write::SvgWriter;
 use resvg::{tiny_skia, usvg};
@@ -5,16 +7,46 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+#[path = "study_map.rs"]
+mod study_map;
+
 const WIDTH: f64 = 900.0;
 const HEIGHT: f64 = 485.0;
 const COLORS: [&str; 5] = ["#116686", "#B34926", "#367356", "#765591", "#7D5D18"];
 const MARGIN: [f64; 4] = [102.0, 108.0, 864.0, 405.0];
+const NAMES: [(&str, &str); 5] = [
+    ("figure-1.svg", "figure-1.png"),
+    ("figure-2.svg", "figure-2.png"),
+    ("figure-3.svg", "figure-3.png"),
+    ("figure-4.svg", "figure-4.png"),
+    ("figure-5.svg", "figure-5.png"),
+];
 
 pub(crate) struct Figure {
     pub(crate) title: String,
     pub(crate) caption: String,
     pub(crate) png: Vec<u8>,
+    pub(crate) svg: String,
     pub(crate) file: &'static str,
+}
+
+impl Figure {
+    pub(crate) fn pdf_file(&self) -> String {
+        self.file.replace(".png", ".pdf")
+    }
+
+    pub(crate) fn point_size(&self, max_width: f32, max_height: f32) -> Result<(f32, f32)> {
+        // PNG defines the image dimensions in its first chunk.
+        let width = self.png.get(16..20).ok_or("Missing figure width.")?;
+        let height = self.png.get(20..24).ok_or("Missing figure height.")?;
+        let width = u32::from_be_bytes(width.try_into()?) as f32;
+        let height = u32::from_be_bytes(height.try_into()?) as f32;
+        if width == 0.0 || height == 0.0 {
+            return Err("The figure has an empty image extent.".into());
+        }
+        let scale = (max_width / width).min(max_height / height);
+        Ok((width * scale, height * scale))
+    }
 }
 
 struct Series {
@@ -487,6 +519,21 @@ fn rasterize(svg: &str, width: u32, options: &usvg::Options) -> Result<tiny_skia
 }
 
 fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
+    if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
+        let analysis = &evidence["analysis"];
+        match analysis["format"].as_str() {
+            Some("mantlume-coupled-transect-result/1") => return path_graphs(analysis, true),
+            Some("mantlume-metapelite-path-result/1") => return path_graphs(analysis, false),
+            Some("mantlume-trace-petrology-result/1") => {
+                return Ok((vec![trace_graph(analysis)?], Vec::new()));
+            }
+            Some("mantlume-mars-cipw-result/1") => {
+                return Ok((vec![norm_graph(analysis)?], Vec::new()));
+            }
+            _ => {}
+        }
+        return Ok((analysis_graphs(evidence), Vec::new()));
+    }
     let result = &evidence["project"]["simulation"];
     let format = text(result, "/format")?;
     let (mut charts, playback) = match format {
@@ -500,12 +547,132 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
     Ok((charts, playback))
 }
 
+fn analysis_graphs(evidence: &Value) -> Vec<Graph> {
+    let analysis = &evidence["analysis"];
+    let result = &analysis["result"];
+    let trace =
+        |title, caption, axes: (&'static str, &'static str), rows: &Value, keys: (&str, &str)| {
+            let mut graph = Graph::new(title, caption, axes.0, axes.1);
+            let values: Vec<_> = rows
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|row| Some((row[keys.0].as_f64()?, row[keys.1].as_f64()?)))
+                .collect();
+            if !values.iter().any(Option::is_some) {
+                return None;
+            }
+            graph.add("Reported calculation", values);
+            Some(graph)
+        };
+    match analysis["format"].as_str() {
+        Some("mantlume-metabasite-path-result/1") => trace("Modeled metabasite melt fraction",
+            "Calculated melt volume fraction at the supplied pressure and temperature states. Gaps mark unresolved equilibrium boundaries.",
+            ("Temperature (°C)", "Melt volume (%)"), &analysis["frames"], ("temperature_c", "melt_vol_percent")).into_iter().collect(),
+        Some("geochronology-weighted-mean/v1") => {
+            let Some(measurements) = analysis["request"]["measurements"].as_array() else { return Vec::new(); };
+            let mut graph = Graph::new("Analytical ages",
+                "Individual ages with their reported 2σ uncertainties. The horizontal reference gives the weighted age of the included pool.",
+                "Measurement in source order", "Age (Ma)");
+            let mut values = Vec::new();
+            let mut errors = Vec::new();
+            for (index, row) in measurements.iter().enumerate() {
+                let x = (index + 1) as f64;
+                if let Some(age) = row["age_ma"].as_f64() {
+                    values.extend([Some((x, age)), None]);
+                    if let Some(error) = row["uncertainty_2sigma_ma"].as_f64() {
+                        errors.extend([Some((x, age - error)), Some((x, age + error)), None]);
+                    }
+                }
+            }
+            if values.is_empty() { return Vec::new(); }
+            graph.add("Measured ages", values);
+            graph.add("Analytical 2σ", errors);
+            if let Some(mean) = result["statistics"]["mean_age_ma"].as_f64() {
+                graph.add("Weighted mean", vec![Some((1.0, mean)), Some((measurements.len() as f64, mean))]);
+            }
+            vec![graph]
+        }
+        Some("geochronology-concordia/v1") => trace("U–Pb concordia",
+            "The theoretical curve uses the isotope ratio convention in the saved result.",
+            ("First isotope ratio", "Second isotope ratio"), &result["curve"], ("x", "y")).into_iter().collect(),
+        Some("geochronology-luhf-evolution/v1") => trace("Time-corrected Lu–Hf",
+            "Time-corrected epsilon values for the supplied dated spots and assumed reservoir constants.",
+            ("Age (Ma)", "εHf(t)"), &result["spots"], ("age_ma", "epsilon_hf_t")).into_iter().collect(),
+        Some("palikoi-basin-backstripping/1") => [
+            trace("Airy tectonic subsidence", "Backstripped tectonic subsidence relative to the prescribed sediment and water loads.",
+                ("Age (Ma)", "Subsidence (m)"), &result["frames"], ("age_ma", "airy_tectonic_subsidence_m")),
+            trace("Basal thermal history", "Basal temperature along the transient backstripping history.",
+                ("Age (Ma)", "Temperature (°C)"), &result["frames"], ("age_ma", "basal_temperature_c")),
+        ].into_iter().flatten().collect(),
+        Some("talwani-polygon-gravity/v1") => trace("Gravitational response of the section",
+            "Calculated downward-positive gravity from the supplied density contrasts and infinite-strike assumptions.",
+            ("Along-section distance (m)", "Calculated gravity (mGal)"), &result["stations"], ("distance_m", "vertical_gravity_mgal")).into_iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
 pub(crate) fn outline(evidence: &Value) -> Result<Vec<(String, String)>> {
-    Ok(charts(evidence)?
+    if section::available(evidence) {
+        return Ok(vec![(section::TITLE.into(), section::CAPTION.into())]);
+    }
+    if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT)
+        && let Some(figures) = evidence["figures"]
+            .as_array()
+            .filter(|figures| !figures.is_empty())
+    {
+        return figures
+            .iter()
+            .map(|figure| {
+                Ok((
+                    text(figure, "/title")?.into(),
+                    text(figure, "/caption")?.into(),
+                ))
+            })
+            .collect();
+    }
+    let mut items = charts(evidence)?
         .0
         .into_iter()
         .map(|chart| (chart.title, chart.caption))
-        .collect())
+        .collect::<Vec<_>>();
+    if study_map::available(evidence) {
+        items.push((study_map::TITLE.into(), study_map::caption(evidence)?));
+    }
+    Ok(items)
+}
+
+fn rasterize_diagnostic(svg: &str, options: &usvg::Options) -> Result<Vec<u8>> {
+    let tree = usvg::Tree::from_str(svg, options)?;
+    let width = 1800;
+    let scale = width as f32 / tree.size().width();
+    let height = (scale * tree.size().height()).round() as u32;
+    if height > 7200 {
+        return Err("Choose up to 7200 pixels per diagnostic panel.".into());
+    }
+    let mut image =
+        tiny_skia::Pixmap::new(width, height).ok_or("Unable to allocate diagnostic bitmap.")?;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut image.as_mut(),
+    );
+    publication_png(&image)
+}
+
+fn publication_png(image: &tiny_skia::Pixmap) -> Result<Vec<u8>> {
+    let mut png = Vec::new();
+    craft_png::write_8bit(
+        &mut png,
+        image.width(),
+        image.height(),
+        craft_png::Layout::Rgba,
+        image.data(),
+    )?;
+    // pHYs with 11,811 pixels per metre in x and y, unit metre, and the PNG CRC.
+    const DPI_300: &[u8] = b"\x00\x00\x00\x09pHYs\x00\x00.\x23\x00\x00.\x23\x01\x78\xa5\x3f\x76";
+    png.splice(33..33, DPI_300.iter().copied());
+    Ok(png)
 }
 
 pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure>> {
@@ -516,28 +683,68 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
     };
     options.fontdb_mut().load_system_fonts();
     let mut figures = Vec::new();
-    for (graph, (svg_name, png_name)) in charts.iter().zip([
-        ("figure-1.svg", "figure-1.png"),
-        ("figure-2.svg", "figure-2.png"),
-        ("figure-3.svg", "figure-3.png"),
-        ("figure-4.svg", "figure-4.png"),
-    ]) {
+    if section::available(evidence) {
+        let svg = section::render(evidence)?;
+        let png = rasterize_diagnostic(&svg, &options)?;
+        let (svg_name, png_name) = NAMES[0];
+        bundle.write(svg_name, svg.as_bytes())?;
+        bundle.write(png_name, &png)?;
+        return Ok(vec![Figure {
+            title: section::TITLE.into(),
+            caption: section::CAPTION.into(),
+            png,
+            svg,
+            file: png_name,
+        }]);
+    }
+    if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT)
+        && let Some(diagnostics) = evidence["figures"]
+            .as_array()
+            .filter(|figures| !figures.is_empty())
+    {
+        if diagnostics.len() > NAMES.len() {
+            return Err("A diagnostic bundle supports at most five figures.".into());
+        }
+        for (record, (svg_name, png_name)) in diagnostics.iter().zip(NAMES) {
+            let svg = text(record, "/svg")?;
+            let png = rasterize_diagnostic(svg, &options)?;
+            bundle.write(svg_name, svg.as_bytes())?;
+            bundle.write(png_name, &png)?;
+            figures.push(Figure {
+                title: text(record, "/title")?.into(),
+                caption: text(record, "/caption")?.into(),
+                png,
+                svg: svg.into(),
+                file: png_name,
+            });
+        }
+        return Ok(figures);
+    }
+    for (graph, (svg_name, png_name)) in charts.iter().zip(NAMES) {
         let svg = scene(graph, None)?;
         let image = rasterize(&svg, 1800, &options)?;
-        let mut png = Vec::new();
-        craft_png::write_8bit(
-            &mut png,
-            image.width(),
-            image.height(),
-            craft_png::Layout::Rgba,
-            image.data(),
-        )?;
+        let png = publication_png(&image)?;
         bundle.write(svg_name, svg.as_bytes())?;
         bundle.write(png_name, &png)?;
         figures.push(Figure {
             title: graph.title.clone(),
             caption: graph.caption.clone(),
             png,
+            svg,
+            file: png_name,
+        });
+    }
+    if study_map::available(evidence) {
+        let &(svg_name, png_name) = NAMES.get(figures.len()).ok_or("Missing map figure slot.")?;
+        let svg = study_map::render(evidence)?;
+        let png = rasterize_diagnostic(&svg, &options)?;
+        bundle.write(svg_name, svg.as_bytes())?;
+        bundle.write(png_name, &png)?;
+        figures.push(Figure {
+            title: study_map::TITLE.into(),
+            caption: study_map::caption(evidence)?,
+            png,
+            svg,
             file: png_name,
         });
     }

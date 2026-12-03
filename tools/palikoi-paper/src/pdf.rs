@@ -1,13 +1,14 @@
-use crate::Result;
 use crate::figures::Figure;
 use crate::layout::Manuscript;
 use crate::manuscript::{Element, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PRINT_WIDTH, Role, widths};
 use crate::references::Run;
+use crate::{Bundle, Result};
 use backend::annotation::LinkAnnotation;
 use backend::geom::{PathBuilder, Point, Rect, Size, Transform};
 use backend::page::PageSettings;
 use backend::text::{Font, TextDirection};
 use craft_math::{MNode, math};
+use craft_pdf::write::svg;
 use craft_pdf::write::{self, Metadata, Writer, backend};
 use resvg::usvg::fontdb::{Database, Family, Query, Style, Weight};
 
@@ -16,6 +17,65 @@ const INK: [u8; 3] = [19, 25, 30];
 const MUTED: [u8; 3] = [71, 85, 92];
 const LINK: [u8; 3] = [20, 75, 100];
 const LINE: [u8; 3] = [194, 202, 208];
+
+pub(crate) fn export_figures(
+    figures: &[Figure],
+    bundle: &mut Bundle,
+) -> Result<Vec<svg::Document>> {
+    if figures.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut options = svg::usvg::Options {
+        font_family: "Arial".into(),
+        ..Default::default()
+    };
+    options.fontdb_mut().load_system_fonts();
+    figures
+        .iter()
+        .map(|figure| {
+            let vector = svg::Document::parse(
+                figure.svg.as_bytes(),
+                svg::Limits::default(),
+                svg::usvg::Options {
+                    font_family: options.font_family.clone(),
+                    fontdb: options.fontdb.clone(),
+                    ..Default::default()
+                },
+            )?;
+            let (width, height) = figure.point_size(504.0, 700.0)?;
+            let bytes = write::guard(|| -> Result<Vec<u8>> {
+                let mut writer = Writer::new(
+                    backend::SerializeSettings {
+                        configuration: write::configuration(
+                            backend::configure::PdfVersion::Pdf15,
+                            None,
+                        )?,
+                        ..Default::default()
+                    },
+                    Metadata {
+                        title: Some(figure.title.clone()),
+                        creator: "Palikoi Paper".into(),
+                        ..Default::default()
+                    },
+                );
+                let mut page = writer
+                    .document_mut()
+                    .start_page_with(PageSettings::from_wh(width, height).unwrap());
+                let mut surface = page.surface();
+                vector.draw(
+                    &mut surface,
+                    Size::from_wh(width, height).unwrap(),
+                    svg::SvgSettings::default(),
+                )?;
+                surface.finish();
+                page.finish();
+                Ok(writer.finish()?)
+            })?;
+            bundle.write(&figure.pdf_file(), &bytes)?;
+            Ok(vector)
+        })
+        .collect()
+}
 
 struct Typeface {
     font: Font,
@@ -363,11 +423,12 @@ impl<'a> Layout<'a> {
         });
     }
 
-    fn figure(&mut self, index: usize, caption: &[Run]) -> Result<()> {
-        let width = 446.;
-        let height = width * 485. / 900.;
+    fn figure(&mut self, index: usize, figure: &Figure, caption: &[Run]) -> Result<()> {
+        let (width, height) = figure.point_size(446.0, 465.0)?;
         let x = (PAGE_WIDTH - width) / 2.;
-        let lines = self.fonts.wrap(caption, 9.7, false, width)?;
+        let caption_width = width.max(340.0);
+        let caption_x = (PAGE_WIDTH - caption_width) / 2.0;
+        let lines = self.fonts.wrap(caption, 9.7, false, caption_width)?;
         self.page(height + 18. + lines.len() as f32 * 13.);
         self.y += 4.;
         self.draw(Paint::Figure {
@@ -379,7 +440,7 @@ impl<'a> Layout<'a> {
         });
         self.y += height + 6.;
         for line in lines {
-            self.row(line, x, self.y + 9.7, INK);
+            self.row(line, caption_x, self.y + 9.7, INK);
             self.y += 13.;
         }
         self.y += 8.;
@@ -558,6 +619,7 @@ pub(crate) fn render(
     subtitle: &str,
     elements: &[Element],
     figures: &[Figure],
+    vectors: &[svg::Document],
 ) -> Result<Vec<u8>> {
     write::guard(|| {
         let fonts = Fonts::system()?;
@@ -570,7 +632,9 @@ pub(crate) fn render(
                     rows,
                     notes,
                 } => layout_pages.table(caption, rows, notes)?,
-                Element::Figure { index, caption } => layout_pages.figure(*index, caption)?,
+                Element::Figure { index, caption } => {
+                    layout_pages.figure(*index, &figures[*index], caption)?
+                }
                 Element::Equation { nodes, .. } => layout_pages.equation(nodes)?,
             }
         }
@@ -590,10 +654,6 @@ pub(crate) fn render(
             meta,
             Some("en".into()),
         );
-        let images = figures
-            .iter()
-            .map(|figure| backend::image::Image::from_png(figure.png.clone().into(), true))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
         let page_count = layout_pages.pages.len();
         for (index, mut content) in layout_pages.pages.into_iter().enumerate() {
             let label = format!("{} / {page_count}", index + 1);
@@ -670,7 +730,11 @@ pub(crate) fn render(
                     }
                     Paint::Figure { x, y, w, h, index } => {
                         surface.push_transform(&Transform::from_translate(x, y));
-                        surface.draw_image(images[index].clone(), Size::from_wh(w, h).unwrap());
+                        vectors[index].draw(
+                            &mut surface,
+                            Size::from_wh(w, h).unwrap(),
+                            svg::SvgSettings::default(),
+                        )?;
                         surface.pop();
                     }
                 }

@@ -52,7 +52,7 @@ pub(crate) fn elevation_grid<'a>(
 }
 
 pub(crate) struct Sample {
-    coordinate: Coordinate,
+    pub(crate) coordinate: Coordinate,
     pub(crate) distance_m: f64,
     pub(crate) cell: Option<GridCell>,
 }

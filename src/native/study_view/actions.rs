@@ -31,7 +31,7 @@ pub(in crate::native) fn perform(control: Action) {
         Action::Advice => {
             if let Some(advice) = with_state(|state| state.study.advice.clone()) {
                 crate::native::show_source_records(
-                    "Local model advice",
+                    "Research assistant reply",
                     "Review the answer and its record citations.",
                     &advice.encode_pretty(),
                 );
@@ -39,16 +39,46 @@ pub(in crate::native) fn perform(control: Action) {
             Ok(())
         }
         Action::UseAdvice => {
-            let water = with_state(|state| {
-                state
-                    .study
-                    .advice
-                    .as_ref()
-                    .and_then(|advice| measure(advice, "propose_water_g_per_100g_dry"))
+            let proposals = with_state(|state| {
+                let Some(advice) = state.study.advice.as_ref() else {
+                    return Vec::new();
+                };
+                let mut proposals = study::rows(advice, "actions")
+                    .iter()
+                    .filter_map(|proposal| {
+                        let parameter = study::sensitivity(text(proposal, "parameter")?).ok()?;
+                        let value = measure(proposal, "value")?;
+                        Some((parameter, value))
+                    })
+                    .collect::<Vec<_>>();
+                if proposals.is_empty()
+                    && let Some(value) = measure(advice, "propose_water_g_per_100g_dry")
+                    && let Ok(parameter) = study::sensitivity("h2o_g_per_100g_dry")
+                {
+                    proposals.push((parameter, value));
+                }
+                proposals
             });
-            water
-                .ok_or_else(|| "The selected advice has no retained-water proposal.".into())
-                .and_then(|water| prepare_preview("h2o_g_per_100g_dry", water))
+            let entries = proposals
+                .iter()
+                .map(|(input, value)| format!("{} · {value} {}", input.label, input.units))
+                .collect::<Vec<_>>();
+            let selected = match proposals.len() {
+                0 => None,
+                1 => Some(0),
+                _ => crate::native::choose(
+                    "Review model suggestions",
+                    "Choose a proposed change to prepare its deterministic preview.",
+                    &entries,
+                ),
+            };
+            if let Some(index) = selected
+                && let Some((input, value)) = proposals.get(index)
+            {
+                prepare_preview(input.key, *value)
+            } else {
+                Ok(())
+            }
         }
         Action::Radius => {
             set_radius();

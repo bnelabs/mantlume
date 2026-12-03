@@ -186,7 +186,22 @@ pub(super) fn record_summary(source: &Value, row: &Value) -> String {
                 .get("uncertainty")
                 .and_then(|value| text(value, "status"))
                 .unwrap_or("Analytical uncertainty unreported");
-            format!("{silica} · Whole-rock assay\n{coordinate}\n{uncertainty}")
+            let quality = row.get("data_quality").unwrap_or(&Value::Null);
+            let quality_line = match text(quality, "status") {
+                Some("pass") => "Chemistry screen passed".to_owned(),
+                Some("unassessed") | None => "Oxide closure unassessed".to_owned(),
+                Some(status) => {
+                    let findings = rows(quality, "findings")
+                        .iter()
+                        .filter(|row| text(row, "severity") == Some(status))
+                        .count();
+                    format!(
+                        "Chemistry QA · {findings} {status}{}",
+                        if findings == 1 { "" } else { "s" }
+                    )
+                }
+            };
+            format!("{quality_line}\n{silica} · Whole-rock assay\n{coordinate}\n{uncertainty}")
         }
         "fossil-collection" => {
             let original = row
@@ -506,17 +521,26 @@ fn assistant(ui: &mut Ui, state: &State, area: Rect) {
         let base = area.bottom() - 34.;
         ui.button(
             Rect::new(x, base, w, 29.),
-            "Ask local model…",
+            "Ask research assistant…",
             action(Action::AskModel),
             false,
         );
         if let Some(advice) = &state.study.advice {
             ui.link(
                 Rect::new(x, base - 27., 126., 25.),
-                "Review advice…",
+                if advice
+                    .get("prose_verification")
+                    .and_then(|prose| text(prose, "status"))
+                    == Some("review-needed")
+                {
+                    "Reply has warnings…"
+                } else {
+                    "Review reply…"
+                },
                 action(Action::Advice),
             );
-            if measure(advice, "propose_water_g_per_100g_dry").is_some()
+            if (measure(advice, "propose_water_g_per_100g_dry").is_some()
+                || !rows(advice, "actions").is_empty())
                 && selected_project(state).is_some()
             {
                 ui.link(

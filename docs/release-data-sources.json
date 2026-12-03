@@ -314,6 +314,22 @@
       "release_preview": "Optional generated local reference input."
     },
     {
+      "id": "whetstone-acebuches-residual-observations",
+      "citation": "Forshaw and Pattison (2023), Forshaw (2021), and López and Castro (2001)",
+      "terms": "Source-specific terms for the papers and their supplements",
+      "status": "review",
+      "distribution_notes": "Palikoi's field and capsule transcriptions preserve the source identifiers and the reported uncertainty fields used by the reference diagnosis.",
+      "references": [
+        "https://doi.org/10.1093/petrology/egad071",
+        "https://hdl.handle.net/1880/114190",
+        "https://doi.org/10.2138/am-2001-11-1208"
+      ],
+      "files_sha256": {
+        "tests/fixtures/whetstone-lake-egad071.json": "2669c8b17ce0e4cd793f256b01b7fa3c4e6916ef55313619283f75766e51784c",
+        "tests/fixtures/acebuches-lopez-castro.json": "7b05980bb5a9efb96559fd2ae547b5d71e31d14944b35c3b700cb57b65861af2"
+      }
+    },
+    {
       "id": "wang-16lzwx2-observations",
       "citation": "Wang, Zhang, Rushmer, Adam, Turner and Xu (2019), measured 16LZWX2 capsule observations, Tables 1–4",
       "terms": "CC BY 4.0 for the authors' Figshare Tables 1–4 deposit",

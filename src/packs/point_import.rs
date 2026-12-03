@@ -4,13 +4,13 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-pub(super) struct VectorFile {
+pub(crate) struct VectorFile {
     bytes: Vec<u8>,
     count: u32,
 }
 
 impl VectorFile {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mut bytes = VECTOR_MAGIC.to_vec();
         bytes.extend(0_u32.to_le_bytes());
         Self { bytes, count: 0 }
@@ -25,7 +25,7 @@ impl VectorFile {
         );
     }
 
-    pub(super) fn feature(
+    pub(crate) fn feature(
         &mut self,
         id: u32,
         color: [u8; 3],
@@ -49,6 +49,11 @@ impl VectorFile {
         }
     }
 
+    pub(crate) fn into_bytes(mut self) -> Vec<u8> {
+        self.bytes[8..12].copy_from_slice(&self.count.to_le_bytes());
+        self.bytes
+    }
+
     pub(super) fn save(
         self,
         destination: &Path,
@@ -60,7 +65,7 @@ impl VectorFile {
     }
 
     pub(super) fn save_with_response(
-        mut self,
+        self,
         destination: &Path,
         id: &str,
         title: &str,
@@ -101,14 +106,14 @@ impl VectorFile {
             ("coordinates", "geographic-east-positive".into()),
             ("layers", Value::Array(vec![layer])),
         ]);
-        self.bytes[8..12].copy_from_slice(&self.count.to_le_bytes());
+        let bytes = self.into_bytes();
         fs::create_dir(destination).map_err(|e| format!("Create a new pack folder: {e}"))?;
         let result = (|| {
             if let Some((path, raw)) = response_path.as_ref().zip(response) {
                 crate::export::atomic_write(path, |file| file.write_all(raw))
                     .map_err(|e| e.to_string())?;
             }
-            crate::export::atomic_write(&data_path, |file| file.write_all(&self.bytes))
+            crate::export::atomic_write(&data_path, |file| file.write_all(&bytes))
                 .map_err(|e| e.to_string())?;
             crate::export::atomic_write(&manifest_path, |file| {
                 writeln!(file, "{}", manifest.encode_pretty())

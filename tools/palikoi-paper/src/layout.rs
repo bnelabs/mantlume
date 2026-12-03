@@ -49,7 +49,12 @@ impl Block {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Manuscript {
     pub format: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub project_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "references::Style::is_harvard")]
+    pub citation_style: references::Style,
     #[serde(default)]
     pub study_area_sha256: Option<String>,
     pub title: String,
@@ -82,6 +87,9 @@ fn cite(records: &[Reference], key: &str, locator: &str) -> String {
 }
 
 pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> {
+    if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
+        return analysis_template(evidence, options);
+    }
     let project = &evidence["project"];
     let assay = &project["assay"]["record"]["attributes"]["assay"];
     let formation = &project["formation"];
@@ -148,7 +156,7 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
         "The modeled bulk derives from the measured {sample} assay, analyzed by {}{}. The source reports the following uncertainty status: {}. The measurement table retains published units and excluded analytes separately.",
         text(assay, "/analysis_method")?,
         citation("assay", assay_locator) + &citation("apollo-chemistry", ""),
-        text(assay, "/uncertainty/status")?,
+        text(assay, "/uncertainty/status")?.trim_end_matches('.'),
     );
     if let Some(iron) = assay
         .pointer("/measurements/iron_basis")
@@ -300,6 +308,8 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
         manuscript: Manuscript {
             format: FORMAT.into(),
             project_sha256: text(evidence, "/pinned_project_canonical_sha256")?.into(),
+            analysis_sha256: None,
+            citation_style: options.citation_style.unwrap_or_default(),
             study_area_sha256: evidence["study_area_sha256"].as_str().map(str::to_owned),
             title: options.title.clone().unwrap_or_else(|| {
                 project["setup"]["title"]
@@ -317,11 +327,231 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
     })
 }
 
+fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
+    let summary = text(evidence, "/summary")?;
+    let format = text(evidence, "/analysis/format")?;
+    let references = references::from_evidence(evidence)?;
+    let method = text(evidence, "/method_description")?;
+    let source_citations = references
+        .iter()
+        .filter(|entry| entry.id.starts_with("analysis-source"))
+        .map(|entry| cite(&references, &entry.id, ""))
+        .collect::<String>();
+    let result = evidence
+        .pointer("/analysis/result")
+        .unwrap_or(&evidence["analysis"]);
+    let iodp = format == "palikoi-basin-backstripping/1"
+        && references.iter().any(|entry| entry.id == "m0027a-depth")
+        && references.iter().any(|entry| {
+            entry
+                .url
+                .eq_ignore_ascii_case("https://doi.org/10.1130/GES00857.1")
+        });
+    let title = if iodp {
+        "Illustrative Miocene backstripping at IODP Hole M0027A".to_owned()
+    } else if format == "geochronology-weighted-mean/v1" {
+        "Weighted mean of analytical ages".to_owned()
+    } else {
+        let title = summary
+            .strip_prefix("run_")
+            .unwrap_or(summary)
+            .replace('_', " ");
+        let mut chars = title.chars();
+        chars.next().map_or(title.clone(), |first| {
+            first.to_uppercase().to_string() + chars.as_str()
+        })
+    };
+    let findings = if format == "palikoi-basin-backstripping/1" {
+        let frames = array(result, "/frames")?;
+        let values = frames
+            .iter()
+            .map(|frame| number(frame, "/airy_tectonic_subsidence_m"))
+            .collect::<Result<Vec<_>>>()?;
+        if values.is_empty() {
+            return Err("The verified backstripping result has no reported frames.".into());
+        }
+        let low = values
+            .iter()
+            .copied()
+            .min_by(f64::total_cmp)
+            .unwrap_or_default();
+        let high = values
+            .iter()
+            .copied()
+            .max_by(f64::total_cmp)
+            .unwrap_or_default();
+        format!(
+            "Calculated Airy tectonic subsidence spans {low:.1}–{high:.1} m across {} archived frames.",
+            values.len()
+        )
+    } else if format == "geochronology-weighted-mean/v1" {
+        format!(
+            "The included analyses give a weighted age of {:.2} ± {:.2} Ma at 2σ (expanded uncertainty). The MSWD is {:.2} across {} included measurements.",
+            number(result, "/statistics/mean_age_ma")?,
+            number(result, "/statistics/expanded_2sigma_ma")?,
+            number(result, "/statistics/mswd")?,
+            number(result, "/included_count")?
+        )
+    } else {
+        "The archived records retain the numerical results, uncertainty fields and their measurement conventions.".into()
+    };
+    let mut blocks = vec![
+        Block::section("Abstract", if iodp {
+            "We backstrip an illustrative Miocene column at IODP Hole M0027A and report how the prescribed paleowater and sediment loads shape the Airy subsidence record."
+        } else if format == "geochronology-weighted-mean/v1" {
+            "We combine the archived analytical ages using their stated uncertainties and assess the dispersion of the included measurements."
+        } else {
+            method
+        }),
+        Block::section("Research question", options.question.as_deref().unwrap_or(if iodp {
+            "How much Airy subsidence is implied by the prescribed shallow-shelf column and paleowater history?"
+        } else {
+            "What does the archived calculation show under its recorded inputs and assumptions?"
+        })),
+    ];
+    if iodp {
+        blocks.push(Block::section(
+            "Geological setting and site",
+            format!("IODP Hole M0027A was drilled on the New Jersey shallow continental shelf. The site has a sequence chronology from strontium isotope and biostratigraphic evidence{}. The archived seismic-to-core correlation provides an independent depth reference{}.",
+                cite(&references, "analysis-source", "Table 2"), cite(&references, "m0027a-depth", "")),
+        ));
+    }
+    let method_citation = cite(&references, "methods", "");
+    blocks.push(Block::section(
+        "Materials and methods",
+        format!(
+            "{}{method_citation}{source_citations}.",
+            method.trim_end_matches('.')
+        ),
+    ));
+    let mut summary_table = vec!["Recorded quantity\tValue".to_owned()];
+    fn scalars(value: &Value, prefix: &str, depth: usize, rows: &mut Vec<String>) {
+        if let Some(fields) = value.as_object() {
+            for (name, child) in fields {
+                if rows.len() >= 25 {
+                    break;
+                }
+                let name = if prefix.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{prefix}.{name}")
+                };
+                if child.is_number() || child.is_boolean() {
+                    rows.push(format!(
+                        "{}\t{}",
+                        name.replace(['\t', '\r', '\n'], " "),
+                        child
+                    ));
+                } else if depth < 2 && child.is_object() {
+                    scalars(child, &name, depth + 1, rows);
+                }
+            }
+        }
+    }
+    scalars(result, "", 0, &mut summary_table);
+    blocks.push(Block::section("Results", &findings));
+    if format == "palikoi-basin-backstripping/1" {
+        let mut table = vec![
+            "Age (Ma)\tSediment thickness (m)\tAiry subsidence (m)\tSubsidence bracket from paleowater depth (m)".into(),
+        ];
+        for frame in array(result, "/frames")?.iter().take(64) {
+            let bounds = &frame["paleowater_depth_bracket_m"];
+            table.push(format!(
+                "{:.2}\t{:.2}\t{:.2}\t{:.2} to {:.2}",
+                number(frame, "/age_ma")?,
+                number(frame, "/sediment_thickness_m")?,
+                number(frame, "/airy_tectonic_subsidence_m")?,
+                number(bounds, "/0")?,
+                number(bounds, "/1")?
+            ));
+        }
+        blocks.push(Block::new(
+            "custom_table",
+            "Backstripped intervals",
+            table.join("\n"),
+            "",
+        ));
+    }
+    if summary_table.len() > 1 {
+        blocks.push(Block::new(
+            "custom_table",
+            "Recorded numerical summary",
+            summary_table.join("\n"),
+            "",
+        ));
+    }
+    if let Some(disconfirming) = result["disconfirming_evidence"].as_array()
+        && !disconfirming.is_empty()
+    {
+        let mut table = vec!["Reserved observation\tSource\tDisconfirming result".to_owned()];
+        for row in disconfirming.iter().take(64) {
+            let clean = |key| {
+                row[key]
+                    .as_str()
+                    .unwrap_or("")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            table.push(
+                [
+                    clean("validation_id"),
+                    clean("stream_source"),
+                    clean("disconfirming_reason"),
+                ]
+                .join("\t"),
+            );
+        }
+        blocks.push(Block::new(
+            "custom_table",
+            "Disconfirming evidence",
+            table.join("\n"),
+            "",
+        ));
+    }
+    for (index, (title, caption)) in figures::outline(evidence)?.into_iter().enumerate() {
+        blocks.push(Block::new("figure", title, caption, index.to_string()));
+    }
+    blocks.push(Block::section("Discussion", if iodp {
+        "The backstripped history depends on the prescribed paleowater depth, assumed ages where direct control is absent, zero eustatic correction and the lumped shallow section. The model treats composite depth as approximate depth below seafloor."
+    } else {
+        "Interpret the numerical result within the sensitivity, calibration and observation scope recorded in the analysis."
+    }));
+    blocks.push(Block::section("Data availability and reproducibility",
+        format!("{} verified the evidence supplied to this export. The supplement contains analysis.json and the SHA-256 inventory.", text(evidence, "/generator")?)));
+    let available_blocks = blocks
+        .iter()
+        .filter(|block| matches!(block.kind.as_str(), "figure" | "custom_table"))
+        .cloned()
+        .collect();
+    Ok(Template {
+        manuscript: Manuscript {
+            format: FORMAT.into(),
+            project_sha256: String::new(),
+            analysis_sha256: Some(text(evidence, "/analysis_sha256")?.into()),
+            citation_style: options.citation_style.unwrap_or_default(),
+            study_area_sha256: None,
+            title: options.title.clone().unwrap_or(title),
+            author: options.author.clone().unwrap_or_default(),
+            affiliation: String::new(),
+            keywords: String::new(),
+            blocks,
+            references,
+        },
+        available_blocks,
+    })
+}
+
 impl Manuscript {
     pub(crate) fn validate(&self, evidence: &Value) -> Result<()> {
-        if !matches!(self.format.as_str(), FORMAT | LEGACY_FORMAT)
-            || self.project_sha256 != text(evidence, "/pinned_project_canonical_sha256")?
-        {
+        let matches_digest = if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
+            self.project_sha256.is_empty()
+                && self.analysis_sha256.as_deref() == Some(text(evidence, "/analysis_sha256")?)
+        } else {
+            self.analysis_sha256.is_none()
+                && self.project_sha256 == text(evidence, "/pinned_project_canonical_sha256")?
+        };
+        if !matches!(self.format.as_str(), FORMAT | LEGACY_FORMAT) || !matches_digest {
             return Err("This manuscript layout belongs to a different verified project.".into());
         }
         if self.study_area_sha256.as_deref() != evidence["study_area_sha256"].as_str() {

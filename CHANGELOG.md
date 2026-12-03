@@ -29,6 +29,14 @@
 - Recorded a specimen-disjoint GEOROC benchmark for the optional emulator. The recalibrated nominal 90% intervals covered 43 of 44 held-out specimens. All eight additional out-of-domain cases used exact Gibbs.
 - Added a separately pinned Holland calibration with the upstream Ti-tschermakite activity correction. Recorded the four wet controls, the residual phase-mode discrepancy, and the Apollo 15 comparison of two published chronologies.
 - Verified CLI and MCP parity across the new research domains, including both live Gibbs chemical bases and exact emulator fallback. Added the bundled neutral-atom XRD coefficients to the release data inventory.
+- Added replayable table mappings with original bytes, units, uncertainty and detection-limit status. Added geographic and LAS atlas imports, coordinate conversion and explicit HTTPS response archives on macOS.
+- Added CLI and MCP quality screening for geochemistry, provenance, spatial integrity and stratigraphy, with five diagnostic SVGs and reusable Aitchison transforms and PCA.
+- Added geographic WFS GML and ERDDAP JSON ingestion with captured HTTP metadata. Added the optional read-only file extractor for SQLite, GeoPackage, Excel, Shapefile and classic NetCDF.
+- Added per-assay chemistry findings to Study observation edition 2. Both previous observation editions can still be replayed.
+- Added terrane-block kriging, mapped fault crossings, two-dimensional gravity and heat flow, a claim audit, and CLI and MCP diagnoses for the four pinned field and capsule controls.
+- Added manuscript export for scientific receipts and QA reports, five citation styles, interchange bibliographies, and local geological maps. Figures export to SVG, vector PDF and 300 DPI PNG.
+- Added the native command palette and a standalone browser viewer with a source digest check.
+- Added research assistant request previews, HTTPS compatibility profiles, digest-approved sending, prose checks and typed sensitivity suggestions. Added MCP prompts, resource templates and progress across the three supported protocol editions.
 
 ## 0.9.0-alpha.8 · 2026-12-02
 

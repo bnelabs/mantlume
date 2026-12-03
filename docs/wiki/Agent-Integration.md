@@ -79,6 +79,16 @@ Call `reference_metapelite_path` for an editable request and pass it as `experim
 
 The same metapelite request works as `experiment` in `sample_phase_diagram`. For a coupled transect, start from `simulation.request` in a saved project. Pass that complete request as `experiment` to `run_coupled_transect`. Select the applicable inputs before running it. [Phase diagram methods](Methods.md#sampled-pressuretemperature-diagrams) · [Coupled heat and fractionation inputs](Coupled-Transect.md#optional-heat-exchange-and-garnet-fractionation)
 
+## Workflow prompts and dynamic resources
+
+List prompts with `prompts/list` and retrieve a selected workflow with `prompts/get`. The four prompts cover ingestion and audit, discrepancy diagnosis, cross-section construction and manuscript preparation. Each accepts an optional `target` string.
+
+`resources/templates/list` advertises `palikoi://packs/{pack_id}/{version}`, `palikoi://features/{pack_id}/{layer}/{feature_id}` and `palikoi://examples/{name}`. A feature URI requires a single installed edition of the named pack. Use the feature tool for explicit version selection when two editions are installed.
+
+Long-running tool calls accept a string or integer `params._meta.progressToken`. Progress notifications mark the start of calculation and when the result is ready. The ordinary tool response retains the full structured and text payloads. [MCP prompts](https://modelcontextprotocol.io/specification/2025-11-25/server/prompts) · [Resources](https://modelcontextprotocol.io/specification/2025-11-25/server/resources) · [Progress](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/progress)
+
+`diagnose_reference_residuals` accepts the same request as `palikoi research diagnose`. It runs a pinned capsule or field control and reports the residuals, analytical bounds, sensitivity comparisons and unresolved terms. The section tools accept installed fault traces and optional pinned heat-flow calibration. [Scientific methods](Frontier-Methods.md)
+
 ## Codex and Claude Code
 
 From a terminal, substitute your actual executable path. These commands register a local server in the client’s configuration.

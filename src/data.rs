@@ -563,6 +563,14 @@ pub(crate) fn csv_rows(input: &str) -> Result<Vec<Vec<String>>, String> {
 }
 
 pub(crate) fn delimited_rows(input: &str, delimiter: char) -> Result<Vec<Vec<String>>, String> {
+    read_delimited_rows(input, delimiter, false)
+}
+
+pub(crate) fn read_delimited_rows(
+    input: &str,
+    delimiter: char,
+    allow_literal_quotes: bool,
+) -> Result<Vec<Vec<String>>, String> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
     let mut field = String::new();
@@ -598,7 +606,9 @@ pub(crate) fn delimited_rows(input: &str, delimiter: char) -> Result<Vec<Vec<Str
                 rows.push(std::mem::take(&mut row));
                 closed = false;
             }
+            '"' if allow_literal_quotes && !closed => field.push(character),
             '"' => return Err("Unexpected quotation mark in a CSV field.".into()),
+            c if closed && allow_literal_quotes && matches!(c, ' ' | '\t') => {}
             _ if closed => return Err("Unexpected text after a quoted CSV field.".into()),
             _ => field.push(character),
         }

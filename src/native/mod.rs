@@ -9,10 +9,11 @@ mod ffi;
 mod file_actions;
 mod geochronology_view;
 mod geological_time;
-mod http;
+pub(crate) mod http;
 mod metamorphic_view;
 mod modal;
 mod pack_view;
+mod palette;
 mod paper_view;
 mod public_catalog;
 mod scene;
@@ -142,6 +143,8 @@ enum Action {
     Source(&'static str),
     SiteSource,
     StudyWorkspace,
+    CommandPalette,
+    CataloguedSite(usize),
     Study(study_view::Action),
     Guide(usize),
 }
@@ -894,6 +897,8 @@ struct App {
     state: RefCell<Option<State>>,
     modals: modal::Views,
     accessibility: study_accessibility::Accessibility,
+    palette: RefCell<Option<palette::Panel>>,
+    assistant_form: RefCell<Option<study_assistant::form::Form>>,
 }
 
 thread_local! {
@@ -902,6 +907,8 @@ thread_local! {
             state: RefCell::new(None),
             modals: modal::Views::new(),
             accessibility: study_accessibility::Accessibility::new(),
+            palette: RefCell::new(None),
+            assistant_form: RefCell::new(None),
         }
     };
 }

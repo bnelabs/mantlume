@@ -74,6 +74,7 @@ pub(super) struct Workspace {
     preview: Option<Value>,
     receipt: Option<Value>,
     pub(super) advice: Option<Value>,
+    pub(super) assistant_turns: Vec<Value>,
     frame: usize,
     first_open: bool,
 }
@@ -96,6 +97,7 @@ impl Workspace {
             preview: None,
             receipt: None,
             advice: None,
+            assistant_turns: Vec::new(),
             frame: 0,
             first_open: true,
         }
@@ -256,6 +258,7 @@ pub(super) fn refresh(state: &mut State) {
         .is_some_and(|old| (old.0, old.1, old.2) == (key.0, key.1, key.2));
     if !same_site {
         state.study.advice = None;
+        state.study.assistant_turns.clear();
     }
     state.study.report = report;
     state.study.records = entries
@@ -620,7 +623,7 @@ pub(super) fn assistant_context(state: &State) -> Value {
         .and_then(|project| study::peak(project).ok())
         .unwrap_or(Value::Null);
     Value::object([
-        ("format", "palikoi-local-assistant-context/1".into()),
+        ("format", "palikoi-assistant-context/2".into()),
         ("body", state.body.name().into()),
         ("location", study::location(state.selected_coordinate())),
         ("radius_km", ws.radius.into()),
@@ -628,5 +631,27 @@ pub(super) fn assistant_context(state: &State) -> Value {
         ("model_frame", frame),
         ("calculated_peak", peak),
         ("can_preview_water", Value::Bool(project.is_some())),
+        (
+            "prior_advisory_turns",
+            Value::Array(ws.assistant_turns.clone()),
+        ),
+        (
+            "preview_parameters",
+            Value::Array(if project.is_some() {
+                study::SENSITIVITIES
+                    .iter()
+                    .map(|input| {
+                        Value::object([
+                            ("name", input.key.into()),
+                            ("units", input.units.into()),
+                            ("min", input.min.into()),
+                            ("max", input.max.into()),
+                        ])
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            }),
+        ),
     ])
 }

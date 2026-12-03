@@ -2,7 +2,11 @@
 
 Open **Study** or import a saved coupled project. The native workspace starts with collapsed layer controls. Expand **Layers** to toggle installed layers and choose **Site view** or **Regional view** to change the screen scale. The dashed outline marks the evidence search area. The underlying publisher record and its source scale or native cell resolution are in the inspector. An offline overview stays visible while optional imagery loads or fails.
 
+Press **⌘K** to search commands, bodies and catalogued sites. Enter part of a name and press **Return** for the first result. Use **Tab** to reach a different result.
+
 Use **Tab** and **Shift–Tab** to move between controls and **Return** to activate a control. In the burial section, **Left Arrow** and **Right Arrow** step through the modeled frames. The workspace preserves the selected location, visible layers, area and frame while switching between map and section. The inspector exposes active source records separately, including co-located measurements. A position grid or a rounded coordinate does not assign a numeric location uncertainty.
+
+The Evidence inspector shows a chemistry screen for each selected assay. Review warnings and blockers against the original analytical record before using the assay. If closure cannot be evaluated, the inspector reports it as unassessed. Use the full dataset audit to evaluate replicates, censored measurements and map consistency. [Geoscience data quality](Data-Quality.md)
 
 ## West Buchan
 
@@ -37,7 +41,9 @@ palikoi study replay EVIDENCE.json
 palikoi study replay ANALYSIS.json
 ```
 
-Choose a single `--parameter` from `h2o_g_per_100g_dry`, `fe3_fraction`, `fluid_rate_per_myr`, `melt_rate_per_myr`, or `base_temperature_c`. The plan records the corresponding units and baseline. Use `plan_sha256` from the reviewed preview to approve that exact change. Evidence and receipts use the installed pack editions and full file digests. Plan, receipt and observation writers use the `palikoi-study-*/1` identifiers. Replay also accepts the previous Mantlume formats and verifies their original preview digests. The matching MCP tools are `read_study_observations`, `preview_study_run`, `execute_study_run`, `analyze_study_observations`, and `replay_study_run`. [Agent tool contracts](Agent-Integration.md)
+Choose a single `--parameter` from `h2o_g_per_100g_dry`, `fe3_fraction`, `fluid_rate_per_myr`, `melt_rate_per_myr`, or `base_temperature_c`. The plan records the corresponding units and baseline. Use `plan_sha256` from the reviewed preview to approve that exact change. Evidence and receipts use the installed pack editions and full file digests. Observations use `palikoi-study-observations/2` with per-assay chemistry findings. Plans and receipts retain their first editions. Replay also accepts both previous observation editions and the original Mantlume plan and receipt formats. The matching MCP tools are `read_study_observations`, `preview_study_run`, `execute_study_run`, `analyze_study_observations`, and `replay_study_run`. [Agent tool contracts](Agent-Integration.md)
+
+Export a saved project or replayable analysis with `palikoi project export-viewer INPUT.json NEW.html`. The exported file contains its own plot controls and evidence checks and can be opened offline. [Offline viewer exports](Exports.md)
 
 For Dorset, `ASSUMPTIONS.json` can contain the proposed age of a horizon to compare with the pinned fossil collection and map unit intervals. `overlap_span_ma` measures their common interval. A bed assignment requires measured stratigraphy and collection precision.
 
@@ -64,7 +70,11 @@ For Balfour, provide a conductivity and surface temperature. The `steady-uniform
 }
 ```
 
-The optional Palikoi Paper companion exposes **Ask local model**. Enter an explicit loopback endpoint and model ID, then inspect the precise data to share and approve sending it. The context contains the study location, a bounded set of active record summaries, the selected frame and already-calculated peak metrics. The model returns advisory text and citations drawn from the supplied record IDs. An optional water suggestion opens a fresh deterministic preview for approval. The solver, replay and export are available with the companion disconnected.
+The optional Palikoi Paper companion exposes **Ask research assistant**. Choose a loopback provider or explicitly select an HTTPS provider with an OpenAI-compatible chat-completions API. Enter the API root and model ID. HTTPS profiles use a named environment variable for the API credential. The app remembers the profile fields separately from the study.
+
+**Prepare request** shows the destination, exact JSON body and UTF-8 byte count. The omission control removes coordinates, nearby records and prior turns. Inspect the request and choose **Send reviewed request**. Editing the request clears its approval. A changed study selection requires a fresh preview. The response includes the recorded SHA-256 hashes, evidence citations and checks for unsupported quantities or omitted phase discrepancies. Recent advisory turns can be shared in a subsequent request by clearing the omission control. [Claude OpenAI compatibility](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk) · [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai)
+
+Sensitivity suggestions cover retained water, initial ferric fraction, fluid or melt escape, and basal temperature. Choose one to prepare the existing deterministic preview, then approve it independently. Study replay and export work offline with the companion disconnected.
 
 ## Dated observations
 

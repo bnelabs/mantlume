@@ -6,6 +6,7 @@ mod pdf;
 mod references;
 mod study;
 mod study_assistant;
+mod verify_prose;
 mod workbook;
 
 use serde::Deserialize;
@@ -21,9 +22,10 @@ use std::path::{Path, PathBuf};
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const CRAFT_REVISION: &str = "58cc5b81edbfaaea017e72936f219cb3be603657";
 const EVIDENCE_FORMAT: &str = "palikoi-paper-evidence/1";
+const ANALYSIS_FORMAT: &str = "palikoi-analysis-evidence/1";
 const LEGACY_EVIDENCE_FORMAT: &str = "mantlume-paper-evidence/1";
 const LIMIT: u64 = 80_000_000;
-const USAGE: &str = "palikoi-paper template EVIDENCE.json [--title TITLE] [--author AUTHORS] [--question TEXT]\npalikoi-paper EVIDENCE.json NEW_FOLDER [--manuscript MANUSCRIPT.json] [--format docx|pdf|both] [--title TITLE] [--author AUTHORS] [--question TEXT] [--ai-endpoint http://127.0.0.1:PORT/v1 --model ID]\npalikoi-paper extract-workbook WORKBOOK.xlsx SHEET FIRST_ROW LAST_ROW\npalikoi-paper ask-study http://127.0.0.1:PORT/v1 MODEL < CONTEXT.json";
+const USAGE: &str = "palikoi-paper template EVIDENCE.json [--title TITLE] [--author AUTHORS] [--question TEXT]\npalikoi-paper EVIDENCE.json NEW_FOLDER [--manuscript MANUSCRIPT.json] [--format docx|pdf|both] [--title TITLE] [--author AUTHORS] [--question TEXT] [--citation-style harvard|agu|gsa|nature|elsevier] [--ai-endpoint http://127.0.0.1:PORT/v1 --model ID]\npalikoi-paper verify-prose EVIDENCE.json DRAFT.txt\npalikoi-paper extract-workbook WORKBOOK.xlsx SHEET FIRST_ROW LAST_ROW\npalikoi-paper preview-study ENDPOINT MODEL [--key-env ENV_NAME] < CONTEXT.json\npalikoi-paper ask-study ENDPOINT MODEL [--key-env ENV_NAME] --approve SHA256 < CONTEXT.json";
 
 #[derive(Clone, Copy, Default)]
 enum Output {
@@ -51,15 +53,41 @@ struct Options {
     output: Output,
     ai_endpoint: Option<String>,
     model: Option<String>,
+    citation_style: Option<references::Style>,
 }
 
 struct Evidence<'a> {
     json: Value,
-    project_bytes: &'a str,
+    primary_bytes: &'a str,
+    primary_filename: &'static str,
 }
 
 impl<'a> Evidence<'a> {
     fn read(bytes: &'a [u8]) -> Result<Self> {
+        let json: Value = serde_json::from_slice(bytes)?;
+        if text(&json, "/format")? == ANALYSIS_FORMAT {
+            #[derive(Deserialize)]
+            struct Analysis<'a> {
+                #[serde(borrow)]
+                analysis: &'a RawValue,
+            }
+            let input: Analysis = serde_json::from_slice(bytes)?;
+            let primary_bytes = input.analysis.get();
+            if text(&json, "/analysis_sha256")? != digest(primary_bytes.as_bytes()) {
+                return Err("The analysis differs from its original evidence digest.".into());
+            }
+            text(&json, "/analysis/format")?;
+            for figure in array(&json, "/figures")? {
+                if text(figure, "/svg_sha256")? != digest(text(figure, "/svg")?.as_bytes()) {
+                    return Err("A diagnostic SVG differs from its evidence digest.".into());
+                }
+            }
+            return Ok(Self {
+                json,
+                primary_bytes,
+                primary_filename: "analysis.json",
+            });
+        }
         #[derive(Deserialize)]
         struct Project<'a> {
             #[serde(borrow)]
@@ -71,7 +99,6 @@ impl<'a> Evidence<'a> {
         }
         let project: Project = serde_json::from_slice(bytes)?;
         let project_bytes = project.project.get();
-        let json: Value = serde_json::from_slice(bytes)?;
         if !matches!(
             text(&json, "/format")?,
             EVIDENCE_FORMAT | LEGACY_EVIDENCE_FORMAT
@@ -98,7 +125,8 @@ impl<'a> Evidence<'a> {
         }
         Ok(Self {
             json,
-            project_bytes,
+            primary_bytes: project_bytes,
+            primary_filename: "project.json",
         })
     }
 }
@@ -158,7 +186,12 @@ impl Bundle {
         Ok(())
     }
 
-    fn finish(mut self, evidence: &Value, ai: Option<Value>) -> Result<()> {
+    fn finish(
+        mut self,
+        evidence: &Value,
+        style: references::Style,
+        ai: Option<Value>,
+    ) -> Result<()> {
         let manifest = json!({
             "format": "palikoi-paper-bundle/1",
             "exporter": format!("palikoi-paper {}", env!("CARGO_PKG_VERSION")),
@@ -166,9 +199,10 @@ impl Bundle {
             "palikoi": evidence["generator"],
             "source_project_canonical_sha256": evidence["source_project_canonical_sha256"],
             "pinned_project_canonical_sha256": evidence["pinned_project_canonical_sha256"],
+            "analysis_sha256": evidence["analysis_sha256"],
             "study_area_sha256": evidence["study_area_sha256"],
             "pack_pins": evidence["project"]["pack_pins"],
-            "citation_style": references::STYLE,
+            "citation_style": style.name(),
             "ai_draft": ai,
             "files_sha256": self.files,
         });
@@ -218,6 +252,17 @@ fn options(arguments: &[OsString]) -> Result<Options> {
             };
             continue;
         }
+        if pair[0] == "--citation-style" {
+            let input = pair[1].to_str().ok_or("Choose a citation style by name.")?;
+            if settings
+                .citation_style
+                .replace(references::Style::read(input)?)
+                .is_some()
+            {
+                return Err("Each option may be specified once.".into());
+            }
+            continue;
+        }
         let slot = match pair[0].to_str() {
             Some("--title") => &mut settings.title,
             Some("--author") => &mut settings.author,
@@ -262,13 +307,31 @@ fn run() -> Result<()> {
         println!("{USAGE}");
         return Ok(());
     }
-    if args.first().is_some_and(|action| action == "ask-study") {
-        let [_, endpoint, model] = args.as_slice() else {
+    if let [action, endpoint, model, settings @ ..] = args.as_slice()
+        && matches!(action.to_str(), Some("ask-study" | "preview-study"))
+    {
+        if settings.len() % 2 != 0 {
             return Err(USAGE.into());
-        };
+        }
+        let mut key_env = None;
+        let mut approve = None;
+        for [flag, value] in settings.as_chunks::<2>().0 {
+            let slot = match flag.to_str() {
+                Some("--key-env") => &mut key_env,
+                Some("--approve") if action == "ask-study" => &mut approve,
+                _ => return Err(USAGE.into()),
+            };
+            if slot.is_some() {
+                return Err("Specify each assistant flag once.".into());
+            }
+            *slot = Some(value.to_str().ok_or("Use Unicode assistant settings.")?);
+        }
         return study_assistant::run(
-            endpoint.to_str().ok_or("Enter a local provider URL.")?,
-            model.to_str().ok_or("Enter a local model ID.")?,
+            endpoint.to_str().ok_or("Enter a provider URL.")?,
+            model.to_str().ok_or("Enter a model ID.")?,
+            key_env,
+            approve,
+            action == "preview-study",
         );
     }
     if args
@@ -303,6 +366,20 @@ fn run() -> Result<()> {
         println!("{}", serde_json::to_string_pretty(&template)?);
         return Ok(());
     }
+    if let [action, input, draft] = args.as_slice()
+        && action == "verify-prose"
+    {
+        let bytes = evidence_bytes(input)?;
+        let evidence = Evidence::read(&bytes)?;
+        let mut text = String::new();
+        File::open(draft)?.take(400_001).read_to_string(&mut text)?;
+        if text.len() > 400_000 {
+            return Err("Choose a prose file of at most 400 kB.".into());
+        }
+        let report = verify_prose::verify(&evidence.json, &text)?;
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(());
+    }
     let [input, destination, args @ ..] = args.as_slice() else {
         return Err(USAGE.into());
     };
@@ -329,12 +406,15 @@ fn run() -> Result<()> {
         layout::template(&evidence.json, &options)?.manuscript
     };
     layout.validate(&evidence.json)?;
+    if let Some(style) = options.citation_style {
+        layout.citation_style = style;
+    }
     layout.format = layout::FORMAT.into();
     let mut bundle = Bundle::new(Path::new(destination).to_owned())?;
     bundle.write("evidence.json", &bytes)?;
-    let mut project = evidence.project_bytes.as_bytes().to_vec();
-    project.write_all(b"\n")?;
-    bundle.write("project.json", &project)?;
+    let mut primary = evidence.primary_bytes.as_bytes().to_vec();
+    primary.write_all(b"\n")?;
+    bundle.write(evidence.primary_filename, &primary)?;
     if !evidence.json["study_area"].is_null() {
         bundle.write(
             "study-area.json",
@@ -367,6 +447,11 @@ fn run() -> Result<()> {
         match draft::complete(endpoint, model, &prompt) {
             Ok(draft) => {
                 bundle.write("ai-draft.txt", draft.as_bytes())?;
+                let verification = verify_prose::verify(&evidence.json, &draft)?;
+                bundle.write(
+                    "ai-draft-verification.json",
+                    &serde_json::to_vec_pretty(&verification)?,
+                )?;
                 record["status"] = "author_review_required".into();
             }
             Err(error) => {
@@ -379,7 +464,7 @@ fn run() -> Result<()> {
     } else {
         None
     };
-    bundle.finish(&evidence.json, ai)
+    bundle.finish(&evidence.json, layout.citation_style, ai)
 }
 
 fn main() {

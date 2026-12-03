@@ -179,6 +179,11 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
         return;
     };
     let key = unsafe { rust_string(send!(event, "charactersIgnoringModifiers" => Obj)) };
+    let modifiers = unsafe { send!(event, "modifierFlags" => usize) };
+    if key.eq_ignore_ascii_case("k") && modifiers & (1 << 20) != 0 {
+        perform(view, Action::CommandPalette);
+        return;
+    }
     if study_accessibility::keyboard(view, event, &key) {
         return;
     }
@@ -207,6 +212,18 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
 pub(super) fn perform(view: Obj, action: Action) {
     match action {
         Action::StudyWorkspace => with_state(study_view::open),
+        Action::CommandPalette => super::palette::show(view),
+        Action::CataloguedSite(index) => with_state(|state| {
+            let Some(site) = state.sites.get(index) else {
+                return;
+            };
+            let (body, latitude, longitude) = (site.body, site.latitude, site.longitude);
+            state.choose_body(body);
+            state.mode = Mode::Atlas;
+            state.selection = Selection::Site(index);
+            state.center(latitude, longitude);
+            state.study.section = false;
+        }),
         Action::Study(action) => study_view::perform(action),
         Action::Import => import(),
         Action::OfflineLayers => data_sources(),

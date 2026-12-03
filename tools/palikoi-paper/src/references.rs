@@ -3,8 +3,59 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) const STYLE: &str = "Cite Them Right Harvard";
-pub(crate) const GUIDE: &str = "https://university.open.ac.uk/library/referencing-and-plagiarism/quick-guide-to-harvard-referencing-cite-them-right";
+pub(crate) mod exchange;
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Style {
+    #[default]
+    Harvard,
+    Agu,
+    Gsa,
+    Nature,
+    Elsevier,
+}
+
+impl Style {
+    pub(crate) fn is_harvard(&self) -> bool {
+        *self == Self::Harvard
+    }
+
+    pub(crate) fn read(input: &str) -> Result<Self> {
+        match input {
+            "harvard" => Ok(Self::Harvard),
+            "agu" => Ok(Self::Agu),
+            "gsa" => Ok(Self::Gsa),
+            "nature" => Ok(Self::Nature),
+            "elsevier" => Ok(Self::Elsevier),
+            _ => Err("Choose harvard, agu, gsa, nature or elsevier.".into()),
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Harvard => "Cite Them Right Harvard",
+            Self::Agu => "AGU author–date",
+            Self::Gsa => "GSA author–date",
+            Self::Nature => "Nature numbered",
+            Self::Elsevier => "Elsevier author–date",
+        }
+    }
+
+    pub(crate) fn guide(self) -> &'static str {
+        match self {
+            Self::Harvard => {
+                "https://university.open.ac.uk/library/referencing-and-plagiarism/quick-guide-to-harvard-referencing-cite-them-right"
+            }
+            Self::Agu => "https://www.agu.org/publications/authors/journals/grammar-style-guide",
+            Self::Gsa => "https://archive.geosociety.org/GSA/GSA/Pubs/ref-guide-examples.aspx",
+            Self::Nature => "https://www.nature.com/nature/for-authors/formatting-guide",
+            Self::Elsevier => {
+                "https://www.sciencedirect.com/journal/earth-and-planetary-science-letters/publish/guide-for-authors"
+            }
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -82,18 +133,23 @@ impl Reference {
             .collect()
     }
 
-    fn short_names(&self) -> String {
+    fn short_names(&self, style: Style, narrative: bool) -> String {
         let names = self.names();
         let last = |name: &str| {
             name.split_once(',')
                 .map_or(name, |(family, _)| family)
                 .to_owned()
         };
-        if names.len() >= 4 {
+        let threshold = if style == Style::Harvard { 4 } else { 3 };
+        if names.len() >= threshold {
             return format!("{} et al.", last(names[0]));
         }
         let names = names.into_iter().map(last).collect::<Vec<_>>();
-        joined(&names.iter().map(String::as_str).collect::<Vec<_>>())
+        if !narrative && style == Style::Agu && names.len() == 2 {
+            names.join(" & ")
+        } else {
+            joined(&names.iter().map(String::as_str).collect::<Vec<_>>())
+        }
     }
 
     fn date(&self) -> &str {
@@ -104,11 +160,11 @@ impl Reference {
         }
     }
 
-    fn label(&self) -> String {
+    fn label(&self, style: Style, narrative: bool) -> String {
         if self.authors.is_empty() {
             self.title.clone()
         } else {
-            self.short_names()
+            self.short_names(style, narrative)
         }
     }
 
@@ -223,15 +279,24 @@ fn citation(tag: &str) -> (bool, &str, &str) {
     (narrative, id.trim(), locator.trim())
 }
 
-pub(crate) struct Harvard<'a> {
-    citations: BTreeMap<&'a str, (&'a Reference, String)>,
-    ordered: Vec<&'a Reference>,
+pub(crate) fn citation_ids(input: &str) -> Result<Vec<&str>> {
+    Ok(parts(input)?
+        .into_iter()
+        .filter_map(|(_, tag)| tag.map(|tag| citation(tag).1))
+        .collect())
 }
 
-impl<'a> Harvard<'a> {
+pub(crate) struct Citations<'a> {
+    citations: BTreeMap<&'a str, (&'a Reference, String)>,
+    ordered: Vec<&'a Reference>,
+    style: Style,
+}
+
+impl<'a> Citations<'a> {
     pub(crate) fn new<'text>(
         refs: &'a [Reference],
         text: impl IntoIterator<Item = &'text str>,
+        style: Style,
     ) -> Result<Self> {
         let mut records = BTreeMap::new();
         for source in refs {
@@ -240,11 +305,15 @@ impl<'a> Harvard<'a> {
                 return Err(format!("Duplicate reference {}.", source.id).into());
             }
         }
-        let mut selected = BTreeSet::new();
+        let mut seen = BTreeSet::new();
+        let mut selected = Vec::new();
         for input in text {
             for (_, token) in parts(input)? {
                 if let Some(token) = token {
-                    selected.insert(citation(token).1);
+                    let id = citation(token).1;
+                    if seen.insert(id) {
+                        selected.push(id);
+                    }
                 }
             }
         }
@@ -257,6 +326,18 @@ impl<'a> Harvard<'a> {
                     .ok_or_else(|| format!("Citation {id} does not match a reference."))
             })
             .collect::<std::result::Result<Vec<_>, _>>()?;
+        if style == Style::Nature {
+            let citations = ordered
+                .iter()
+                .enumerate()
+                .map(|(index, source)| (source.id.as_str(), (*source, (index + 1).to_string())))
+                .collect();
+            return Ok(Self {
+                citations,
+                ordered,
+                style,
+            });
+        }
         ordered.sort_by_cached_key(|r| {
             let author = if r.authors.is_empty() {
                 &r.title
@@ -272,7 +353,7 @@ impl<'a> Harvard<'a> {
         let mut groups = BTreeMap::<(String, &str), Vec<&Reference>>::new();
         for r in &ordered {
             groups
-                .entry((r.label().to_lowercase(), r.date()))
+                .entry((r.label(style, true).to_lowercase(), r.date()))
                 .or_default()
                 .push(r);
         }
@@ -291,7 +372,11 @@ impl<'a> Harvard<'a> {
                 citations.insert(source.id.as_str(), (*source, date));
             }
         }
-        Ok(Self { citations, ordered })
+        Ok(Self {
+            citations,
+            ordered,
+            style,
+        })
     }
 
     pub(crate) fn inlines(&self, text: &str) -> Result<Vec<Run>> {
@@ -311,7 +396,27 @@ impl<'a> Harvard<'a> {
             } else {
                 format!(", {locator}")
             };
-            let label = source.label();
+            if self.style == Style::Nature {
+                if narrative {
+                    runs.push(Run::plain(source.label(self.style, true)));
+                }
+                let number: String = date
+                    .bytes()
+                    .map(|digit| {
+                        ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][(digit - b'0') as usize]
+                    })
+                    .collect();
+                runs.push(if source.url.is_empty() {
+                    Run::plain(number)
+                } else {
+                    Run::link(number, &source.url)
+                });
+                if !locator.is_empty() {
+                    runs.push(Run::plain(format!(" ({locator})")));
+                }
+                continue;
+            }
+            let label = source.label(self.style, narrative);
             if !narrative {
                 runs.push(Run::plain("("));
             }
@@ -339,6 +444,9 @@ impl<'a> Harvard<'a> {
             .map(|r| {
                 let date = &self.citations[r.id.as_str()].1;
                 let names = r.names();
+                if self.style != Style::Harvard {
+                    return journal_reference(r, &names, date, self.style);
+                }
                 let mut runs = Vec::new();
                 if names.is_empty() {
                     runs.push(italic(&r.title));
@@ -381,6 +489,60 @@ impl<'a> Harvard<'a> {
     }
 }
 
+fn journal_reference(source: &Reference, names: &[&str], date: &str, style: Style) -> Vec<Run> {
+    let separator = if matches!(style, Style::Agu | Style::Nature) {
+        " & "
+    } else {
+        " and "
+    };
+    let all = |names: &[&str]| match names {
+        [first @ .., last] if !first.is_empty() => format!("{}{separator}{last}", first.join(", ")),
+        [only] => (*only).to_owned(),
+        _ => String::new(),
+    };
+    let authors = match style {
+        Style::Nature if names.len() > 5 => format!("{} et al.", names[0]),
+        Style::Gsa if names.len() > 10 => format!("{} et al.", names[0]),
+        Style::Agu if names.len() >= 8 => format!("{}, et al.", names[..6].join(", ")),
+        Style::Elsevier => names.join(", "),
+        _ => all(names),
+    };
+    let mut runs = Vec::new();
+    if style == Style::Nature {
+        runs.push(Run::plain(format!("{date}. ")));
+        if !authors.is_empty() {
+            runs.push(Run::plain(format!("{authors} ")));
+        }
+        runs.push(Run::plain(format!(
+            "{}. ",
+            source.title.trim_end_matches('.')
+        )));
+    } else if authors.is_empty() {
+        runs.push(Run::plain(format!("{} ({date}). ", source.title)));
+    } else {
+        let prefix = match style {
+            Style::Gsa => format!("{authors}, {date}, {}: ", source.title),
+            Style::Elsevier => format!("{authors}, {date}. {}. ", source.title),
+            _ => format!("{authors} ({date}). {}. ", source.title),
+        };
+        runs.push(Run::plain(prefix));
+    }
+    if !source.publication.is_empty() {
+        runs.push(italic(&source.publication));
+    }
+    if !source.details.is_empty() {
+        runs.push(Run::plain(format!(", {}", source.details)));
+    }
+    if style == Style::Nature {
+        runs.push(Run::plain(format!(" ({}).", source.date())));
+    }
+    if !source.url.is_empty() {
+        runs.push(Run::plain(" "));
+        runs.push(Run::link(&source.url, &source.url));
+    }
+    runs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,7 +565,7 @@ mod tests {
             reference("unused", "Another article"),
         ];
         let input = "[[later|p. 5]] and [[!first]]";
-        let harvard = Harvard::new(&entries, [input]).unwrap();
+        let harvard = Citations::new(&entries, [input], Style::Harvard).unwrap();
         let runs = harvard.inlines(input).unwrap();
         assert_eq!(
             runs.iter().map(|run| run.text.as_str()).collect::<String>(),
@@ -430,6 +592,6 @@ mod tests {
                 .iter()
                 .any(|run| run.italic && run.text == "Example Journal")
         );
-        assert!(Harvard::new(&entries, ["[[missing]]"]).is_err());
+        assert!(Citations::new(&entries, ["[[missing]]"], Style::Harvard).is_err());
     }
 }

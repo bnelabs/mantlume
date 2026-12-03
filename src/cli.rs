@@ -1,8 +1,8 @@
 use crate::crystal::Crystal;
 use crate::export::{Format, save};
 use crate::{
-    agent, data, experiment, export, geochronology, json, metapelite, packs, project, science,
-    timescale, toluca_mixing,
+    agent, data, experiment, export, geochronology, ingest, json, metapelite, packs, project,
+    science, timescale, toluca_mixing,
 };
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
@@ -16,6 +16,25 @@ Palikoi — offline geoscience workbench
   palikoi                              Open the workspace on macOS or show CLI usage
   palikoi simulate [--input JSON] [--frames N] [--output FILE]
   palikoi experiment INPUT.json [RESULT.json]   Run aqueous, igneous or metamorphic scenarios
+  palikoi ingest sniff FILE                    Detect source encoding, headers, units and dialect
+  palikoi ingest preview FILE RECIPE.json     Inspect up to 20 rows after mapping
+  palikoi ingest map FILE RECIPE.json OUTPUT_PACK
+  palikoi ingest verify OUTPUT_PACK          Verify pins and replay the mapping
+  palikoi ingest coordinates INPUT.json      Convert angular notation, UTM or British National Grid
+  palikoi ingest geojson FILE OUTPUT_PACK    Create a verified atlas pack from GeoJSON
+  palikoi ingest gml FILE OUTPUT_PACK        Import geographic WFS simple features
+  palikoi ingest gpx FILE OUTPUT_PACK        Import field waypoints and traverses
+  palikoi ingest kml FILE OUTPUT_PACK        Import geographic placemark geometry
+  palikoi ingest las FILE OUTPUT_PACK        Import a well log with its original null sentinel
+  palikoi ingest fetch HTTPS_URL OUTPUT_PACK Save a publisher response and its headers on macOS
+  palikoi qa check INPUT [PACK...] [--out REPORT.json] [--plots DIR]
+  palikoi qa export-paper INPUT [PACK...] [--out EVIDENCE.json]
+  palikoi research diagnose INPUT.json      Diagnose a published capsule or field control
+  palikoi compositional analyze INPUT.json  Compute log-ratio transforms, simplex algebra or PCA
+  palikoi section build INPUT.json          Assemble a pinned geological transect
+  palikoi section gravity INPUT.json        Calculate Talwani polygon gravity
+  palikoi section thermal INPUT.json        Solve steady 2D conduction with explicit boundaries
+  palikoi spatial krige INPUT.json           Predict a field within independent terranes
   palikoi whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
   palikoi phase-diagram PATH.json [--adaptive] [RESULT.json]
                                          Sample P–T sections and sweep water and ferric Fe
@@ -61,6 +80,7 @@ Palikoi — offline geoscience workbench
   palikoi project export-transect PROJECT.json [--table trajectory|phases|components] [OUTPUT.csv]
                                          Verify and export a coupled transect table
   palikoi project export-paper PROJECT.json [EVIDENCE.json] [--radius-km KM]
+  palikoi project export-viewer INPUT.json OUTPUT.html
                                          Verify manuscript evidence and collect local study data
   palikoi study read LOCATION.json [EVIDENCE.json]
   palikoi study preview PROJECT.json [--parameter KEY] VALUE [PREVIEW.json]
@@ -71,7 +91,8 @@ Palikoi — offline geoscience workbench
   palikoi study cooling-ages PROJECT.json OBSERVATIONS.json [RECEIPT.json]
   palikoi study execute PROJECT.json PREVIEW.json APPROVED_SHA256 [RECEIPT.json]
   palikoi study replay RECEIPT.json
-  palikoi study export-paper COMPARISON.json [EVIDENCE.json]
+  palikoi study export-paper RECEIPT.json [EVIDENCE.json]
+  palikoi study claim-audit INPUT.json [RESULT.json]
   palikoi samples FILE.csv             Validate and list georeferenced sample records
   palikoi sources                      Show the bundled scientific source manifest
   palikoi timescale [AGE_MA]            Show the Earth chart or the intervals containing an age
@@ -198,10 +219,12 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
         println!("Palikoi {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
-    let group = matches!(command, Some("atlas" | "project" | "study" | "geochron"))
-        || crate::research::WORKFLOWS
-            .iter()
-            .any(|workflow| command == Some(workflow.command) && !workflow.action.is_empty());
+    let group = matches!(
+        command,
+        Some("atlas" | "project" | "study" | "geochron" | "ingest" | "qa")
+    ) || crate::research::WORKFLOWS
+        .iter()
+        .any(|workflow| command == Some(workflow.command) && !workflow.action.is_empty());
     let subcommand = if group {
         arguments
             .get(1)
@@ -229,6 +252,8 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
         (Some("project"), Some("export-transect")) => &[("--table", 1)],
         (Some("project"), Some("export-paper")) => &[("--radius-km", 1)],
         (Some("study"), Some("preview")) => &[("--parameter", 1)],
+        (Some("qa"), Some("check")) => &[("--out", 1), ("--plots", 1)],
+        (Some("qa"), Some("export-paper")) => &[("--out", 1)],
         (Some("tectonics"), Some("seismicity")) => &[("--magnitude-type", 1), ("--bin-width", 1)],
         _ => &[],
     };
@@ -294,6 +319,49 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
         }
         Some("sources") if arguments.len() == 1 => println!("{}", agent::sources().encode()),
         Some("geochron") => run_geochron(arguments)?,
+        Some("ingest") => run_ingest(arguments)?,
+        Some("qa")
+            if arguments.len() >= 3
+                && matches!(arguments[1].to_str(), Some("check" | "export-paper")) =>
+        {
+            let locations = arguments[3..]
+                .iter()
+                .map(std::path::PathBuf::from)
+                .collect::<Vec<_>>();
+            let packs = if locations.is_empty() {
+                open_registered_packs()?
+            } else {
+                packs::open_manifests(&locations)?
+            };
+            let refs = packs.iter().collect::<Vec<_>>();
+            let input = Path::new(&arguments[2]);
+            let mut audit = if arguments[1] == "export-paper" {
+                project::paper_evidence::quality(input, &refs)?
+            } else {
+                crate::qa::audit(input, &refs)?
+            };
+            if let Some(output) = options.value("--plots") {
+                let directory = Path::new(output);
+                let plots = crate::qa::plot_files(&audit)?;
+                std::fs::create_dir(directory)?;
+                let mut sha256 = Vec::new();
+                for (name, svg) in plots {
+                    export::atomic_create(&directory.join(name), |file| {
+                        file.write_all(svg.as_bytes())
+                    })?;
+                    sha256.push((name, packs::sha256_hex(svg.as_bytes()).into()));
+                }
+                if let json::Value::Object(fields) = &mut audit {
+                    fields.insert("plots_sha256".into(), json::Value::object(sha256));
+                }
+            }
+            if let Some(output) = options.value("--out") {
+                export::atomic_create(Path::new(output), |file| {
+                    writeln!(file, "{}", audit.encode())
+                })?;
+            }
+            println!("{}", audit.encode());
+        }
         Some("stratigraphy")
             if arguments.get(1).and_then(|arg| arg.to_str()) == Some("paleobio")
                 && (3..=4).contains(&arguments.len()) =>
@@ -615,6 +683,16 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
             let report = metapelite::diagram::run(&request, &installed, sampling)?;
             print_experiment(&report, arguments.get(2).map(Path::new))?;
         }
+        Some("project")
+            if arguments.len() == 4
+                && arguments.get(1).is_some_and(|arg| arg == "export-viewer") =>
+        {
+            export::viewer::save(
+                Path::new(&arguments[2]),
+                Path::new(&arguments[3]),
+                open_registered_packs,
+            )?;
+        }
         Some("project") => {
             let registered = open_registered_packs()?;
             let installed: Vec<_> = registered.iter().collect();
@@ -776,13 +854,15 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
                     study::replay(&project::read(Path::new(&arguments[2]))?, &installed)?,
                     None,
                 ),
-                (Some("export-paper"), 3 | 4) => (
-                    project::paper_evidence::comparison(
-                        &project::read(Path::new(&arguments[2]))?,
-                        &installed,
-                    )?,
-                    arguments.get(3),
-                ),
+                (Some("export-paper"), 3 | 4) => {
+                    let saved = project::read(Path::new(&arguments[2]))?;
+                    let evidence = if experiment::label(&saved, "format")? == study::COMPARISON {
+                        project::paper_evidence::comparison(&saved, &installed)?
+                    } else {
+                        project::paper_evidence::analysis(&saved, &installed)?
+                    };
+                    (evidence, arguments.get(3))
+                }
                 _ => {
                     return Err("See palikoi study --help for the available commands.".into());
                 }
@@ -842,6 +922,33 @@ fn print_csv(csv: &str, output: Option<&Path>) -> Result<(), Box<dyn std::error:
         io::stdout().lock().write_all(csv.as_bytes())?;
     }
     Ok(())
+}
+
+fn run_ingest(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let mode = args.get(1).and_then(|arg| arg.to_str()).unwrap_or("");
+    let result = match (mode, args.len()) {
+        ("sniff", 3) => ingest::sniff(Path::new(&args[2]))?,
+        ("verify", 3) => ingest::verify(Path::new(&args[2]))?,
+        ("fetch", 4) => ingest::remote::capture(
+            args[2].to_str().ok_or("Use a UTF-8 HTTPS URL.")?,
+            Path::new(&args[3]),
+        )?,
+        ("geojson" | "gml" | "gpx" | "kml" | "las", 4) => {
+            ingest::formats::create(mode, Path::new(&args[2]), Path::new(&args[3]))?
+        }
+        ("preview", 4) | ("map", 5) => {
+            let source = Path::new(&args[2]);
+            let recipe =
+                experiment::read_json(Path::new(&args[3]), ingest::SOURCE_LIMIT, "mapping recipe")?;
+            if mode == "preview" {
+                ingest::preview(source, &recipe, 20)?
+            } else {
+                ingest::create(source, &recipe, Path::new(&args[4]))?
+            }
+        }
+        _ => return Err("See palikoi ingest --help for the available commands.".into()),
+    };
+    print_experiment(&result, None)
 }
 
 fn run_geochron(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {

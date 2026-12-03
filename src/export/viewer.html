@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Palikoi offline study</title>
+<style>
+:root { color-scheme: light dark; --bg: #f5f6f4; --paper: white; --ink: #172932; --muted: #536772; --line: #cbd6d9; --accent: #006d91; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+main { width: min(1100px, 100% - 36px); margin: 30px auto; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 20px; }
+h1 { font-size: clamp(1.5rem, 4vw, 2.4rem); margin: 0; letter-spacing: -.025em; }
+h2 { font-size: 1.12rem; margin: 0 0 12px; }
+p { margin: .45em 0; }
+small, #origin, .muted { color: var(--muted); }
+.panel { background: var(--paper); margin-top: 18px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+button, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .35em .6em; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+svg { display: block; width: 100%; background: var(--paper); cursor: grab; touch-action: pan-y; margin-top: 12px; }
+.plot-grid { stroke: var(--line); stroke-width: 1; }
+.plot-text { fill: var(--muted); font: 13px system-ui, sans-serif; }
+.plot-trace { stroke: var(--accent); fill: none; stroke-width: 2.4; vector-effect: non-scaling-stroke; }
+.plot-point { fill: var(--accent); }
+.plot-flag, .plot-selection { fill: #bd521a; }
+.plot-selection { stroke: var(--paper); stroke-width: 2; }
+.mapped-unit { fill-opacity: .32; stroke: var(--line); stroke-width: 1.1; vector-effect: non-scaling-stroke; }
+.mapped-trace { fill: none; stroke: var(--muted); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+#quality-charts img { display: block; max-width: 100%; margin-top: 18px; background: #fff; }
+#step { flex: 1 1 200px; }
+#reading { min-height: 1.6em; }
+pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32em; background: var(--bg); padding: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+code { overflow-wrap: anywhere; }
+@media (prefers-color-scheme: dark) { :root { --bg: #101b21; --paper: #19272e; --ink: #e2edf1; --muted: #aebfc6; --line: #435763; --accent: #65bede; } }
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Palikoi offline study</h1><p id="origin"></p></header>
+<section class="panel" id="plots" hidden aria-labelledby="plot-title">
+<h2 id="plot-title">Study plots</h2>
+<div class="controls">
+<label for="plot-kind">Plot</label><select id="plot-kind"></select>
+<button id="zoom-in" type="button">Zoom in</button>
+<button id="zoom-out" type="button">Zoom out</button>
+<button id="reset" type="button">Reset view</button>
+</div>
+<svg id="plot" viewBox="0 0 980 350" role="img" aria-label="Explore recorded scientific values"></svg>
+<div class="controls"><label for="step">Record</label><input id="step" type="range" min="0" step="1" value="0"></div>
+<p id="reading" aria-live="polite"></p>
+</section>
+<section class="panel" id="quality" hidden aria-labelledby="quality-title">
+<h2 id="quality-title">Quality findings</h2>
+<table><thead><tr><th>Severity</th><th>Check</th><th>Observation</th></tr></thead><tbody id="findings"></tbody></table>
+<details id="quality-charts"><summary>Diagnostic figures</summary></details>
+</section>
+<section class="panel" aria-labelledby="evidence-title">
+<h2 id="evidence-title">Provenance</h2>
+<p>Saved source SHA-256 <code id="source-digest"></code></p>
+<p>Embedded record SHA-256 <code id="archive-digest"></code></p>
+<button id="verify" type="button">Verify embedded record</button>
+<p id="digest-status" aria-live="polite"></p>
+<details id="raw"><summary>Inspect archived JSON</summary><pre id="json"></pre></details>
+</section>
+</main>
+<script type="application/json" id="envelope">PALIKOI_ARCHIVE_JSON</script>
+<script>
+(() => {
+"use strict";
+const element = id => document.getElementById(id);
+const archive = JSON.parse(element("envelope").textContent);
+const record = JSON.parse(archive.record);
+const map = JSON.parse(archive.map);
+const project = record.project || record.original_project || record;
+const result = project.simulation || record.result || record;
+const format = record.format || "Archived record";
+element("title").textContent = project.setup?.title || (format === "palikoi-data-quality/1" ? "Data quality audit" : "Palikoi offline study");
+element("origin").textContent = archive.verification + " · " + format;
+element("source-digest").textContent = archive.source_sha256;
+element("archive-digest").textContent = archive.archive_sha256;
+element("raw").addEventListener("toggle", () => {
+  if (element("raw").open && !element("json").textContent) element("json").textContent = JSON.stringify(record, null, 2);
+});
+element("verify").addEventListener("click", async () => {
+  const output = element("digest-status");
+  if (!globalThis.crypto?.subtle) {
+    output.textContent = "This browser cannot run the digest check in this file context.";
+    return;
+  }
+  const hex = async data => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data))), byte => byte.toString(16).padStart(2, "0")).join("");
+  const material = [[archive.record, archive.archive_sha256], [archive.map, archive.map_sha256],
+    ...archive.quality_charts.map(chart => [chart.svg, chart.sha256])];
+  const verified = await Promise.all(material.map(async ([data, pin]) => await hex(data) === pin));
+  output.textContent = verified.every(Boolean) ? "Embedded evidence verified." : "Digest mismatch.";
+});
+const plots = [];
+const add = (title, axes, rows, xKey, yKey, line) => {
+  const read = (key, row) => typeof key === "function" ? key(row) : row[key];
+  const points = (rows || []).map((row, index) => ({
+    x: xKey === null ? index + 1 : read(xKey, row), y: read(yKey, row),
+    label: row.sample_id || row.waypoint || row.id || "Record " + (index + 1),
+    flagged: ["null-island", "map-contradiction", "duplicate", "outside-region"].includes(row.status)
+  }));
+  if (points.some(point => Number.isFinite(point.x) && Number.isFinite(point.y))) plots.push({title, axes, points, line});
+};
+const frames = Array.isArray(result.frames) ? result.frames : [];
+const time = frames.some(row => Number.isFinite(row.elapsed_myr)) ? "elapsed_myr" : null;
+const timeLabel = time ? "Elapsed time (Myr)" : "Step";
+for (const [title, field, unit] of [
+  ["Temperature path", "temperature_c", "Temperature (°C)"],
+  ["Pressure path", "pressure_gpa", "Pressure (GPa)"],
+  ["Cumulative extracted melt", row => row.inventory_after_extraction?.total_extracted_melt_kg, "Melt (kg/kg initial)"],
+  ["Cumulative extracted fluid", row => row.inventory_after_extraction?.total_extracted_fluid_kg, "Fluid (kg/kg initial)"]
+]) add(title, [timeLabel, unit], frames, time, field, true);
+add("Pressure–temperature path", ["Temperature (°C)", "Pressure (GPa)"], frames, "temperature_c", "pressure_gpa", true);
+const phases = [...new Set(frames.flatMap(row => (row.phases || []).map(phase => phase.code)))].slice(0, 24).sort();
+for (const phase of phases) {
+  add("Phase abundance · " + phase, [timeLabel, "Modeled wet bulk (wt%)"], frames, time,
+    row => Array.isArray(row.phases) ? row.phases.find(item => item.code === phase)?.wt_percent ?? 0 : null, true);
+}
+const trials = record.hypotheses || (record.revised_project ? [{id: "Revised scenario", project: record.revised_project}] : []);
+for (const trial of trials) {
+  add("Temperature · " + trial.id, [timeLabel, "Temperature (°C)"],
+    trial.project?.simulation?.frames, time, "temperature_c", true);
+}
+add("Tectonic subsidence", ["Age (Ma)", "Subsidence (m)"], frames, "age_ma", "airy_tectonic_subsidence_m", true);
+add("Transect surface", ["Distance (m)", "Elevation (m)"], result.surface, "distance_m", "elevation_m", true);
+add("Section gravity", ["Distance (m)", "Vertical gravity (mGal)"], result.stations, "distance_m", "vertical_gravity_mgal", true);
+add("Age measurements", ["Source record", "Age (Ma)"], record.request?.measurements, null, "age_ma", false);
+add("Lu–Hf evolution", ["Age (Ma)", "εHf(t)"], result.spots, "age_ma", "epsilon_hf_t", false);
+add("Concordia", ["Isotope ratio x", "Isotope ratio y"], result.curve, "x", "y", true);
+add("Quality locations", ["Longitude (° east)", "Latitude (° north)"], record.diagnostics?.spatial?.points, "longitude_deg", "latitude_deg", false);
+add("Charge-balance screening", ["Sample in report order", "Charge balance error (%)"], record.diagnostics?.geochemistry?.charge_balance_percent, null, "value", false);
+const site = project.assay?.location;
+if (map) {
+  add("Study-area geology", ["East offset (km)", "North offset (km)"], [
+    {position_km:[0, 0], sample_id: project.setup?.assay?.sample_id || "Study specimen"},
+    ...map.context_points.map(point => ({position_km:point.position_km, id:"Feature " + point.feature_id}))
+  ], row => row.position_km[0], row => row.position_km[1], false);
+  plots[plots.length - 1].map = map;
+} else if (site) add("Assay location", ["Longitude (° east)", "Latitude (° north)"],
+  [{latitude: site.latitude, longitude: site.longitude, sample_id: project.setup?.assay?.sample_id}], "longitude", "latitude", false);
+if (Array.isArray(record.findings)) {
+  element("quality").hidden = false;
+  for (const finding of record.findings.slice(0, 250)) {
+    const row = element("findings").insertRow();
+    for (const key of ["severity", "id", "explanation"]) row.insertCell().textContent = finding[key] || "";
+  }
+  const charts = element("quality-charts");
+  charts.hidden = !archive.quality_charts.length;
+  for (const chart of archive.quality_charts) {
+    const img = document.createElement("img");
+    img.alt = chart.name.replace(/[-.]|svg$/g, " ").trim();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(chart.svg);
+    charts.append(img);
+  }
+}
+const svg = element("plot"), selector = element("plot-kind"), step = element("step");
+const bounds = (rows, field) => {
+  let min = Infinity, max = -Infinity;
+  for (const row of rows) if (Number.isFinite(row[field])) { min = Math.min(min, row[field]); max = Math.max(max, row[field]); }
+  const extra = Math.max((max - min) * .07, Math.abs(min) * 1e-7, .00001);
+  return [min - extra, max + extra];
+};
+const node = (name, attributes, text) => {
+  const item = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attributes)) item.setAttribute(key, value);
+  if (text) item.textContent = text;
+  svg.append(item);
+  return item;
+};
+let view, drag;
+const current = () => plots[Number(selector.value)];
+const reset = () => {
+  const plot = current();
+  const extent = plot.map?.extent_radius_km;
+  view = extent ? [[-extent, extent], [-extent, extent]] : [bounds(plot.points, "x"), bounds(plot.points, "y")];
+  draw();
+};
+const top = 29, height = 257;
+const layout = plot => plot.map ? {left: 360.5, width: height} : {left: 91, width: 861};
+function draw() {
+  if (!view) return;
+  const plot = current();
+  const {left, width} = layout(plot);
+  svg.replaceChildren();
+  const toPixel = point => [left + width * (point.x - view[0][0]) / (view[0][1] - view[0][0]),
+    top + height * (1 - (point.y - view[1][0]) / (view[1][1] - view[1][0]))];
+  const visible = ([x, y]) => x >= left && x <= left + width && y >= top && y <= top + height;
+  const valid = point => Number.isFinite(point.x) && Number.isFinite(point.y);
+  const shown = number => Number(number).toPrecision(5);
+  if (plot.map) {
+    const clip = node("clipPath", {id:"map-plot"});
+    clip.append(node("rect", {x:left,y:top,width,height}));
+    const colors = ["#E69F00","#56B4E9","#009E73","#F0E442","#0072B2","#D55E00","#CC79A7"];
+    for (const shape of plot.map.shapes) {
+      const polygon = shape.kind === "polygons";
+      const d = shape.parts.map(part => part.map(([x,y], i) => (i ? "L" : "M") + toPixel({x,y}).join(" ")).join("") + (polygon ? "Z" : "")).join("");
+      node("path", {d, "fill-rule":"evenodd","clip-path":"url(#map-plot)", class:polygon ? "mapped-unit" : "mapped-trace",
+        fill:polygon ? colors[shape.feature_id % colors.length] : "none"});
+    }
+  }
+  for (let index = 0; index <= 4; index++) {
+    const share = index / 4;
+    const x = left + width * share, y = top + height * (1 - share);
+    node("line", {x1:x,y1:top,x2:x,y2:top+height,class:"plot-grid"});
+    node("line", {x1:left,y1:y,x2:left+width,y2:y,class:"plot-grid"});
+    node("text", {x,y:top+height+19,"text-anchor":"middle",class:"plot-text"}, shown(view[0][0]+share*(view[0][1]-view[0][0])));
+    node("text", {x:left-8,y:y+4,"text-anchor":"end",class:"plot-text"}, shown(view[1][0]+share*(view[1][1]-view[1][0])));
+  }
+  node("text", {x:left,y:19,class:"plot-text"}, plot.axes[1]);
+  node("text", {x:left+width/2,y:333,class:"plot-text","text-anchor":"middle"}, plot.axes[0]);
+  if (plot.map) {
+    node("text", {x:left+width+20,y:top+22,class:"plot-text"}, plot.map.source_scale);
+    node("text", {x:left+width+20,y:top+42,class:"plot-text"}, "North ↑");
+  }
+  let path = "", connected = false;
+  for (const point of plot.points) {
+    if (!valid(point)) { connected = false; continue; }
+    const coordinates = toPixel(point);
+    if (!visible(coordinates)) { connected = false; continue; }
+    if (plot.line) { path += (connected ? " L" : " M") + coordinates.join(" "); connected = true; }
+    else node("circle", {cx:coordinates[0],cy:coordinates[1],r:4,class:point.flagged ? "plot-flag":"plot-point"}).append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg","title"), {textContent:point.label}));
+  }
+  if (plot.line && path) node("path", {d:path,class:"plot-trace"});
+  const selected = plot.points[Number(step.value)];
+  if (valid(selected)) {
+    const coordinates = toPixel(selected);
+    if (visible(coordinates)) node("circle", {cx:coordinates[0],cy:coordinates[1],r:6,class:"plot-selection"});
+    element("reading").textContent = selected.label + " · " + plot.axes[0] + " " + shown(selected.x) + " · " + plot.axes[1] + " " + shown(selected.y);
+  } else element("reading").textContent = selected.label + " · Missing value";
+}
+function zoom(factor) {
+  view = view.map(([min, max]) => {
+    const middle = (min + max) / 2, span = (max - min) * factor;
+    return [middle - span / 2, middle + span / 2];
+  });
+  draw();
+}
+if (plots.length) {
+  element("plots").hidden = false;
+  plots.forEach((plot, index) => selector.add(new Option(plot.title, index)));
+  const change = () => { step.max = current().points.length - 1; if (Number(step.value) > Number(step.max)) step.value = 0; reset(); };
+  selector.addEventListener("change", change);
+  step.addEventListener("input", draw);
+  element("zoom-in").addEventListener("click", () => zoom(.72));
+  element("zoom-out").addEventListener("click", () => zoom(1.4));
+  element("reset").addEventListener("click", reset);
+  svg.addEventListener("dblclick", reset);
+  svg.addEventListener("pointerdown", event => {
+    drag = [event.clientX, event.clientY];
+    svg.setPointerCapture(event.pointerId);
+  });
+  svg.addEventListener("pointerup", () => { drag = undefined; });
+  svg.addEventListener("pointercancel", () => { drag = undefined; });
+  svg.addEventListener("pointermove", event => {
+    if (!drag) return;
+    const scale = svg.clientWidth / 980;
+    const dx = -(event.clientX - drag[0]) / (layout(current()).width * scale);
+    const dy = (event.clientY - drag[1]) / (height * scale);
+    view = view.map(([min, max], axis) => {
+      const shift = (axis === 0 ? dx : dy) * (max - min); return [min + shift, max + shift];
+    });
+    drag = [event.clientX, event.clientY]; draw();
+  });
+  change();
+}
+})();
+</script>
+</body>
+</html>

@@ -56,3 +56,11 @@ palikoi-paper extract-workbook results.xlsx Trajectory 1 12 > trajectory-cells.j
 ```
 
 A cell with a formula retains its stored result and formula separately. The reader never evaluates formulas. A scientific importer must validate the worksheet schema, units and applicability before a cell becomes a model input. Retain the original workbook and the extraction for reproducibility. The core app continues to write the existing scientific CSV, XLSX and JSON contracts. The companion uses CraftLibs for the editable manuscript, Word and PDF output, figures and atomic bundle writes. [CraftLibs workbook reader](https://raw.githubusercontent.com/storytold/craft-libs/58cc5b81edbfaaea017e72936f219cb3be603657/crates/xlsx/README.md) · [Manuscripts and companion build](Research-Papers.md)
+
+## Offline browser viewer
+
+```sh
+palikoi project export-viewer STUDY_OR_ANALYSIS.json STUDY.html
+```
+
+Open the single HTML file in a browser. Select the local geology map, a pressure–temperature path, an individual phase, or another available plot. Drag to pan, use the zoom controls, and double-click to reset. The record slider links the supported time-series plots. **Verify embedded record** checks the saved result, mapped geometry and diagnostic figures against their SHA-256 pins. The exporter replays supported projects and scientific receipts with their installed packs. Saved QA reports include their figures and archived findings.
