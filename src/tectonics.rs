@@ -1,5 +1,5 @@
 pub(crate) mod dislocation;
-mod mapped_fault;
+pub(crate) mod mapped_fault;
 pub(crate) mod strength;
 
 use crate::{

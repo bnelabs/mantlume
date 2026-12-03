@@ -103,6 +103,14 @@ pub(super) fn import() {
                         super::geochronology_view::summary(analysis);
                         return;
                     }
+                    Some(
+                        crate::structural::FABRIC_FORMAT | crate::structural::PALEOSTRESS_FORMAT,
+                    ) => {
+                        if let Err(error) = super::structural_view::review(analysis) {
+                            experiment_notice("Structural fabric & stereonet", &error);
+                        }
+                        return;
+                    }
                     _ => {}
                 }
                 if matches!(

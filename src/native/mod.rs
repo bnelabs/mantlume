@@ -22,6 +22,7 @@ mod quality_view;
 mod scene;
 mod simulation_controller;
 mod source_browser;
+mod structural_view;
 mod study_accessibility;
 mod study_assistant;
 mod study_controls;
@@ -136,6 +137,7 @@ enum Action {
     Import,
     IngestPreview,
     AuditData,
+    StructuralView,
     OfflineLayers,
     OnlineImagery,
     Aster,

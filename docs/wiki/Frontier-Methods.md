@@ -43,6 +43,8 @@ Add `interpreted_units` to the section build request. Each polygon needs an `id`
 
 An `isograds` entry declares a reaction, source, reference temperature and pressure, slope in °C/GPa, assumed overburden density and calibrated pressure and temperature bounds. An optional `unit_id` confines reported crossings to a registered unit. Each predicted crossing gives distance, depth relative to the grid top and native section datum, pressure and temperature. The pressure conversion uses constant density and standard gravity from the model top. Observed mineral assemblages and fluid activities remain independent constraints on the interpretation.
 
+`palikoi section restore` and `palikoi structural fabric` / `paleostress` extend section assembly with balanced bed-length and Epard–Groshong detachment checks, Schmidt/Wulff stereonets, Bingham/Vollmer/Fisher/Kamb statistics, and 3D slip/dilation tendencies. [Structural geology](Structural-Geology.md)
+
 ## Scientific claim audit
 
 `palikoi study claim-audit INPUT.json` replays an approved comparison between distinct null and alternative hypotheses. A request states the quantitative claim, the minimum standardized squared-error reduction, the maximum standardized residual and the required number of independent evidence streams. Every reserved observation belongs to exactly one declared stream.

@@ -70,6 +70,7 @@ In the **Study** workspace, start with the pinned West Buchan assay, inspect the
 - [Igneous chemistry and thermobarometry](docs/wiki/Igneous-Petrology.md)
 - [Stratigraphy and basins](docs/wiki/Stratigraphy-and-Basins.md)
 - [Geophysics and terrain analysis](docs/wiki/Geophysics-and-Tectonics.md)
+- [Structural geology, stereonets, paleostress and balanced sections](docs/wiki/Structural-Geology.md)
 - [Map to assay and offline projects](docs/wiki/Projects.md)
 - [Apollo 15 and Curiosity regional projects](docs/wiki/Planetary-Projects.md)
 - [Manual and AI-assisted scenario experiments](docs/wiki/Scenario-Experiments.md)

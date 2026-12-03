@@ -1777,3 +1777,93 @@ fn calibration_nested_and_joint_workflows_match_cli_and_mcp() {
 
     mcp.finish();
 }
+
+#[test]
+fn structural_fabric_paleostress_and_section_restore_match_cli_and_mcp() {
+    let scratch = Scratch::new();
+    let mut mcp = scratch.mcp();
+
+    let tools_list = mcp.exchange("tools/list", "{}");
+    for tool_name in [
+        "analyze_structural_fabric",
+        "invert_paleostress",
+        "restore_cross_section",
+    ] {
+        assert!(tools_list.contains(tool_name), "missing {tool_name}");
+    }
+
+    // 1. structural fabric parity
+    let fabric_req = r#"{
+        "source":"CLI/MCP structural fabric test",
+        "projection":"schmidt",
+        "hemisphere":"lower",
+        "planes":[
+            {"id":"b1","strike_deg":0,"dip_deg":30},
+            {"id":"b2","strike_deg":0,"dip_deg":60},
+            {"id":"b3","strike_deg":180,"dip_deg":45}
+        ],
+        "small_circles":[{"axis_trend_deg":0,"axis_plunge_deg":0,"half_angle_deg":25}]
+    }"#;
+    let fabric_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["structural", "fabric"],
+        "analyze_structural_fabric",
+        "request",
+        fabric_req,
+    );
+    assert!(fabric_cli.contains("palikoi-structural-fabric/1"));
+    assert!(fabric_cli.contains("beta_fold_axis_trend_plunge"));
+    assert!(fabric_cli.contains("stereonet_svg"));
+
+    // 2. structural paleostress + 3D stress evaluation parity
+    let stress_req = r#"{
+        "source":"CLI/MCP paleostress parity",
+        "fault_slips":[
+            {"id":"s1","strike_deg":20,"dip_deg":65,"rake_deg":-78},
+            {"id":"s2","strike_deg":185,"dip_deg":58,"rake_deg":-82},
+            {"id":"s3","strike_deg":270,"dip_deg":45,"rake_deg":-90},
+            {"id":"s4","strike_deg":95,"dip_deg":50,"rake_deg":-88}
+        ],
+        "stress_evaluation":{
+            "sigma1_mpa":100,
+            "sigma3_mpa":20,
+            "pore_fluid_factor":0.4,
+            "faults":[{"id":"f_eval","strike_deg":270,"dip_deg":45}]
+        }
+    }"#;
+    let stress_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["structural", "paleostress"],
+        "invert_paleostress",
+        "request",
+        stress_req,
+    );
+    assert!(stress_cli.contains("palikoi-paleostress/1"));
+    assert!(stress_cli.contains("slip_tendency"));
+    assert!(stress_cli.contains("mohr_svg"));
+
+    // 3. section restore parity
+    let restore_req = r#"{
+        "source":"CLI/MCP balanced section parity",
+        "pin_line_x_m":0,
+        "horizons":[
+            {"id":"h1","stratigraphic_order":1,"regional_depth_m":2000,"segments":[[[0,2000],[1000,2000],[2500,0],[5000,0],[6500,2000],[10000,2000]]]},
+            {"id":"h2","stratigraphic_order":2,"regional_depth_m":3500,"segments":[[[0,3500],[1750,3500],[3250,1500],[4250,1500],[5750,3500],[10000,3500]]]}
+        ]
+    }"#;
+    let restore_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "restore"],
+        "restore_cross_section",
+        "request",
+        restore_req,
+    );
+    assert!(restore_cli.contains("palikoi-section-restoration/1"));
+    assert!(restore_cli.contains(r#""is_balanced":true"#));
+    assert!(restore_cli.contains("detachment_depth_m"));
+
+    mcp.finish();
+}

@@ -7,7 +7,7 @@ use crate::{
     research::{bounded, count},
 };
 
-pub(super) fn strike(pin: &Value, installed: &[&Pack]) -> Result<(f64, Value), String> {
+pub(crate) fn strike(pin: &Value, installed: &[&Pack]) -> Result<(f64, Value), String> {
     fields(
         pin,
         "mapped fault trace",

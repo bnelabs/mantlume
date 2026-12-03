@@ -37,6 +37,9 @@ Palikoi — offline geoscience workbench
   palikoi section build INPUT.json          Assemble a pinned geological transect
   palikoi section gravity INPUT.json        Calculate Talwani polygon gravity
   palikoi section thermal INPUT.json        Solve steady 2D conduction with explicit boundaries
+  palikoi section restore INPUT.json        Restore and balance 2D horizons with Epard–Groshong excess area
+  palikoi structural fabric INPUT.json      Project stereonets and compute Bingham, Vollmer, Fisher, and Kamb fabric stats
+  palikoi structural paleostress INPUT.json Invert Angelier/Bott paleostress tensors and 3D slip/dilation tendencies
   palikoi spatial krige INPUT.json           Predict a field within independent terranes
   palikoi whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
   palikoi phase-diagram PATH.json [--adaptive] [RESULT.json]

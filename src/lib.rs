@@ -39,6 +39,7 @@ mod science;
 mod spatial_stats;
 mod spectroscopy;
 mod stratigraphy;
+mod structural;
 mod sulfate;
 mod tectonics;
 mod thermal;

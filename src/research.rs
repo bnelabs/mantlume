@@ -17,7 +17,7 @@ use crate::{
     project::study::claims,
     spatial_stats, spectroscopy,
     stratigraphy::{age_depth, backstrip},
-    tectonics, thermobarometry, uq,
+    structural, tectonics, thermobarometry, uq,
 };
 
 pub(crate) struct Workflow {
@@ -209,6 +209,55 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
             request.get("heat_flow_calibration").is_some()
                 || request.get("section_materials").is_some()
         }),
+    },
+    Workflow {
+        command: "section",
+        action: "restore",
+        tool: "restore_cross_section",
+        format: cross_section::RESTORE,
+        description: "Check 2D cross-section bed-length conservation, Epard–Groshong excess-area detachment depth, loose-line spread, and geometric impossibility flags.",
+        required: &[("source", "string"), ("horizons", "array")],
+        optional: &[
+            ("section", "object"),
+            ("pin_line_x_m", "number"),
+            ("loose_line_x_m", "number"),
+            ("bed_length_tolerance_fraction", "number"),
+            ("shortening_agreement_tolerance_fraction", "number"),
+            ("faults", "array"),
+        ],
+        calculate: Calculation::PackBound(cross_section::restore, |request| {
+            request.get("section").is_some()
+        }),
+    },
+    Workflow {
+        command: "structural",
+        action: "fabric",
+        tool: "analyze_structural_fabric",
+        format: structural::FABRIC_FORMAT,
+        description: "Compute Schmidt/Wulff lower or upper hemisphere stereonets, Bingham eigenvalues, cylindrical fold pi/beta axes, Vollmer P/G/R, Fisher mean, and Kamb contours.",
+        required: &[("source", "string")],
+        optional: &[
+            ("projection", "string"),
+            ("hemisphere", "string"),
+            ("planes", "array"),
+            ("lines", "array"),
+            ("small_circles", "array"),
+        ],
+        calculate: Calculation::Local(structural::analyze_fabric),
+    },
+    Workflow {
+        command: "structural",
+        action: "paleostress",
+        tool: "invert_paleostress",
+        format: structural::PALEOSTRESS_FORMAT,
+        description: "Invert Angelier/Bott reduced stress tensors from fault-slip slickenlines (single or multi-phase) and evaluate 3D fault slip and dilation tendencies.",
+        required: &[("source", "string"), ("fault_slips", "array")],
+        optional: &[
+            ("max_phases", "integer"),
+            ("misfit_threshold_deg", "number"),
+            ("stress_evaluation", "object"),
+        ],
+        calculate: Calculation::PackBound(structural::invert_paleostress, structural::needs_packs),
     },
     Workflow {
         command: "compositional",

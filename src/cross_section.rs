@@ -3,6 +3,9 @@
 mod heat_flow;
 mod lithology;
 mod mapped_faults;
+mod restore;
+
+pub(crate) use restore::{RESTORE, restore};
 
 use crate::{
     data::Body,
@@ -24,12 +27,16 @@ pub(crate) fn assemble(request: &Value, packs: &[&Pack]) -> Result<Value, String
     fields(
         request,
         "geological section assembly",
-        &["section", "gravity", "thermal"],
+        &["section", "gravity", "thermal", "restoration"],
     )?;
     let section = lithology::checked_section(field(request, "section")?, packs)?;
     let digest = crate::project::study::digest(&section);
     let mut evidence = Vec::new();
-    for (key, format) in [("gravity", GRAVITY), ("thermal", THERMAL)] {
+    for (key, format) in [
+        ("gravity", GRAVITY),
+        ("thermal", THERMAL),
+        ("restoration", RESTORE),
+    ] {
         if let Some(saved) = request.get(key) {
             if label(saved, "format")? != format {
                 return Err(format!("Use a {format} receipt for {key}."));

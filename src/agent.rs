@@ -75,7 +75,10 @@ fn output_schema(name: &str) -> Value {
         "convert_coordinates"
         | "run_calibration_attribution"
         | "run_nested_sampling"
-        | "run_joint_inversion" => &[
+        | "run_joint_inversion"
+        | "analyze_structural_fabric"
+        | "invert_paleostress"
+        | "restore_cross_section" => &[
             ("format", "string"),
             ("app_version", "string"),
             ("request", "object"),

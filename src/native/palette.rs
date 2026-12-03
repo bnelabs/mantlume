@@ -35,6 +35,7 @@ fn commands(state: &State) -> Vec<(String, Action)> {
         ("Import data or open study", Action::Import),
         ("Preview a dataset or mapping recipe", Action::IngestPreview),
         ("Audit data quality", Action::AuditData),
+        ("Stereonet & structural fabric", Action::StructuralView),
         ("Data sources and atlas packs", Action::OfflineLayers),
         ("Find a place", Action::Search),
         ("Go to coordinates", Action::Locate),

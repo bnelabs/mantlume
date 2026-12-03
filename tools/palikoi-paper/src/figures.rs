@@ -535,6 +535,11 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
             Some("mantlume-mars-cipw-result/1") => {
                 return Ok((vec![norm_graph(analysis)?], Vec::new()));
             }
+            Some(
+                "palikoi-structural-fabric/1"
+                | "palikoi-paleostress/1"
+                | "palikoi-section-restoration/1",
+            ) => return Ok((Vec::new(), Vec::new())),
             _ => {}
         }
         return Ok((analysis_graphs(evidence), Vec::new()));
@@ -783,6 +788,49 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
         }
         return Ok(figures);
     }
+    if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
+        let analysis = &evidence["analysis"];
+        let embedded: Option<(&str, &str, &str)> = match analysis["format"].as_str() {
+            Some("palikoi-structural-fabric/1") => analysis
+                .pointer("/result/stereonet_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Structural fabric stereonet",
+                    "Equal-area or equal-angle stereonet projection with Bingham eigenvectors, Fisher mean, and contour summary.",
+                    svg,
+                )),
+            Some("palikoi-paleostress/1") => analysis
+                .pointer("/result/stress_evaluation/mohr_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "3D Mohr circle and fault slip tendency",
+                    "Reduced stress-tensor Mohr construction and resolved normal versus shear stress across evaluated fault planes.",
+                    svg,
+                )),
+            Some("palikoi-section-restoration/1") => analysis
+                .pointer("/result/svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Balanced 2D cross-section restoration",
+                    "Deformed horizon geometry compared with pin-line restored bed lengths and Epard–Groshong detachment depth.",
+                    svg,
+                )),
+            _ => None,
+        };
+        if let Some((title, caption, svg)) = embedded {
+            let (svg_name, png_name) = NAMES[0];
+            let png = rasterize_diagnostic(svg, &options)?;
+            bundle.write(svg_name, svg.as_bytes())?;
+            bundle.write(png_name, &png)?;
+            return Ok(vec![Figure {
+                title: title.into(),
+                caption: caption.into(),
+                png,
+                svg: svg.into(),
+                file: png_name,
+            }]);
+        }
+    }
     for (graph, (svg_name, png_name)) in charts.iter().zip(NAMES) {
         let svg = scene(graph, None)?;
         let image = rasterize(&svg, 1800, &options)?;
@@ -878,4 +926,30 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
         bundle.write("pressure-temperature.gif", &writer.unwrap().finish()?)?;
     }
     Ok(figures)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renders_embedded_structural_stereonet_into_svg_and_png() {
+        let evidence = serde_json::json!({
+            "format": crate::ANALYSIS_FORMAT,
+            "analysis": {
+                "format": "palikoi-structural-fabric/1",
+                "result": {
+                    "stereonet_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 420\" width=\"420\" height=\"420\"><rect width=\"420\" height=\"420\" fill=\"#ffffff\"/><circle cx=\"210\" cy=\"200\" r=\"165\" fill=\"none\" stroke=\"#2c3e50\" stroke-width=\"1.5\"/></svg>"
+                }
+            }
+        });
+        let dir =
+            std::env::temp_dir().join(format!("palikoi-paper-figtest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut bundle = Bundle::new(dir).unwrap();
+        let figs = export(&evidence, &mut bundle).unwrap();
+        assert_eq!(figs.len(), 1);
+        assert!(figs[0].svg.contains("<circle"));
+        assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
 }

@@ -1,6 +1,7 @@
 use super::ffi::{Obj, Sel, class, send};
 use super::{
-    basin_view, diagram_view, geochronology_view, metamorphic_view, subsurface_view, transect_view,
+    basin_view, diagram_view, geochronology_view, metamorphic_view, structural_view,
+    subsurface_view, transect_view,
 };
 use crate::packs::profile::Profile;
 use std::cell::RefCell;
@@ -10,6 +11,7 @@ pub(super) struct Views {
     pub(super) diagram: Slot<diagram_view::View>,
     pub(super) geochronology: Slot<geochronology_view::Plot>,
     pub(super) metamorphic: Slot<metamorphic_view::Plot>,
+    pub(super) structural: Slot<structural_view::Chart>,
     pub(super) subsurface: Slot<subsurface_view::View>,
     pub(super) terrain: Slot<Profile>,
     pub(super) transect: Slot<transect_view::View>,
@@ -22,6 +24,7 @@ impl Views {
             diagram: Slot::new(),
             geochronology: Slot::new(),
             metamorphic: Slot::new(),
+            structural: Slot::new(),
             subsurface: Slot::new(),
             terrain: Slot::new(),
             transect: Slot::new(),
