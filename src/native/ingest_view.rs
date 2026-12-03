@@ -24,6 +24,7 @@ enum Kind {
     Table,
     Geography(&'static str),
     Crystal,
+    External(&'static str),
 }
 
 fn kind(path: &Path) -> Option<Kind> {
@@ -35,6 +36,14 @@ fn kind(path: &Path) -> Option<Kind> {
         "kml" => Some(Kind::Geography("kml")),
         "las" => Some(Kind::Geography("las")),
         "cif" => Some(Kind::Crystal),
+        "xlsx" => Some(Kind::External("xlsx")),
+        "sqlite" | "db" => Some(Kind::External("sqlite")),
+        "gpkg" => Some(Kind::External("geopackage")),
+        "duckdb" => Some(Kind::External("duckdb")),
+        "shp" => Some(Kind::External("shapefile")),
+        "nc" | "nc4" | "h5" | "hdf5" => Some(Kind::External("netcdf")),
+        "parquet" => Some(Kind::External("parquet")),
+        "tif" | "tiff" => Some(Kind::External("coverage")),
         _ => None,
     }
 }
@@ -57,6 +66,32 @@ impl Reviewed {
             }
             Kind::Geography(format) => ingest::formats::preview(format, path)?,
             Kind::Crystal => ingest::preview_cif(path)?,
+            Kind::External("coverage") => {
+                let bytes = crate::packs::read_at_most(path, ingest::remote::MAX_CAPTURE_BYTES)?;
+                Value::object([
+                    ("source_format", "GeoTIFF coverage".into()),
+                    ("source_sha256", crate::packs::sha256_hex(&bytes).into()),
+                    (
+                        "note",
+                        "Edit units, datum, optional band, and reprojection (bilinear/nearest), then click Save offline pack… to normalize with palikoi-ingest."
+                            .into(),
+                    ),
+                ])
+            }
+            Kind::External(mode) => {
+                let params = recipe.as_ref().ok_or("Supply extraction parameters.")?;
+                match ingest::companion::preview_for_external(path, mode, params) {
+                    Ok(extracted) => extracted,
+                    Err(err) => {
+                        let bytes = crate::packs::read_at_most(path, 40_000_000)?;
+                        Value::object([
+                            ("source_format", mode.into()),
+                            ("source_sha256", crate::packs::sha256_hex(&bytes).into()),
+                            ("preview_error", err.into()),
+                        ])
+                    }
+                }
+            }
         };
         let source_sha256 = label(&value, "source_sha256")?.into();
         Ok(Self {
@@ -106,6 +141,27 @@ impl Reviewed {
 
     fn text(&self) -> String {
         let value = &self.value;
+        if let Some(err) = value.get("preview_error").and_then(Value::text) {
+            return format!(
+                "External source preview pending parameter update:\n\n{err}\n\nUpdate the parameters on the left and click Refresh preview."
+            );
+        }
+        if value.get("format").and_then(Value::text) == Some("palikoi-external-data-extract/1") {
+            return format!(
+                "External extraction preview ({})\nSHA-256: {}\n\n{}",
+                value
+                    .get("algorithm")
+                    .and_then(Value::text)
+                    .unwrap_or("unknown"),
+                self.source_sha256,
+                value
+                    .get("data")
+                    .map_or_else(String::new, Value::encode_pretty),
+            );
+        }
+        if let Some(note) = value.get("note").and_then(Value::text) {
+            return format!("{note}\n\nSHA-256: {}", self.source_sha256);
+        }
         if self.recipe.is_none() {
             let mut out = String::new();
             if let Some(crs) = value.get("source_crs").and_then(Value::text) {
@@ -241,10 +297,12 @@ fn update_summary() {
 }
 
 pub(super) fn open_path(path: &Path) -> Result<(), String> {
-    let kind = kind(path)
-        .ok_or("Choose a CSV, TSV, GeoJSON, LAS, CIF or another supported local source.")?;
+    let kind = kind(path).ok_or(
+        "Choose a CSV, TSV, GeoJSON, GML, GPX, KML, LAS, CIF, GeoTIFF, NetCDF/HDF5, Parquet, DuckDB, SQLite, GeoPackage, Shapefile or XLSX file.",
+    )?;
     let recipe = match kind {
         Kind::Table => Some(field(&ingest::sniff(path)?, "recipe")?.clone()),
+        Kind::External(mode) => Some(ingest::companion::default_external_recipe(mode)),
         _ => None,
     };
     let reviewed = Reviewed::load(path, kind, recipe)?;
@@ -263,7 +321,7 @@ pub(super) fn open_path(path: &Path) -> Result<(), String> {
         (panel.window, panel.editor)
     });
     unsafe {
-        send!(editor,"setEditable:"=>(),matches!(kind,Kind::Table)=>bool);
+        send!(editor,"setEditable:"=>(),matches!(kind,Kind::Table|Kind::External(_))=>bool);
         send!(editor,"setString:"=>(),string(&mapping)=>Obj);
         send!(window,"makeKeyAndOrderFront:"=>(),NIL=>Obj);
     }
@@ -276,7 +334,7 @@ pub(super) fn open() {
         let panel = send!(class(c"NSOpenPanel"),"openPanel"=>Obj);
         send!(panel,"setTitle:"=>(),string("Preview a data source")=>Obj);
         send!(panel,"setPrompt:"=>(),string("Preview")=>Obj);
-        send!(panel,"setMessage:"=>(),string("Choose a CSV, TSV, GeoJSON, LAS or CIF file.")=>Obj);
+        send!(panel,"setMessage:"=>(),string("Choose a CSV, TSV, GeoJSON, LAS, CIF, GeoTIFF, NetCDF/HDF5, Parquet, DuckDB, SQLite, Shapefile or XLSX file.")=>Obj);
         panel
     };
     if let Some(path) = panel_path(picker)
@@ -341,18 +399,40 @@ fn save() -> Result<(), String> {
     };
     if let Some(destination) = panel_path(picker) {
         match kind {
-            Kind::Table => ingest::create_pinned(
-                &path,
-                initial.as_ref().ok_or("Missing reviewed mapping.")?,
-                &destination,
-                Some(&pin),
-            )?,
-            Kind::Geography(format) => {
-                ingest::formats::create_pinned(format, &path, &destination, Some(&pin))?
+            Kind::Table => {
+                ingest::create_pinned(
+                    &path,
+                    initial.as_ref().ok_or("Missing reviewed mapping.")?,
+                    &destination,
+                    Some(&pin),
+                )?;
+                ingest::verify(&destination)?;
             }
-            Kind::Crystal => ingest::archive_cif(&path, &destination, &pin)?,
+            Kind::Geography(format) => {
+                ingest::formats::create_pinned(format, &path, &destination, Some(&pin))?;
+                ingest::verify(&destination)?;
+            }
+            Kind::Crystal => {
+                ingest::archive_cif(&path, &destination, &pin)?;
+                ingest::verify(&destination)?;
+            }
+            Kind::External("coverage") => {
+                let recipe = initial.as_ref().ok_or("Missing coverage parameters.")?;
+                ingest::companion::save_coverage_from_ui(&path, &destination, recipe)?;
+                ingest::verify(&destination)?;
+            }
+            Kind::External(mode) => {
+                let recipe = initial.as_ref().ok_or("Missing extraction parameters.")?;
+                let extracted = ingest::companion::preview_for_external(&path, mode, recipe)?;
+                std::fs::create_dir(&destination)
+                    .map_err(|err| format!("Create {}: {err}", destination.display()))?;
+                crate::export::atomic_create(&destination.join("extract.json"), |file| {
+                    use std::io::Write as _;
+                    file.write_all(extracted.encode_pretty().as_bytes())
+                })
+                .map_err(|err| format!("Write extract.json: {err}"))?;
+            }
         };
-        ingest::verify(&destination)?;
         notify(&format!(
             "Verified offline pack saved · {}",
             destination.display()

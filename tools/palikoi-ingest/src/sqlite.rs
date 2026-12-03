@@ -18,6 +18,32 @@ pub(super) fn extract(path: &Path, table: &str, limit: usize, geo: bool) -> Resu
     }
 }
 
+pub(super) struct SqlFilter<'a> {
+    pub(super) column: &'a str,
+    pub(super) value: Option<&'a str>,
+}
+
+pub(super) fn extract_select(
+    path: &Path,
+    table: &str,
+    columns: &[String],
+    filters: &[SqlFilter<'_>],
+    order_by: &[String],
+    limit: usize,
+) -> Result<Value> {
+    if !(1..=10_000).contains(&limit) || table.is_empty() || table.len() > 200 {
+        return Err("Choose one table name and a row limit from 1 through 10,000.".into());
+    }
+    #[cfg(unix)]
+    return native::extract_select(path, table, columns, filters, order_by, limit);
+
+    #[cfg(not(unix))]
+    {
+        let _ = (path, columns, filters, order_by);
+        Err("The SQLite adapter links the SQLite system library on Unix.".into())
+    }
+}
+
 #[cfg(unix)]
 mod native {
     use crate::{Result, digest, receipt, source};
@@ -173,10 +199,23 @@ mod native {
     }
 
     impl Statement<'_> {
-        fn bind_table(&self, value: &CStr) -> Result<()> {
+        fn bind_text_at(&self, index: c_int, value: &CStr) -> Result<()> {
             self.db.check(unsafe {
-                sqlite3_bind_text(self.handle.as_ptr(), 1, value.as_ptr(), -1, None)
+                sqlite3_bind_text(self.handle.as_ptr(), index, value.as_ptr(), -1, None)
             })
+        }
+
+        fn bind_null_at(&self, index: c_int) -> Result<()> {
+            #[link(name = "sqlite3")]
+            unsafe extern "C" {
+                fn sqlite3_bind_null(stmt: Handle, index: c_int) -> c_int;
+            }
+            self.db
+                .check(unsafe { sqlite3_bind_null(self.handle.as_ptr(), index) })
+        }
+
+        fn bind_table(&self, value: &CStr) -> Result<()> {
+            self.bind_text_at(1, value)
         }
 
         fn next(&self) -> Result<bool> {
@@ -334,6 +373,128 @@ mod native {
                 "sqlite_version":sqlite_version, "table":table, "maximum_rows":limit,
                 "columns":columns, "rows":rows, "truncated_at_limit":truncated,
                 "geometry_columns":metadata,
+            }),
+        )
+    }
+
+    fn quote_ident(ident: &str) -> String {
+        format!("\"{}\"", ident.replace('"', "\"\""))
+    }
+
+    pub(super) fn extract_select(
+        path: &Path,
+        table: &str,
+        columns: &[String],
+        filters: &[super::SqlFilter<'_>],
+        order_by: &[String],
+        limit: usize,
+    ) -> Result<Value> {
+        let mut bytes = source(path)?;
+        if !bytes.starts_with(b"SQLite format 3\0") || bytes.len() < 100 {
+            return Err("Choose a SQLite format 3 file.".into());
+        }
+        if bytes[18..20] != [1, 1] {
+            return Err("Export a complete rollback-journal SQLite snapshot before extracting from a WAL database.".into());
+        }
+        let input_sha256 = digest(&bytes);
+        let size = bytes.len();
+        bytes.resize(size + 32, 0);
+        let db = Database::open(&mut bytes, size)?;
+        let name = CString::new(table)?;
+        {
+            let tables = db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name=?1 AND lower(sql) NOT LIKE 'create virtual table%'")?;
+            tables.bind_table(&name)?;
+            if !tables.next()? {
+                return Err("Select a named physical table in the snapshot.".into());
+            }
+        }
+        let cols_sql = columns
+            .iter()
+            .map(|c| quote_ident(c))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut where_parts = Vec::with_capacity(filters.len());
+        let mut bound_cstrs = Vec::new();
+        for (idx, f) in filters.iter().enumerate() {
+            let p = idx + 1;
+            where_parts.push(format!("CAST({} AS TEXT) IS ?{p}", quote_ident(f.column)));
+            bound_cstrs.push(
+                f.value
+                    .map(CString::new)
+                    .transpose()
+                    .map_err(|_| "Filter value cannot contain NUL.")?,
+            );
+        }
+        let where_clause = if where_parts.is_empty() {
+            String::new()
+        } else {
+            format!(" WHERE {}", where_parts.join(" AND "))
+        };
+        let order_clause = if order_by.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " ORDER BY {}",
+                order_by
+                    .iter()
+                    .map(|c| quote_ident(c))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        let limit_param = filters.len() + 1;
+        let sql = format!(
+            "SELECT {cols_sql} FROM {}{where_clause}{order_clause} LIMIT ?{limit_param}",
+            quote_ident(table)
+        );
+        let query = db.prepare(&sql)?;
+        for (idx, val) in bound_cstrs.iter().enumerate() {
+            let param_idx = (idx + 1) as c_int;
+            match val {
+                Some(s) => query.bind_text_at(param_idx, s)?,
+                None => query.bind_null_at(param_idx)?,
+            }
+        }
+        let handle = query.handle.as_ptr();
+        db.check(unsafe { sqlite3_bind_int64(handle, limit_param as c_int, (limit + 1) as i64) })?;
+        let count = unsafe { sqlite3_column_count(handle) };
+        let col_names = (0..count)
+            .map(|index| unsafe {
+                CStr::from_ptr(sqlite3_column_name(handle, index))
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect::<Vec<_>>();
+        let mut records = Vec::new();
+        let mut added = 0usize;
+        let mut truncated = false;
+        while query.next()? {
+            if records.len() == limit {
+                truncated = true;
+                break;
+            }
+            let mut obj = serde_json::Map::new();
+            for (idx, col) in col_names.iter().enumerate() {
+                obj.insert(col.clone(), query.value(idx as c_int)?);
+            }
+            let val = Value::Object(obj);
+            added += serde_json::to_vec(&val)?.len();
+            if added > 24 * 1024 * 1024 {
+                return Err("Reduce the selected columns or row limit to keep the SQLite snapshot under 24 MiB.".into());
+            }
+            records.push(val);
+        }
+        let sqlite_version = unsafe { CStr::from_ptr(sqlite3_libversion()) }.to_string_lossy();
+        receipt(
+            "sqlite-read-only-select/1",
+            &input_sha256,
+            json!({
+                "sqlite_version": sqlite_version,
+                "table": table,
+                "columns": col_names,
+                "records": records,
+                "row_limit": limit,
+                "more_rows": truncated,
             }),
         )
     }

@@ -1,9 +1,13 @@
-//! Optional offline extractors for before geoscience normalization.
+//! Optional offline and cross-platform extractors for geoscience normalization.
 
 mod coverage;
+mod fetch;
+mod hdf5;
 mod netcdf;
+mod parquet;
 mod postgresql;
 mod shapefile;
+mod sql;
 mod sqlite;
 #[path = "../../workbook_cells.rs"]
 mod workbook_cells;
@@ -15,7 +19,18 @@ use std::{fs::File, io::Read, path::Path};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const MAX_SOURCE: u64 = 40_000_000;
-const USAGE: &str = "palikoi-ingest sqlite DATABASE TABLE ROW_LIMIT\npalikoi-ingest geopackage DATABASE TABLE ROW_LIMIT\npalikoi-ingest xlsx WORKBOOK FIRST_ROW LAST_ROW [SHEET ...]\npalikoi-ingest netcdf FILE VARIABLE VALUE_LIMIT\npalikoi-ingest shapefile GEOMETRY.shp ATTRIBUTES.dbf CRS.prj\npalikoi-ingest postgresql REQUEST.json [CONNECTION_ENV_VAR]\npalikoi-ingest coverage GEOTIFF_OR_RESPONSE_PACK OUTPUT_PACK UNITS DATUM [QUANTITY]";
+const USAGE: &str = "\
+palikoi-ingest sqlite DATABASE TABLE ROW_LIMIT
+palikoi-ingest geopackage DATABASE TABLE ROW_LIMIT
+palikoi-ingest duckdb DATABASE TABLE ROW_LIMIT
+palikoi-ingest sql REQUEST.json [DATABASE_OR_ENV]
+palikoi-ingest xlsx WORKBOOK FIRST_ROW LAST_ROW [SHEET ...]
+palikoi-ingest netcdf FILE VARIABLE VALUE_LIMIT
+palikoi-ingest parquet FILE ROW_LIMIT
+palikoi-ingest shapefile GEOMETRY.shp ATTRIBUTES.dbf CRS.prj
+palikoi-ingest postgresql REQUEST.json [CONNECTION_ENV_VAR]
+palikoi-ingest coverage GEOTIFF_OR_RESPONSE_PACK OUTPUT_PACK UNITS DATUM [QUANTITY] [--band N] [--reproject bilinear|nearest]
+palikoi-ingest fetch URL OUTPUT_PACK [--max-bytes N] [--pagination none|ogc-features|erddap-offset|link-next] [--max-pages N] [--page-size N] [--auth-env VAR] [--auth-header NAME] [--allow-loopback-http]";
 
 fn source(path: &Path) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
@@ -47,17 +62,64 @@ fn receipt(algorithm: &str, input: &str, data: Value) -> Result<Value> {
     }))
 }
 
+fn run_coverage(args: &[String]) -> Result<String> {
+    let mut positional = Vec::new();
+    let mut band: Option<usize> = None;
+    let mut reproject = coverage::Resampling::Bilinear;
+    let mut i = 0usize;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--band" => {
+                i += 1;
+                band = Some(args.get(i).ok_or("Missing value for --band.")?.parse()?);
+            }
+            "--reproject" => {
+                i += 1;
+                reproject = coverage::Resampling::parse(
+                    args.get(i).ok_or("Missing value for --reproject.")?,
+                )?;
+            }
+            other if other.starts_with("--") => {
+                return Err(format!("Unknown coverage option {other}.").into());
+            }
+            other => positional.push(other.to_owned()),
+        }
+        i += 1;
+    }
+    if !(4..=5).contains(&positional.len()) {
+        return Err(USAGE.into());
+    }
+    coverage::publish(
+        Path::new(&positional[0]),
+        Path::new(&positional[1]),
+        &positional[2],
+        &positional[3],
+        positional.get(4).cloned(),
+        band,
+        reproject,
+    )
+}
+
 fn run() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let result = match args.as_slice() {
         [mode, path, table, limit] if matches!(mode.as_str(), "sqlite" | "geopackage") => {
             sqlite::extract(Path::new(path), table, limit.parse()?, mode == "geopackage")?
         }
+        [mode, path, table, limit] if mode == "duckdb" => {
+            sql::extract_duckdb(Path::new(path), table, limit.parse()?)?
+        }
+        [mode, path, target @ ..] if mode == "sql" && target.len() <= 1 => {
+            sql::extract_sql(Path::new(path), target.first().map(String::as_str))?
+        }
         [mode, path, first, last, sheets @ ..] if mode == "xlsx" => {
             xlsx::extract(Path::new(path), first.parse()?, last.parse()?, sheets)?
         }
         [mode, path, variable, limit] if mode == "netcdf" => {
             netcdf::extract(Path::new(path), variable, limit.parse()?)?
+        }
+        [mode, path, limit] if mode == "parquet" => {
+            parquet::extract(Path::new(path), limit.parse()?)?
         }
         [mode, shp, dbf, prj] if mode == "shapefile" => {
             shapefile::extract(Path::new(shp), Path::new(dbf), Path::new(prj))?
@@ -70,18 +132,14 @@ fn run() -> Result<()> {
                     .map_or("PALIKOI_DATABASE_URL", String::as_str),
             )?
         }
-        [mode, path, destination, units, datum, quantity @ ..]
-            if mode == "coverage" && quantity.len() <= 1 =>
-        {
-            let report = coverage::publish(
-                Path::new(path),
-                Path::new(destination),
-                units,
-                datum,
-                quantity.first().cloned(),
-            )?;
+        [mode, rest @ ..] if mode == "coverage" => {
+            let report = run_coverage(rest)?;
             println!("{report}");
             return Ok(());
+        }
+        [mode, rest @ ..] if mode == "fetch" => {
+            let (cfg, destination) = fetch::parse_cli_args(rest)?;
+            fetch::capture(&cfg, Path::new(&destination))?
         }
         [help] if matches!(help.as_str(), "--help" | "-h") => {
             println!("{USAGE}");

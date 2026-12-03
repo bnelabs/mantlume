@@ -648,6 +648,7 @@ name = "palikoi-ingest"
 version = "0.1.0"
 dependencies = [
  "craft-xlsx",
+ "flate2",
  "native-tls",
  "palikoi",
  "postgres",

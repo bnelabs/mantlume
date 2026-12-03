@@ -62,26 +62,67 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     }
 }
 
-pub(crate) fn hex(input: &[u8]) -> String {
-    let mut state = INITIAL;
-    let (blocks, tail) = input.as_chunks::<64>();
-    for block in blocks {
-        compress(&mut state, block);
-    }
-    let mut padded = [0; 128];
-    padded[..tail.len()].copy_from_slice(tail);
-    padded[tail.len()] = 0x80;
-    let end = if tail.len() < 56 { 64 } else { 128 };
-    padded[end - 8..end].copy_from_slice(&((input.len() as u64) * 8).to_be_bytes());
-    for block in padded[..end].as_chunks::<64>().0 {
-        compress(&mut state, block);
+pub(crate) struct Hasher {
+    state: [u32; 8],
+    buf: [u8; 64],
+    buf_len: usize,
+    total_len: u64,
+}
+
+impl Hasher {
+    pub(crate) fn new() -> Self {
+        Self {
+            state: INITIAL,
+            buf: [0; 64],
+            buf_len: 0,
+            total_len: 0,
+        }
     }
 
-    let mut digest = String::with_capacity(64);
-    for word in state {
-        write!(digest, "{word:08x}").expect("write to string");
+    pub(crate) fn update(&mut self, mut input: &[u8]) {
+        self.total_len += input.len() as u64;
+        if self.buf_len > 0 {
+            let take = (64 - self.buf_len).min(input.len());
+            self.buf[self.buf_len..self.buf_len + take].copy_from_slice(&input[..take]);
+            self.buf_len += take;
+            input = &input[take..];
+            if self.buf_len == 64 {
+                let block = self.buf;
+                compress(&mut self.state, &block);
+                self.buf_len = 0;
+            }
+        }
+        let (blocks, tail) = input.as_chunks::<64>();
+        for block in blocks {
+            compress(&mut self.state, block);
+        }
+        if !tail.is_empty() {
+            self.buf[..tail.len()].copy_from_slice(tail);
+            self.buf_len = tail.len();
+        }
     }
-    digest
+
+    pub(crate) fn finish_hex(mut self) -> String {
+        let mut padded = [0; 128];
+        padded[..self.buf_len].copy_from_slice(&self.buf[..self.buf_len]);
+        padded[self.buf_len] = 0x80;
+        let end = if self.buf_len < 56 { 64 } else { 128 };
+        padded[end - 8..end].copy_from_slice(&(self.total_len * 8).to_be_bytes());
+        for block in padded[..end].as_chunks::<64>().0 {
+            compress(&mut self.state, block);
+        }
+        let mut digest = String::with_capacity(64);
+        for word in self.state {
+            let _ = write!(digest, "{word:08x}");
+        }
+        digest
+    }
+}
+
+pub(crate) fn hex(input: &[u8]) -> String {
+    let mut hasher = Hasher::new();
+    hasher.update(input);
+    hasher.finish_hex()
 }
 
 #[cfg(test)]

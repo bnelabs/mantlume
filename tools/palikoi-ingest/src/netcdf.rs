@@ -111,11 +111,14 @@ pub(super) fn extract(path: &Path, name: &str, limit: usize) -> Result<Value> {
         return Err("Choose a NetCDF value limit from 1 through 100,000.".into());
     }
     let bytes = source(path)?;
+    if super::hdf5::is_hdf5(&bytes) {
+        return super::hdf5::extract(path, name, limit);
+    }
     let mut input = Input(&bytes);
     let edition = match input.take(4)? {
         b"CDF\x01" => 1,
         b"CDF\x02" => 2,
-        _ => return Err("Choose a classic CDF-1 or CDF-2 NetCDF file.".into()),
+        _ => return Err("Choose a classic CDF-1/CDF-2 or NetCDF-4/HDF5 file.".into()),
     };
     let records = input.u32()? as usize;
     if records == u32::MAX as usize {

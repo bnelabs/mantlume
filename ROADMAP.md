@@ -58,6 +58,12 @@ The opt-in v3 transect accounts for reaction enthalpy, extracted heat and isolat
 | 15 · Native workspace and viewer | Native command search, inline study controls, a keyboard-operable chart inspector and an offline import preview. The section dossier opened directly from disk and verified its evidence in Chrome on macOS. [Study workspace](docs/wiki/Study-Workspace.md) · [Exports](docs/wiki/Exports.md) | Full VoiceOver coverage and browser replay on Windows and Linux. |
 | 16 · Research assistant | Persistent profiles, digest-approved requests, local action cards and manuscript diffs. Advisory replies and exported manuscripts expose prose warnings. MCP prompts, resources and progress pass across three protocol editions. [Agent integration](docs/wiki/Agent-Integration.md) | Authenticated remote model responses and inference-driven runs within each external harness. |
 
+## Round 3 sprints in the unreleased checkout
+
+| Sprint | Available in the checkout | Open acceptance work |
+| --- | --- | --- |
+| 17 · Universal ingestion & general CRS | Pure-Rust general CRS engine (LCC 1SP/2SP, Albers, TM, Polar Stereographic, Web Mercator, 7-param Helmert, pinned NTv2 grids, offline EPSG registry), NetCDF-4/HDF5, Apache Parquet, multi-band/projected GeoTIFF coverages, DuckDB/SQL snapshot parity, cross-platform chunked/paginated HTTPS capture up to 256 MiB with secret scrubbing, CLI/MCP/Import-sheet wiring, and Linux/macOS/Windows ingest CI. [Data ingestion](docs/wiki/Data-Ingestion.md) | — |
+
 ## Post-1.0 investigations
 
 - Evaluate independent browser replay across the wider range of scientific records and publication formats.

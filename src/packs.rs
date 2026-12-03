@@ -9,7 +9,7 @@ pub(crate) mod plate_topology;
 pub(crate) mod point_import;
 pub(crate) mod profile;
 pub(crate) mod public_data;
-mod sha256;
+pub(crate) mod sha256;
 mod spatial_index;
 pub(crate) mod subsurface;
 pub(crate) use sha256::hex as sha256_hex;

@@ -62,6 +62,8 @@ The read-only research tools also expose `run_garnet_diffusion_geospeedometry`, 
 | `run_metabasite_path` | Evaluate a pinned or locally prepared amphibolite equilibrium grid with phases, compositions and coverage limits. [Metabasite workflow](Metabasite.md) |
 | `simulate_calcite` | A deterministic 81-frame run with model ID, inputs, dissolved species and residual |
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
+| `extract_external_data` | Delegate bounded NetCDF-4/HDF5, Parquet, DuckDB, SQL, XLSX, SQLite, GeoPackage, Shapefile, PostgreSQL or multi-band/projected GeoTIFF extraction to `palikoi-ingest` |
+| `fetch_remote_dataset` | Preview a remote HTTPS capture plan (`plan_sha256`) and execute chunked/paginated capture up to 256 MiB once `approve_sha256` matches |
 
 The server negotiates protocol versions 2025-03-26, 2025-06-18 and 2025-11-25. On all three versions, successful tool calls return the complete result in `structuredContent` and as serialized JSON in `content[0].text`, even for large results. The June and November versions advertise an object `outputSchema` for each tool. Versioned scientific documents carry their own format and model identifiers inside that object. Failed tool calls return diagnostic text and set `isError`. The server caps each request at 64 MiB and resumes at the next line after a malformed or oversized message. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 

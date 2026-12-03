@@ -20,13 +20,15 @@ Palikoi — offline geoscience workbench
   palikoi ingest preview FILE RECIPE.json     Inspect up to 20 rows after mapping
   palikoi ingest map FILE RECIPE.json OUTPUT_PACK
   palikoi ingest verify OUTPUT_PACK          Verify pins and replay the mapping
-  palikoi ingest coordinates INPUT.json      Convert angular notation, UTM or British National Grid
+  palikoi ingest coordinates INPUT.json      Convert DMS/DDM, UTM, OSGB36, NTv2, EPSG or custom CRS
   palikoi ingest geojson FILE OUTPUT_PACK    Create a verified atlas pack from GeoJSON
   palikoi ingest gml FILE OUTPUT_PACK        Import geographic WFS simple features
   palikoi ingest gpx FILE OUTPUT_PACK        Import field waypoints and traverses
   palikoi ingest kml FILE OUTPUT_PACK        Import geographic placemark geometry
   palikoi ingest las FILE OUTPUT_PACK        Import a well log with its original null sentinel
-  palikoi ingest fetch HTTPS_URL OUTPUT_PACK Save a publisher response and its headers on macOS
+  palikoi ingest extract MODE [ARGS...]      Delegate NetCDF-4, Parquet, DuckDB, SQL, GeoTIFF, XLSX or PostGIS extraction to palikoi-ingest
+  palikoi ingest fetch HTTPS_URL OUTPUT_PACK [--max-bytes N] [--pagination MODE] [--max-pages N] [--page-size N] [--auth-env VAR] [--auth-header NAME]
+                                             Save a single or paginated HTTPS publisher response up to 256 MiB
   palikoi qa check INPUT [PACK...] [--out REPORT.json] [--plots DIR]
   palikoi qa export-paper INPUT [PACK...] [--out EVIDENCE.json]
   palikoi research diagnose INPUT.json      Diagnose a published capsule or field control
@@ -977,13 +979,21 @@ fn print_csv(csv: &str, output: Option<&Path>) -> Result<(), Box<dyn std::error:
 
 fn run_ingest(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let mode = args.get(1).and_then(|arg| arg.to_str()).unwrap_or("");
+    let to_strings = |slice: &[OsString]| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        slice
+            .iter()
+            .map(|s| {
+                s.to_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "Use UTF-8 CLI arguments.".into())
+            })
+            .collect()
+    };
     let result = match (mode, args.len()) {
         ("sniff", 3) => ingest::sniff(Path::new(&args[2]))?,
         ("verify", 3) => ingest::verify(Path::new(&args[2]))?,
-        ("fetch", 4) => ingest::remote::capture(
-            args[2].to_str().ok_or("Use a UTF-8 HTTPS URL.")?,
-            Path::new(&args[3]),
-        )?,
+        ("fetch", n) if n >= 4 => ingest::companion::fetch_cli(&to_strings(&args[2..])?)?,
+        ("extract", n) if n >= 3 => ingest::companion::extract(&to_strings(&args[2..])?)?,
         ("geojson" | "gml" | "gpx" | "kml" | "las", 4) => {
             ingest::formats::create(mode, Path::new(&args[2]), Path::new(&args[3]))?
         }

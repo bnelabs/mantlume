@@ -19,6 +19,11 @@ const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 
 fn tool(name: &str, description: &str, input: Value, structured_schema: bool) -> Value {
     let creates_pack = name == "create_ingest_pack";
+    let mutates_or_external = creates_pack
+        || matches!(
+            name,
+            "execute_study_run" | "extract_external_data" | "fetch_remote_dataset"
+        );
     let mut fields = vec![
         ("name", name.into()),
         ("description", description.into()),
@@ -26,13 +31,13 @@ fn tool(name: &str, description: &str, input: Value, structured_schema: bool) ->
         (
             "annotations",
             Value::object([
-                (
-                    "readOnlyHint",
-                    Value::Bool(name != "execute_study_run" && !creates_pack),
-                ),
+                ("readOnlyHint", Value::Bool(!mutates_or_external)),
                 ("destructiveHint", Value::Bool(false)),
-                ("idempotentHint", Value::Bool(!creates_pack)),
-                ("openWorldHint", Value::Bool(false)),
+                (
+                    "idempotentHint",
+                    Value::Bool(!mutates_or_external || name == "execute_study_run"),
+                ),
+                ("openWorldHint", Value::Bool(name == "fetch_remote_dataset")),
             ]),
         ),
     ];
@@ -60,6 +65,13 @@ fn output_schema(name: &str) -> Value {
             ("recipe_sha256", "string"),
         ],
         "create_ingest_pack" => &[("format", "string"), ("files_sha256", "object")],
+        "extract_external_data" => &[
+            ("format", "string"),
+            ("algorithm", "string"),
+            ("source_sha256", "string"),
+            ("data", "object"),
+        ],
+        "fetch_remote_dataset" => &[("format", "string")],
         "convert_coordinates" => &[
             ("format", "string"),
             ("result", "object"),
@@ -906,6 +918,53 @@ fn tool_list(protocol: &str) -> Value {
                 &["path"],
             ),
         ),
+        tool(
+            "extract_external_data",
+            "Delegate NetCDF-4/HDF5, Parquet, DuckDB, SQL, XLSX, SQLite, GeoPackage, Shapefile, PostgreSQL or multi-band/projected GeoTIFF extraction to palikoi-ingest.",
+            required_schema(
+                [
+                    ("mode", Value::object([("type", "string".into())])),
+                    path(),
+                    ("table", Value::object([("type", "string".into())])),
+                    ("limit", Value::object([("type", "integer".into())])),
+                    ("variable", Value::object([("type", "string".into())])),
+                    ("first_row", Value::object([("type", "integer".into())])),
+                    ("last_row", Value::object([("type", "integer".into())])),
+                    ("sheets", Value::object([
+                        ("type", "array".into()), ("items", Value::object([("type", "string".into())])),
+                    ])),
+                    ("dbf_path", Value::object([("type", "string".into())])),
+                    ("prj_path", Value::object([("type", "string".into())])),
+                    ("connection_env", Value::object([("type", "string".into())])),
+                    ("target", Value::object([("type", "string".into())])),
+                    ("destination", Value::object([("type", "string".into())])),
+                    ("units", Value::object([("type", "string".into())])),
+                    ("datum", Value::object([("type", "string".into())])),
+                    ("quantity", Value::object([("type", "string".into())])),
+                    ("band", Value::object([("type", "integer".into())])),
+                    ("reproject", Value::object([("type", "string".into())])),
+                ],
+                &["mode", "path"],
+            ),
+        ),
+        tool(
+            "fetch_remote_dataset",
+            "Preview a remote HTTPS capture plan with SHA-256 digest approval, or execute a chunked/paginated capture once approve_sha256 matches plan_sha256.",
+            required_schema(
+                [
+                    ("url", Value::object([("type", "string".into())])),
+                    ("destination", Value::object([("type", "string".into())])),
+                    ("max_bytes", Value::object([("type", "integer".into())])),
+                    ("pagination", Value::object([("type", "string".into())])),
+                    ("max_pages", Value::object([("type", "integer".into())])),
+                    ("page_size", Value::object([("type", "integer".into())])),
+                    ("auth_env", Value::object([("type", "string".into())])),
+                    ("auth_header", Value::object([("type", "string".into())])),
+                    ("approve_sha256", Value::object([("type", "string".into())])),
+                ],
+                &["url", "destination"],
+            ),
+        ),
     ]);
     tools.push(tool("run_paleobio_analysis", "Reconstruct pinned PBDB collections and estimate midpoint diversity from the selected sample.",
         required_schema([("request", schema(Value::object([
@@ -1330,6 +1389,44 @@ fn invoke(atlas: &mut Atlas, name: &str, args: &Value) -> Result<Value, String> 
                 crate::ingest::create(path, recipe, destination)
             } else {
                 crate::ingest::preview(path, recipe, 20)
+            }
+        }
+        "extract_external_data" => {
+            experiment::fields(
+                args,
+                "external data extraction arguments",
+                &[
+                    "mode",
+                    "path",
+                    "table",
+                    "limit",
+                    "variable",
+                    "first_row",
+                    "last_row",
+                    "sheets",
+                    "dbf_path",
+                    "prj_path",
+                    "connection_env",
+                    "target",
+                    "destination",
+                    "units",
+                    "datum",
+                    "quantity",
+                    "band",
+                    "reproject",
+                ],
+            )?;
+            let cli_args = crate::ingest::companion::mcp_extract_args(args)?;
+            crate::ingest::companion::extract_for_mcp(&cli_args)
+        }
+        "fetch_remote_dataset" => {
+            if let Some(approve) = args.get("approve_sha256") {
+                let approve_str = approve
+                    .text()
+                    .ok_or("approve_sha256 must be a 64-character hex SHA-256 string.")?;
+                crate::ingest::companion::fetch_execute(args, approve_str)
+            } else {
+                crate::ingest::companion::fetch_preview(args)
             }
         }
         "run_live_gibbs" => crate::gibbs::run(experiment::field(args, "experiment")?),

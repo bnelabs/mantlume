@@ -165,10 +165,14 @@ fn connect(environment_key: &str) -> Result<Client> {
 
 pub(super) fn extract(path: &Path, environment_key: &str) -> Result<Value> {
     let raw = source(path)?;
+    extract_bytes(&raw, environment_key)
+}
+
+pub(super) fn extract_bytes(raw: &[u8], environment_key: &str) -> Result<Value> {
     if raw.len() > 256 * 1024 {
         return Err("Choose a PostgreSQL request of at most 256 KiB.".into());
     }
-    let request: Request = serde_json::from_slice(&raw)?;
+    let request: Request = serde_json::from_slice(raw)?;
     let statement = request.statement()?;
     let mut connection = connect(environment_key)?;
     let mut transaction = connection
@@ -216,13 +220,13 @@ pub(super) fn extract(path: &Path, environment_key: &str) -> Result<Value> {
         .map_err(|_| "Could not close the read-only snapshot.")?;
     receipt(
         "postgresql-read-only-select/v1",
-        &digest(&raw),
+        &digest(raw),
         json!({
             "source_label": request.source,
             "schema": request.schema,
             "table": request.table,
             "requested_columns": request.columns,
-            "request": serde_json::from_slice::<Value>(&raw)?,
+            "request": serde_json::from_slice::<Value>(raw)?,
             "records": records,
             "row_limit": request.limit,
             "more_rows": more_rows,

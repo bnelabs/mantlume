@@ -48,7 +48,11 @@ mod toluca_mixing;
 mod uq;
 mod whole_rock;
 
-pub use ingest::coverage::{CoverageSource, GeographicCoverage};
+pub use ingest::coords::{
+    CrsDefinition, Ellipsoid, Helmert7, HelmertConvention, Projection, WGS84, lookup_epsg,
+    project_forward, project_inverse, transform_wgs84_to_xy, transform_xy_to_wgs84,
+};
+pub use ingest::coverage::{CoverageBand, CoverageSource, GeographicCoverage, MultiBandCoverage};
 
 #[cfg(target_os = "macos")]
 mod native;

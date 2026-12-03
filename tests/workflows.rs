@@ -440,6 +440,101 @@ fn geographic_files_and_las_reopen_as_verified_atlas_packs() {
         r#"{"system":"geographic","latitude":"37°45'18.2\"N","longitude":"2° W"}"#,
     );
     assert!(conversion.contains(r#""longitude_deg":-2"#));
+    let epsg_conversion = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["ingest", "coordinates"],
+        "convert_coordinates",
+        "request",
+        r#"{"system":"crs","from_epsg":2154,"to_epsg":32631,"easting_m":652409,"northing_m":6862035}"#,
+    );
+    assert!(epsg_conversion.contains(r#""algorithm":"palikoi-general-crs/v1""#));
+    assert!(epsg_conversion.contains(r#""target_crs":"WGS 84 / UTM zone 31N""#));
+
+    // Paginated response pack (palikoi-ingest-response/2) verification & tamper rejection
+    let paged = scratch.0.join("paged-capture");
+    fs::create_dir(&paged).unwrap();
+    fs::write(paged.join("page-0001.bin"), b"abc").unwrap();
+    fs::write(paged.join("page-0002.bin"), b"def").unwrap();
+    fs::write(
+        paged.join("manifest.json"),
+        concat!(
+            r#"{"format":"palikoi-ingest-response/2","algorithm":"palikoi-ingest-paginated-http/v1","#,
+            r#""pagination":"ogc-features","max_bytes":1024,"page_count":2,"total_bytes":6,"#,
+            r#""combined_sha256":"bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721","#,
+            r#""pages":[{"index":1,"body_file":"page-0001.bin","body_bytes":3,"body_sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},"#,
+            r#"{"index":2,"body_file":"page-0002.bin","body_bytes":3,"body_sha256":"cb8379ac2098aa165029e3938a51da0bcecfc008fd6795f401178647f96c5b34"}]}"#,
+        ),
+    )
+    .unwrap();
+    let verified = scratch.cli(&["ingest", "verify", "paged-capture"]);
+    assert!(verified.contains(r#""page_count":2"#));
+    fs::write(paged.join("page-0002.bin"), b"xyz").unwrap();
+    let tampered = scratch
+        .command()
+        .args(["ingest", "verify", "paged-capture"])
+        .output()
+        .unwrap();
+    assert!(!tampered.status.success());
+
+    // fetch_remote_dataset digest preview and approval mismatch rejection (offline)
+    let preview = mcp.call(
+        "fetch_remote_dataset",
+        r#"{"url":"https://example.invalid/ogc/items","destination":"out-pack","pagination":"ogc-features","auth_env":"API_TOKEN"}"#,
+    );
+    assert!(preview.contains(r#""format":"palikoi-fetch-preview/1""#));
+    assert!(preview.contains(r#""secrets_persisted":false"#));
+    let mismatch = mcp.call(
+        "fetch_remote_dataset",
+        r#"{"url":"https://example.invalid/ogc/items","destination":"out-pack","pagination":"ogc-features","auth_env":"API_TOKEN","approve_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}"#,
+    );
+    assert!(mismatch.contains(r#""isError":true"#));
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mock = scratch.0.join("mock-palikoi-ingest");
+        fs::write(
+            &mock,
+            "#!/bin/sh\nprintf '{\"format\":\"palikoi-external-data-extract/1\",\"algorithm\":\"parquet-tabular/1\",\"source_sha256\":\"aa\",\"data_sha256\":\"bb\",\"data\":{\"rows\":[]}}'\n",
+        )
+        .unwrap();
+        let mut perms = fs::metadata(&mock).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&mock, perms).unwrap();
+
+        let extract_cli = scratch
+            .command()
+            .env("PALIKOI_INGEST_BIN", &mock)
+            .args(["ingest", "extract", "parquet", "sample.parquet", "10"])
+            .output()
+            .unwrap();
+        assert!(extract_cli.status.success());
+        let extract_stdout = String::from_utf8(extract_cli.stdout).unwrap();
+        assert!(extract_stdout.contains(r#""algorithm":"parquet-tabular/1""#));
+
+        let mut mcp_ext = scratch
+            .command()
+            .env("PALIKOI_INGEST_BIN", &mock)
+            .arg("mcp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = mcp_ext.stdin.take().unwrap();
+        let mut stdout = BufReader::new(mcp_ext.stdout.take().unwrap());
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"extract_external_data","arguments":{{"mode":"parquet","path":"sample.parquet","limit":10}}}}}}"#
+        )
+        .unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        assert!(line.contains(r#""algorithm":"parquet-tabular/1""#));
+        drop(stdin);
+        let _ = mcp_ext.wait();
+    }
+
     mcp.finish();
 }
 
