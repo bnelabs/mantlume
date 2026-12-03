@@ -16,6 +16,7 @@ mod pack_view;
 mod palette;
 mod paper_view;
 mod public_catalog;
+mod quality_view;
 mod scene;
 mod simulation_controller;
 mod source_browser;
@@ -130,6 +131,7 @@ enum Action {
     AmphiboliteBenchmark,
     MappedExperiment,
     Import,
+    AuditData,
     OfflineLayers,
     OnlineImagery,
     Aster,
@@ -899,6 +901,7 @@ struct App {
     accessibility: study_accessibility::Accessibility,
     palette: RefCell<Option<palette::Panel>>,
     assistant_form: RefCell<Option<study_assistant::form::Form>>,
+    quality_view: RefCell<Option<quality_view::Panel>>,
 }
 
 thread_local! {
@@ -909,6 +912,7 @@ thread_local! {
             accessibility: study_accessibility::Accessibility::new(),
             palette: RefCell::new(None),
             assistant_form: RefCell::new(None),
+            quality_view: RefCell::new(None),
         }
     };
 }

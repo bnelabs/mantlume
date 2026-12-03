@@ -33,6 +33,7 @@ fn commands(state: &State) -> Vec<(String, Action)> {
     let mut results = [
         ("Study workspace", Action::StudyWorkspace),
         ("Import data or open study", Action::Import),
+        ("Audit data quality", Action::AuditData),
         ("Data sources and atlas packs", Action::OfflineLayers),
         ("Find a place", Action::Search),
         ("Go to coordinates", Action::Locate),

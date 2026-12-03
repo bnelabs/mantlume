@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added SHA-256-pinned OSTN15 horizontal datum conversion, geographic GeoTIFF coverage import with floating-point atlas grids, and a read-only PostgreSQL/PostGIS extraction workflow.
+- Added a macOS quality dashboard with linked sample selection, severity counts, findings, and all five QA/QC figures. The bivariate figure includes total-alkali versus silica and duplicate precision alongside Harker screening when available.
 
 - Added push and pull-request checks across Linux, macOS and Windows. Added offline synthetic thermodynamic controls, native CLI and MCP replay tests, and checks for the independent Paper crate and Swift editor.
 - Aligned Linux package names with the published archives, added lifecycle checks for published-version upgrades, and corrected Arch prerelease ordering.

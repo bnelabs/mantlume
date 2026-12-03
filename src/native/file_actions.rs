@@ -38,6 +38,7 @@ pub(super) fn import() {
             with_state(|state| {
                 let installed: Vec<_> = state.datasets.iter().map(|item| &item.pack).collect();
                 match saved.get("format").and_then(Value::text) {
+                    Some(crate::qa::FORMAT) => Ok(saved),
                     Some(
                         study::RECEIPT
                         | study::LEGACY_RECEIPT
@@ -69,6 +70,12 @@ pub(super) fn import() {
                     &document
                 };
                 match analysis.get("format").and_then(Value::text) {
+                    Some(crate::qa::FORMAT) => {
+                        if let Err(error) = super::quality_view::review(analysis) {
+                            experiment_notice("Data quality", &error);
+                        }
+                        return;
+                    }
                     Some(age_depth::FORMAT | backstrip::FORMAT) => {
                         if let Err(error) = super::basin_view::review(analysis) {
                             experiment_notice("Stratigraphic analysis", &error);

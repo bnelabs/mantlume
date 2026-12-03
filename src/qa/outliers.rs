@@ -75,9 +75,21 @@ fn mass(row: &Row<'_>, key: &str) -> Option<(f64, bool)> {
         "ppm" => 1e-6,
         _ => return None,
     };
+    let half_limit = || {
+        cell.get("detection_limit")?
+            .number()
+            .map(|limit| 0.5 * limit)
+    };
     let (quantity, replace) = match cell.get("status")?.text()? {
-        "observed" => (row.observed(key)?, false),
-        "censored_below_lod" => (0.5 * cell.get("detection_limit")?.number()?, true),
+        "observed" => {
+            let amount = row.observed(key)?;
+            if amount == 0.0 {
+                (half_limit()?, true)
+            } else {
+                (amount, false)
+            }
+        }
+        "censored_below_lod" => (half_limit()?, true),
         _ => return None,
     };
     (quantity > 0.0).then_some((unit_scale * quantity, replace))

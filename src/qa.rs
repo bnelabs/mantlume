@@ -642,6 +642,32 @@ pub(crate) fn audit(path: &Path, packs: &[&Pack]) -> Result<Value, String> {
     audit_table(&data, Body::Earth, pin, packs)
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn dashboard(report: &Value) -> Result<String, String> {
+    let charts = plot_files(report)?
+        .into_iter()
+        .map(|(name, svg)| Value::object([("id", name.into()), ("svg", svg.into())]))
+        .collect();
+    let archive = Value::object([
+        ("status", field(report, "status")?.clone()),
+        (
+            "score",
+            field(report, "score_percent_without_warning_or_blocker")?.clone(),
+        ),
+        ("findings", field(report, "findings")?.clone()),
+        ("counts", field(report, "severity_counts")?.clone()),
+        ("charts", Value::Array(charts)),
+    ])
+    .encode()
+    .replace('<', "\\u003c")
+    .replace('>', "\\u003e")
+    .replace('&', "\\u0026");
+    let (start, end) = include_str!("qa/dashboard.html")
+        .split_once("PALIKOI_QUALITY_JSON")
+        .ok_or("Missing Quality dashboard data slot.")?;
+    Ok(format!("{start}{archive}{end}"))
+}
+
 pub(crate) fn plot_files(report: &Value) -> Result<Vec<(&'static str, String)>, String> {
     plots::render(report)
 }

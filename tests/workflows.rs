@@ -587,6 +587,16 @@ fn data_quality_finds_planted_defects_and_exports_all_diagnostics() {
         assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>\n") && svg.contains("<title>"));
         assert!(plotted.contains(name));
     }
+    fs::write(
+        scratch.0.join("alkalis.csv"),
+        "Sample ID,Latitude,Longitude,SiO2 (wt%),MgO (wt%),Na2O (wt%),K2O (wt%)\nSi-01,0.5,0.5,50,8,<3,1.25\nSi-02,0.6,0.6,51,7,3,1.1\n",
+    ).unwrap();
+    let alkalis = scratch.cli(&["qa", "check", "alkalis.csv", ".", "--plots", "alkali-plots"]);
+    assert!(alkalis.contains(r#""alkalis_status":"upper-bound","alkalis_wt_percent":4.25"#));
+    let screening = fs::read_to_string(scratch.0.join("alkali-plots/screening.svg")).unwrap();
+    assert!(screening.contains("Total alkalis versus silica") && screening.contains("bound"));
+    let map = fs::read_to_string(scratch.0.join("alkali-plots/spatial.svg")).unwrap();
+    assert!(screening.contains(r#"data-source-row="2""#) && map.contains(r#"data-source-row="2""#));
     let composition = scientific_round_trip(
         &scratch,
         &mut mcp,

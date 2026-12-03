@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Data quality</title>
+<style>
+:root {color-scheme:light dark; font:14px system-ui,sans-serif; --paper:#f5f7fa; --panel:#fff; --line:#ccd6df; --ink:#172c3d; --accent:#006f96; --warning:#985400; --blocker:#ad3b18; --pass:#006d52;}
+@media(prefers-color-scheme:dark){:root{--paper:#14222d;--panel:#1b2d3b;--line:#486174;--ink:#eef4f7;--accent:#69cee9;--warning:#fbbc66;--blocker:#ff9b7c;--pass:#6fdbb7;}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}main{max-width:1400px;margin:auto;padding:22px}
+h1{margin:0 0 9px;font-size:27px}h2{margin:0 0 9px;font-size:17px}p{margin:6px 0;line-height:1.45}
+header{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:16px}
+.summary{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.badge{padding:4px 8px;border:1px solid var(--line);border-radius:4px;font-weight:600}
+.pass{color:var(--pass)}.warning{color:var(--warning)}.blocker{color:var(--blocker)}
+.layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(235px,1fr);gap:13px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:13px;min-width:0}
+#diagnostics{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px}
+button{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);padding:6px 9px;border-radius:4px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:650}
+[tabindex]:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chart{border:1px solid var(--line);background:#fff;overflow:auto;border-radius:4px;min-height:40px}.chart svg{width:100%;height:auto;display:block}.chart [data-source-row]{cursor:pointer}
+.chart [data-source-row].selected > :is(circle,path,rect){stroke:#132f46;stroke-width:2.6;paint-order:stroke fill}
+#map-plot [data-source-row].selected > :is(circle,path){stroke:#0a2439;stroke-width:4;paint-order:stroke fill}
+#reading{min-height:2.4em;color:var(--accent);font-weight:550}
+#findings{padding:0;margin:0;list-style:none;max-height:380px;overflow:auto}
+#findings li{border-top:1px solid var(--line);padding:8px 0}#findings li:first-child{border-top:0}
+#findings summary{cursor:pointer;font-weight:600}#findings button{font-size:12px;margin:3px 4px 0 0}
+@media(max-width:840px){.layout{grid-template-columns:1fr}header{align-items:start;flex-direction:column}.summary{justify-content:start}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Data quality</h1><p id="score"></p></div>
+<div id="counts" class="summary" aria-label="Finding counts"></div>
+</header>
+<div class="layout">
+<section class="panel" aria-labelledby="diagnostic-title">
+<h2 id="diagnostic-title">Diagnostics</h2>
+<div id="diagnostics" aria-label="Choose diagnostic"></div>
+<div id="plot" class="chart"></div>
+<p>Select a sample in the chart or a finding to locate it on the map.</p>
+</section>
+<aside>
+<section class="panel" aria-labelledby="map-title">
+<h2 id="map-title">Sample map</h2>
+<div id="map-plot" class="chart"></div>
+<p id="reading" role="status">Select a sample to inspect its position.</p>
+</section>
+<section class="panel" aria-labelledby="findings-title">
+<h2 id="findings-title">Findings</h2>
+<ul id="findings"></ul>
+</section>
+</aside>
+</div>
+</main>
+<script id="archive" type="application/json">PALIKOI_QUALITY_JSON</script>
+<script>
+(() => {
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const report = JSON.parse(byId("archive").textContent);
+  const chartNames = {
+    "closure.svg": "Closure", "missingness.svg": "Missingness",
+    "composition.svg": "Composition", "screening.svg": "Bivariate", "spatial.svg": "Spatial"
+  };
+  let selection;
+  const sampleTag = "[data-source-row]";
+  function showSample(row) {
+    selection = String(row);
+    document.querySelectorAll(sampleTag).forEach(node => {
+      const active = node.dataset.sourceRow === selection;
+      node.classList.toggle("selected", active);
+      node.setAttribute("aria-pressed", String(active));
+    });
+    const marker = [...byId("map-plot").querySelectorAll(sampleTag)]
+      .find(node => node.dataset.sourceRow === selection);
+    const name = marker?.querySelector("title")?.textContent;
+    byId("reading").textContent = marker
+      ? "Map highlight · " + (name || "sample") + " · source row " + row
+      : "Source row " + row + " has no plotted coordinate.";
+  }
+  function chart(container, source) {
+    const parsed = new DOMParser().parseFromString(source, "image/svg+xml");
+    const svg = document.importNode(parsed.documentElement, true);
+    if (svg.localName !== "svg") return;
+    svg.setAttribute("role", "group");
+    svg.setAttribute("aria-label", svg.querySelector("title")?.textContent || "Diagnostic chart");
+    container.replaceChildren(svg);
+    for (const marker of svg.querySelectorAll(sampleTag)) {
+      marker.setAttribute("tabindex", "0");
+      marker.setAttribute("role", "button");
+      const row = marker.dataset.sourceRow;
+      const name = marker.querySelector("title")?.textContent || "Sample";
+      marker.setAttribute("aria-label", name + " · source row " + row);
+      marker.setAttribute("aria-pressed", "false");
+      marker.addEventListener("click", () => showSample(row));
+      marker.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          showSample(row);
+        }
+      });
+    }
+    if (selection !== undefined) showSample(selection);
+  }
+  const formatter = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
+  byId("score").textContent = Number.isFinite(report.score)
+    ? formatter.format(report.score) + "% of rows clear of warnings and blockers"
+    : "No measured rows to score.";
+  const severity = {blocker: "Blockers", warning: "Warnings", advisory: "Advisories"};
+  for (const [key, text] of Object.entries(severity)) {
+    const badge = document.createElement("span");
+    badge.className = "badge " + key;
+    badge.textContent = text + " " + (report.counts[key] || 0);
+    byId("counts").append(badge);
+  }
+  if (report.status === "pass") byId("score").className = "pass";
+  const map = report.charts.find(item => item.id === "spatial.svg");
+  if (map) chart(byId("map-plot"), map.svg);
+  const controls = byId("diagnostics");
+  report.charts.forEach((item, index) => {
+    const button = document.createElement("button");
+    button.textContent = chartNames[item.id] || item.id;
+    button.setAttribute("aria-pressed", String(index === 0));
+    button.addEventListener("click", () => {
+      for (const tab of controls.children) tab.setAttribute("aria-pressed", String(tab === button));
+      chart(byId("plot"), item.svg);
+    });
+    controls.append(button);
+    if (!index) chart(byId("plot"), item.svg);
+  });
+  const priority = {blocker:0, warning:1, advisory:2, pass:3};
+  const findings = [...report.findings].sort((a,b) => (priority[a.severity] ?? 4) - (priority[b.severity] ?? 4));
+  for (const finding of findings) {
+    const item = document.createElement("li");
+    const details = document.createElement("details");
+    const title = document.createElement("summary");
+    title.className = finding.severity;
+    title.textContent = finding.severity + " · " + finding.id.replaceAll("-", " ");
+    details.append(title);
+    for (const message of [finding.explanation, finding.recommended_action]) {
+      if (message) {
+        const p = document.createElement("p");
+        p.textContent = message;
+        details.append(p);
+      }
+    }
+    for (const row of finding.affected_rows || []) {
+      const button = document.createElement("button");
+      button.textContent = "Locate source row " + row;
+      button.addEventListener("click", () => showSample(row));
+      details.append(button);
+    }
+    item.append(details);
+    byId("findings").append(item);
+  }
+})();
+</script>
+</body>
+</html>

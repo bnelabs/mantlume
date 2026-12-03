@@ -226,6 +226,7 @@ pub(super) fn perform(view: Obj, action: Action) {
         }),
         Action::Study(action) => study_view::perform(action),
         Action::Import => import(),
+        Action::AuditData => super::quality_view::open(),
         Action::OfflineLayers => data_sources(),
         Action::PlateAge => choose_plate_age(),
         Action::PlateSource => choose_plate_model(),

@@ -260,6 +260,13 @@ fn duplicates(table: &Table<'_>, checks: &mut Checks) -> (Vec<Value>, Vec<Value>
             pairs.push(Value::object([
                 ("id", name.into()),
                 ("analyte", column.key.into()),
+                (
+                    "source_rows",
+                    Value::Array(vec![
+                        (first.index as f64).into(),
+                        (second.index as f64).into(),
+                    ]),
+                ),
                 ("mean", mean.into()),
                 ("absolute_difference", difference.into()),
                 ("rpd_percent", rpd.into()),
@@ -336,6 +343,7 @@ pub(super) fn screen(table: &Table<'_>, checks: &mut Checks) -> Value {
     let mut charge_balance = Vec::new();
     let mut negative = Vec::new();
     let mut harker = Vec::new();
+    let mut tas = Vec::new();
     for row in &table.rows {
         if let Some(result) = evaluate_closure(table, row, checks) {
             closure.push(result);
@@ -385,6 +393,25 @@ pub(super) fn screen(table: &Table<'_>, checks: &mut Checks) -> Value {
                 ("mgo_status", mg_status.into()),
             ]));
         }
+        if let (Some((silica, silica_status)), Some((na, na_status)), Some((k, k_status))) =
+            (major("SiO2"), major("Na2O"), major("K2O"))
+        {
+            let alkali_status = match (na_status, k_status) {
+                (left, right) if left == right => Some(left),
+                ("observed", other) | (other, "observed") => Some(other),
+                _ => None,
+            };
+            if let Some(alkali_status) = alkali_status {
+                tas.push(Value::object([
+                    ("sample_id", row.sample.into()),
+                    ("source_row", (row.index as f64).into()),
+                    ("sio2_wt_percent", silica.into()),
+                    ("alkalis_wt_percent", (na + k).into()),
+                    ("sio2_status", silica_status.into()),
+                    ("alkalis_status", alkali_status.into()),
+                ]));
+            }
+        }
     }
     if !negative.is_empty() {
         checks.add(
@@ -403,6 +430,7 @@ pub(super) fn screen(table: &Table<'_>, checks: &mut Checks) -> Value {
         ("oxide_totals", Value::Array(closure)),
         ("charge_balance_percent", Value::Array(charge_balance)),
         ("harker", Value::Array(harker)),
+        ("tas", Value::Array(tas)),
         ("replicates", Value::Array(replicates)),
         ("replicate_envelopes", Value::Array(envelopes)),
     ])

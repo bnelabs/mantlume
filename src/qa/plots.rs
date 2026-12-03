@@ -84,6 +84,15 @@ impl Svg {
     fn finish(self) -> String {
         self.0 + "</svg>\n"
     }
+    fn sample(&mut self, row: Option<u64>, render: impl FnOnce(&mut Self)) {
+        if let Some(row) = row {
+            let _ = write!(self.0, r#"<g data-source-row="{row}">"#);
+        }
+        render(self);
+        if row.is_some() {
+            self.0.push_str("</g>");
+        }
+    }
 }
 
 fn array<'a>(object: &'a Value, name: &str) -> &'a [Value] {
@@ -213,12 +222,14 @@ fn histogram(svg: &mut Svg, data: &[Value], rect: Rect, band: (f64, f64), title:
         .filter(|(value, _)| !(band.0..=band.1).contains(value))
         .collect();
     for &(value, row) in &flagged {
-        svg.dot(
-            axis.pixel(*value, f64::from(largest) + 0.2),
-            RED,
-            &name(row),
-            true,
-        );
+        svg.sample(row.get("source_row").and_then(Value::u64), |svg| {
+            svg.dot(
+                axis.pixel(*value, f64::from(largest) + 0.2),
+                RED,
+                &name(row),
+                true,
+            );
+        });
     }
     let labels = flagged
         .iter()
@@ -286,28 +297,30 @@ fn missingness(report: &Value) -> String {
     for (index, row) in rows.iter().take(height).enumerate() {
         let y = 105.0 + index as f64 * 14.0;
         let sample = name(row);
-        svg.label(
-            (124.0, y + 10.0),
-            &sample.chars().take(21).collect::<String>(),
-            10,
-            "end",
-        );
-        let states = row.get("states").and_then(Value::text).unwrap_or("");
-        for (column, state) in states.chars().take(width).enumerate() {
-            let fill = match state {
-                'O' => BLUE,
-                'C' => ORANGE,
-                'I' => RED,
-                _ => GREY,
-            };
-            let x = 132.0 + column as f64 * dx;
-            let _ = write!(
-                &mut svg.0,
-                r#"<rect x="{x:.2}" y="{y:.2}" width="{:.2}" height="13" fill="{fill}"><title>{}</title></rect>"#,
-                dx - 1.0,
-                escaped(&sample)
+        svg.sample(row.get("source_row").and_then(Value::u64), |svg| {
+            svg.label(
+                (124.0, y + 10.0),
+                &sample.chars().take(21).collect::<String>(),
+                10,
+                "end",
             );
-        }
+            let states = row.get("states").and_then(Value::text).unwrap_or("");
+            for (column, state) in states.chars().take(width).enumerate() {
+                let fill = match state {
+                    'O' => BLUE,
+                    'C' => ORANGE,
+                    'I' => RED,
+                    _ => GREY,
+                };
+                let x = 132.0 + column as f64 * dx;
+                let _ = write!(
+                    &mut svg.0,
+                    r#"<rect x="{x:.2}" y="{y:.2}" width="{:.2}" height="13" fill="{fill}"><title>{}</title></rect>"#,
+                    dx - 1.0,
+                    escaped(&sample)
+                );
+            }
+        });
     }
     svg.legend(
         135.0,
@@ -340,6 +353,7 @@ struct Marker {
     label: String,
     color: &'static str,
     emphasized: bool,
+    source_row: Option<u64>,
 }
 
 fn scatter(svg: &mut Svg, data: &[Marker], rect: Rect, axes: (&str, &str)) -> Option<Axis> {
@@ -360,7 +374,9 @@ fn scatter(svg: &mut Svg, data: &[Marker], rect: Rect, axes: (&str, &str)) -> Op
     axis.draw(svg, axes.0, axes.1);
     for marker in data {
         let at = axis.pixel(marker.x, marker.y);
-        svg.dot(at, marker.color, &marker.label, marker.emphasized);
+        svg.sample(marker.source_row, |svg| {
+            svg.dot(at, marker.color, &marker.label, marker.emphasized);
+        });
     }
     for marker in data.iter().filter(|marker| marker.emphasized).take(8) {
         let at = axis.pixel(marker.x, marker.y);
@@ -385,6 +401,7 @@ fn markers(rows: &[Value], axes: (&str, &str), flagged: &BTreeSet<u64>) -> Vec<M
                 label: name(row),
                 color: if emphasize { RED } else { BLUE },
                 emphasized: emphasize,
+                source_row: row.get("source_row").and_then(Value::u64),
             })
         })
         .collect()
@@ -452,12 +469,16 @@ fn composition(report: &Value) -> String {
     svg.finish()
 }
 
-fn screening(report: &Value, flagged: &BTreeSet<u64>) -> String {
-    let harker = array(report, "harker");
-    let mut data = markers(harker, ("sio2_wt_percent", "mgo_wt_percent"), flagged);
-    for (marker, row) in data.iter_mut().zip(harker) {
+fn bivariate_markers(
+    data: &[Value],
+    y: &str,
+    status_fields: [(&str, &str); 2],
+    flagged: &BTreeSet<u64>,
+) -> Vec<Marker> {
+    let mut markers = markers(data, ("sio2_wt_percent", y), flagged);
+    for (marker, row) in markers.iter_mut().zip(data) {
         let mut bounds = Vec::new();
-        for (key, name) in [("sio2_status", "SiO₂"), ("mgo_status", "MgO")] {
+        for (key, name) in status_fields {
             match row.get(key).and_then(Value::text) {
                 Some("upper-bound") => bounds.push(format!("{name} below bound")),
                 Some("lower-bound") => bounds.push(format!("{name} above bound")),
@@ -470,57 +491,95 @@ fn screening(report: &Value, flagged: &BTreeSet<u64>) -> String {
             marker.label = format!("{} · {}", marker.label, bounds.join(", "));
         }
     }
-    let has_bounds = data.iter().any(|marker| marker.color == ORANGE);
-    let (title, axes) = if data.is_empty() {
-        let pairs = array(report, "replicates");
-        let analyte = pairs
-            .first()
-            .and_then(|value| value.get("analyte"))
-            .and_then(Value::text)
-            .unwrap_or("");
-        data.extend(
-            pairs
-                .iter()
-                .filter(|row| row.get("analyte").and_then(Value::text) == Some(analyte))
-                .filter_map(|row| {
-                    let x = number(row, "mean")?;
-                    let y = number(row, "rpd_percent")?;
-                    Some(Marker {
-                        x,
-                        y,
-                        label: row.get("id")?.text()?.into(),
-                        color: if y > 20.0 { RED } else { BLUE },
-                        emphasized: y > 20.0,
-                    })
-                }),
-        );
-        let unit = pairs
-            .first()
-            .and_then(|row| row.get("unit"))
-            .and_then(Value::text)
-            .unwrap_or("source units");
+    markers
+}
+
+fn screening(report: &Value, flagged: &BTreeSet<u64>) -> String {
+    let harker = bivariate_markers(
+        array(report, "harker"),
+        "mgo_wt_percent",
+        [("sio2_status", "SiO₂"), ("mgo_status", "MgO")],
+        flagged,
+    );
+    let tas = bivariate_markers(
+        array(report, "tas"),
+        "alkalis_wt_percent",
+        [("sio2_status", "SiO₂"), ("alkalis_status", "Na₂O + K₂O")],
+        flagged,
+    );
+    let pairs = array(report, "replicates");
+    let analyte = pairs
+        .first()
+        .and_then(|row| row.get("analyte"))
+        .and_then(Value::text)
+        .unwrap_or("");
+    let unit = pairs
+        .first()
+        .and_then(|row| row.get("unit"))
+        .and_then(Value::text)
+        .unwrap_or("source units");
+    let duplicates = pairs
+        .iter()
+        .filter(|row| row.get("analyte").and_then(Value::text) == Some(analyte))
+        .filter_map(|row| {
+            let y = number(row, "rpd_percent")?;
+            Some(Marker {
+                x: number(row, "mean")?,
+                y,
+                label: row.get("id")?.text()?.into(),
+                color: if y > 20.0 { RED } else { BLUE },
+                emphasized: y > 20.0,
+                source_row: array(row, "source_rows").first().and_then(Value::u64),
+            })
+        })
+        .collect::<Vec<_>>();
+    let panels = [
+        (
+            "Harker screening".to_owned(),
+            "SiO₂ (wt%)".to_owned(),
+            "MgO (wt%)",
+            harker,
+        ),
+        (
+            "Total alkalis versus silica".to_owned(),
+            "SiO₂ (reported wt%)".to_owned(),
+            "Na₂O + K₂O (reported wt%)",
+            tas,
+        ),
         (
             format!("Duplicate precision · {analyte}"),
-            (format!("Pair mean ({unit})"), "Relative difference (%)"),
-        )
-    } else {
-        (
-            "Harker screening".into(),
-            ("SiO₂ (wt%)".into(), "MgO (wt%)"),
-        )
-    };
-    let mut svg = Svg::new(850, 420, &title);
-    scatter(
-        &mut svg,
-        &data,
-        (78.0, 81.0, 735.0, 254.0),
-        (&axes.0, axes.1),
-    );
+            format!("Pair mean ({unit})"),
+            "Relative difference (%)",
+            duplicates,
+        ),
+    ];
+    let mut visible = panels
+        .iter()
+        .filter(|panel| !panel.3.is_empty())
+        .collect::<Vec<_>>();
+    if visible.is_empty() {
+        visible.push(&panels[0]);
+    }
+    let height = 100 + 318 * visible.len();
+    let has_bounds = visible
+        .iter()
+        .any(|panel| panel.3.iter().any(|marker| marker.color == ORANGE));
+    let mut svg = Svg::new(850, height, "Bivariate screening");
+    for (index, (title, x, y, data)) in visible.into_iter().enumerate() {
+        let top = 64.0 + index as f64 * 318.0;
+        svg.label((78.0, top), title, 15, "start");
+        scatter(
+            &mut svg,
+            data,
+            (78.0, top + 30.0, 735.0, 212.0),
+            (x.as_str(), y),
+        );
+    }
     let mut legend = vec![("Observed", BLUE), ("Flagged", RED)];
     if has_bounds {
         legend.push(("Censored at indicated bound", ORANGE));
     }
-    svg.legend(78.0, 398.0, &legend);
+    svg.legend(78.0, height as f64 - 22.0, &legend);
     svg.finish()
 }
 
@@ -542,6 +601,7 @@ fn spatial(report: &Value) -> String {
                 label: name(row),
                 color,
                 emphasized: color != BLUE,
+                source_row: row.get("source_row").and_then(Value::u64),
             })
         })
         .collect();
