@@ -697,6 +697,7 @@ fn frontier_section_and_regional_interpolation_match_cli_and_mcp() {
         &[(0.0, -0.9), (0.0, 0.9)],
     );
     let mut mcp = scratch.mcp();
+    let mut built_section = None;
     for (command, tool, request) in [
         (
             "build",
@@ -704,7 +705,8 @@ fn frontier_section_and_regional_interpolation_match_cli_and_mcp() {
             r#"{"body":"Moon","start":{"latitude":-0.5,"longitude":-0.5},"end":{"latitude":0.5,"longitude":0.5},
               "samples":5,"terrain":{"pack":"synthetic-pack","version":"1.0.0","layer":"terrain"},
               "survey_layers":[{"pack":"synthetic-pack","version":"1.0.0","layer":"formation"}],
-              "fault_layers":[{"pack":"synthetic-pack","version":"1.0.0","layer":"fault"}]}"#,
+              "fault_layers":[{"pack":"synthetic-pack","version":"1.0.0","layer":"fault"}],
+              "interpreted_units":[{"id":"basement","lithology":"Synthetic conductive unit","source":"Rectangular analytical control","vertices":[[0,0],[600,0],[600,1000],[0,1000]]}]}"#,
         ),
         (
             "gravity",
@@ -741,8 +743,47 @@ fn frontier_section_and_regional_interpolation_match_cli_and_mcp() {
                 "{crossing}"
             );
             assert!(crossing.contains(r#""layer_sha256":"#), "{crossing}");
+            built_section = Some(receipt);
         }
     }
+    let section = built_section.as_ref().unwrap().trim();
+    let thermal = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "thermal"],
+        "run_section_thermal",
+        "request",
+        &format!(
+            r#"{{"source":"Uniform synthetic lithology and calibrated reaction line",
+            "width":5,"height":5,"dx_m":100,"dz_m":250,"conductivity_w_m_k":2.5,"heat_production_w_m3":0,
+            "surface_c":0,"base_c":100,
+            "section_materials":{{"section":{section},"grid_top_depth_m":0,"assignments":[{{"unit_id":"basement","conductivity_w_m_k":3,"heat_production_w_m3":0,"source":"Synthetic benchmark"}}]}},
+            "isograds":[{{"id":"reaction","reaction":"A = B","unit_id":"basement","temperature_c":50,"reference_pressure_gpa":0,
+                "slope_c_per_gpa":1000,"source":"Synthetic benchmark","density_kg_m3":2700,"minimum_pressure_gpa":0,"maximum_pressure_gpa":0.1,
+                "minimum_temperature_c":10,"maximum_temperature_c":100}}]}}"#
+        ),
+    );
+    let first = thermal
+        .split_once(r#""depth_below_grid_top_m":"#)
+        .unwrap()
+        .1;
+    let depth = first.split(',').next().unwrap().parse::<f64>().unwrap();
+    let expected = 50.0 / (0.1 - 1000.0 * 2700.0 * 9.80665 / 1e9);
+    assert!((depth - expected).abs() < 1e-3, "{depth} vs {expected}");
+    assert!(thermal.contains(r#""section_sha256":"#));
+    let gravity = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "gravity"],
+        "run_section_gravity",
+        "request",
+        &format!(
+            r#"{{"source":"Registered density control","section":{section},"section_density_contrasts":[
+              {{"unit_id":"basement","contrast_kg_m3":300,"source":"Synthetic benchmark"}}],
+              "stations":[{{"id":"center","distance_m":300,"depth_m":-10}}]}}"#
+        ),
+    );
+    assert!(gravity.contains(r#""id":"basement","vertical_gravity_mgal":"#));
     let kriging = scientific_round_trip(
         &scratch,
         &mut mcp,
@@ -897,6 +938,28 @@ fn approved_hypotheses_match_cli_mcp_and_paper_evidence() {
     );
     let request = format!(r#"{{"receipt":{}}}"#, receipt.trim());
     assert_tool_result(&mcp.call("replay_study_run", &request), &receipt);
+    let claim = format!(
+        r#"{{
+      "statement":"Closed fluid improves the reserved synthetic quartz mode",
+      "null_hypothesis":"baseline","alternative_hypothesis":"closed-fluid","comparison":{},
+      "criteria":{{"minimum_relative_error_reduction":0.1,"maximum_standardized_residual":3,"minimum_independent_streams":1}},
+      "evidence_streams":[{{"id":"quartz","source":"Synthetic workflow controls","validation_ids":["synthetic-presence","synthetic-mode"]}}],
+      "bayes_factor":{{"likelihood":"independent-reported-gaussian","source":"Synthetic comparison with fixed predictions"}},
+      "parameter_robustness":{{"seed":13,"samples":8,"parameters":[{{"key":"h2o_g_per_100g_dry","minimum":1.8,"maximum":2.2,"source":"Synthetic test range"}}]}}
+    }}"#,
+        receipt.trim()
+    );
+    fs::write(scratch.0.join("claim.json"), &claim).unwrap();
+    let audit = wrapped(&["study", "claim-audit", "claim.json"]);
+    assert!(audit.contains("fixed-forward-model-held-out-gaussian/v1"));
+    assert!(audit.contains(r#""samples_unscorable":0"#));
+    assert_tool_result(
+        &mcp.call(
+            "audit_scientific_claim",
+            &format!(r#"{{"request":{}}}"#, claim.lines().collect::<String>()),
+        ),
+        &audit,
+    );
     mcp.finish();
 }
 

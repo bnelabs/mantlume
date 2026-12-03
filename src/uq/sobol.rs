@@ -59,6 +59,29 @@ fn directions(dimension: usize) -> [u32; 32] {
     row
 }
 
+pub(crate) fn perturbations(
+    ranges: &[Range],
+    size: usize,
+    seed: u64,
+) -> impl Iterator<Item = Vec<f64>> + '_ {
+    let mut random = SplitMix64(seed);
+    let mut bits: Vec<_> = ranges.iter().map(|_| random.next() as u32).collect();
+    let rows: Vec<_> = (0..ranges.len()).map(directions).collect();
+    (0..size).map(move |index| {
+        if index != 0 {
+            let column = index.trailing_zeros() as usize;
+            for (value, direction) in bits.iter_mut().zip(&rows) {
+                *value ^= direction[column];
+            }
+        }
+        ranges
+            .iter()
+            .zip(&bits)
+            .map(|(range, value)| range.interpolate((f64::from(*value) + 0.5) / 4_294_967_296.0))
+            .collect()
+    })
+}
+
 pub(super) fn evaluate(
     ranges: &[Range],
     size: usize,

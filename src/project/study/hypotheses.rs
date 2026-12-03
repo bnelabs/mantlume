@@ -291,7 +291,7 @@ pub(crate) fn age_prediction(diffusion: &Value, frames: &[Value]) -> Result<(f64
     Ok((age, evidence))
 }
 
-fn score(project: &Value, suite: &Value) -> Result<Value, String> {
+pub(super) fn score(project: &Value, suite: &Value) -> Result<Value, String> {
     let marker = peak(project)?;
     let frames = rows(field(project, "simulation")?, "frames");
     let selected = frames

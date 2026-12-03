@@ -1,6 +1,7 @@
 //! Source-pinned section observations and explicit 2D gravity and conduction.
 
 mod heat_flow;
+mod lithology;
 mod mapped_faults;
 
 use crate::{
@@ -50,6 +51,7 @@ pub(crate) fn build(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
             "borehole_layers",
             "borehole_swath_m",
             "structure_projections",
+            "interpreted_units",
         ],
     )?;
     let body = Body::ALL
@@ -217,6 +219,12 @@ pub(crate) fn build(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
             mapped_faults::crossings(start, end, body, &contexts("fault_layers")?)?,
         );
     }
+    if let (Some(units), Value::Object(fields)) = (request.get("interpreted_units"), &mut result) {
+        fields.insert(
+            "interpreted_lithology".into(),
+            lithology::interpretation(units, length)?,
+        );
+    }
     Ok(receipt(SECTION, request, result))
 }
 
@@ -268,56 +276,77 @@ fn point(value: &Value) -> Result<Point, String> {
     Ok((coordinates[0], coordinates[1]))
 }
 
-pub(crate) fn gravity(request: &Value) -> Result<Value, String> {
+pub(crate) fn gravity(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
     fields(
         request,
         "2D gravity request",
-        &["source", "density_polygons", "stations"],
+        &[
+            "source",
+            "density_polygons",
+            "stations",
+            "section",
+            "section_density_contrasts",
+        ],
     )?;
     label(request, "source")?;
-    let polygons = list(
-        field(request, "density_polygons")?,
-        "density polygons",
-        1,
-        64,
-    )?
-    .iter()
-    .map(|polygon| {
-        fields(
-            polygon,
-            "density polygon",
-            &["id", "vertices", "contrast_kg_m3"],
-        )?;
-        let mut vertices = list(field(polygon, "vertices")?, "vertices", 3, 20_000)?
-            .iter()
-            .map(point)
-            .collect::<Result<Vec<_>, _>>()?;
-        if vertices.first() == vertices.last() {
-            vertices.pop();
+    let section = request
+        .get("section")
+        .map(|section| lithology::checked_section(section, packs))
+        .transpose()?;
+    let registered = match (section.as_ref(), request.get("section_density_contrasts")) {
+        (Some(section), Some(contrasts)) if request.get("density_polygons").is_none() => {
+            Some(lithology::density_polygons(section, contrasts)?)
         }
-        let unique = vertices.len() >= 3
-            && vertices
+        (Some(_), _) | (_, Some(_)) => {
+            return Err("Provide a registered section and its density contrasts together, or supply standalone density polygons.".into())
+        }
+        (None, None) => None,
+    };
+    let selected = registered
+        .as_ref()
+        .map_or_else(|| field(request, "density_polygons"), Ok)?;
+    let polygons = list(selected, "density polygons", 1, 64)?
+        .iter()
+        .map(|polygon| {
+            fields(
+                polygon,
+                "density polygon",
+                &["id", "vertices", "contrast_kg_m3"],
+            )?;
+            let mut vertices = list(field(polygon, "vertices")?, "vertices", 3, 20_000)?
+                .iter()
+                .map(point)
+                .collect::<Result<Vec<_>, _>>()?;
+            if vertices.first() == vertices.last() {
+                vertices.pop();
+            }
+            let unique = vertices.len() >= 3
+                && vertices
+                    .iter()
+                    .zip(vertices.iter().cycle().skip(1))
+                    .all(|(a, b)| a != b);
+            let area = vertices
                 .iter()
                 .zip(vertices.iter().cycle().skip(1))
-                .all(|(a, b)| a != b);
-        let area = vertices
-            .iter()
-            .zip(vertices.iter().cycle().skip(1))
-            .map(|(a, b)| a.0 * b.1 - a.1 * b.0)
-            .sum::<f64>();
-        if !unique || area.abs() <= 1e-10 {
-            return Err(
-                "Give a nondegenerate density polygon with distinct neighboring vertices.".into(),
-            );
-        }
-        Ok((
-            label(polygon, "id")?,
-            vertices,
-            bounded(polygon, "contrast_kg_m3", -10_000.0, 10_000.0)?,
-        ))
-    })
-    .collect::<Result<Vec<_>, String>>()?;
+                .map(|(a, b)| a.0 * b.1 - a.1 * b.0)
+                .sum::<f64>();
+            if !unique || area.abs() <= 1e-10 {
+                return Err(
+                    "Give a nondegenerate density polygon with distinct neighboring vertices."
+                        .into(),
+                );
+            }
+            Ok((
+                label(polygon, "id")?,
+                vertices,
+                bounded(polygon, "contrast_kg_m3", -10_000.0, 10_000.0)?,
+            ))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let stations = list(field(request, "stations")?, "gravity stations", 1, 5000)?;
+    let maximum_station = section.as_ref().map_or(Ok(1e9), |section| {
+        number(field(section, "result")?, "total_length_m")
+    })?;
     if polygons
         .iter()
         .map(|(_, vertices, _)| vertices.len())
@@ -336,7 +365,12 @@ pub(crate) fn gravity(request: &Value) -> Result<Value, String> {
                 &["id", "distance_m", "depth_m", "observed_mgal"],
             )?;
             let location = (
-                bounded(station, "distance_m", -1e9, 1e9)?,
+                bounded(
+                    station,
+                    "distance_m",
+                    if section.is_some() { 0.0 } else { -1e9 },
+                    maximum_station,
+                )?,
                 bounded(station, "depth_m", -1e9, 1e9)?,
             );
             let mut anomaly = 0.0;
@@ -366,17 +400,20 @@ pub(crate) fn gravity(request: &Value) -> Result<Value, String> {
             ]))
         })
         .collect::<Result<Vec<_>, String>>()?;
-    Ok(receipt(
-        GRAVITY,
-        request,
-        Value::object([
-            ("gravity_constant_m3_kg_s2", G.into()),
-            ("stations", Value::Array(results)),
-            ("sign", "positive downwards".into()),
-            ("strike", "infinite".into()),
-            ("citation", "https://doi.org/10.1029/JZ064i001p00049".into()),
-        ]),
-    ))
+    let mut result = Value::object([
+        ("gravity_constant_m3_kg_s2", G.into()),
+        ("stations", Value::Array(results)),
+        ("sign", "positive downwards".into()),
+        ("strike", "infinite".into()),
+        ("citation", "https://doi.org/10.1029/JZ064i001p00049".into()),
+    ]);
+    if let (Some(section), Value::Object(fields)) = (section, &mut result) {
+        fields.insert(
+            "section_sha256".into(),
+            crate::project::study::digest(&section).into(),
+        );
+    }
+    Ok(receipt(GRAVITY, request, result))
 }
 
 #[derive(Clone)]
@@ -496,6 +533,8 @@ pub(crate) fn thermal(request: &Value, packs: &[&Pack]) -> Result<Value, String>
             "right_c",
             "isotherms_c",
             "heat_flow_calibration",
+            "section_materials",
+            "isograds",
         ],
     )?;
     label(request, "source")?;
@@ -529,6 +568,14 @@ pub(crate) fn thermal(request: &Value, packs: &[&Pack]) -> Result<Value, String>
         base: boundary("base_c", nx)?,
         sides,
     };
+    let registration = request
+        .get("section_materials")
+        .map(|registration| lithology::thermal_registration(registration, &grid, packs))
+        .transpose()?;
+    if let Some(registration) = &registration {
+        grid.k.clone_from(&registration.conductivity);
+        grid.a.clone_from(&registration.heat_production);
+    }
     let (mut t, mut residual, mut iterations) = grid.solve()?;
     let calibration = if let Some(input) = request.get("heat_flow_calibration") {
         let fit = heat_flow::fit(input, &grid, &t, packs)?;
@@ -573,6 +620,10 @@ pub(crate) fn thermal(request: &Value, packs: &[&Pack]) -> Result<Value, String>
                 })
                 .collect::<Result<Vec<_>, String>>()
         })?;
+    let isograds = request
+        .get("isograds")
+        .map(|input| lithology::isograds(input, &grid, &t, registration.as_ref()))
+        .transpose()?;
     let mut result = Value::object([
         ("width", (nx as f64).into()),
         ("height", (nz as f64).into()),
@@ -599,8 +650,21 @@ pub(crate) fn thermal(request: &Value, packs: &[&Pack]) -> Result<Value, String>
         ("first_face_upward_heat_flow_w_m2", Value::Array(flow)),
         ("isotherms", Value::Array(isotherms)),
     ]);
-    if let (Some(calibration), Value::Object(fields)) = (calibration, &mut result) {
-        fields.insert("surface_heat_flow_calibration".into(), calibration);
+    if let Value::Object(fields) = &mut result {
+        if let Some(calibration) = calibration {
+            fields.insert("surface_heat_flow_calibration".into(), calibration);
+        }
+        if let Some(registration) = registration {
+            fields.insert("section_sha256".into(), registration.section_sha256.into());
+            fields.insert(
+                "grid_top_depth_below_section_datum_m".into(),
+                registration.top.into(),
+            );
+            fields.insert("thermal_unit_ids".into(), Value::Array(registration.units));
+        }
+        if let Some(isograds) = isograds {
+            fields.insert("projected_isograds".into(), isograds);
+        }
     }
     Ok(receipt(THERMAL, request, result))
 }

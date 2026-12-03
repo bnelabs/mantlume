@@ -10,6 +10,7 @@ use crate::{
     research::{bounded, count, receipt},
 };
 use forward::Forward;
+pub(crate) use sobol::perturbations;
 use std::{
     collections::{BTreeMap, BTreeSet},
     f64::consts::PI,

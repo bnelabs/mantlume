@@ -62,7 +62,7 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
         format: diagnose::FORMAT,
         description: "Recalculate a capsule or field control and quantify supported observation and sensitivity residuals.",
         required: &[("case", "string")],
-        optional: &[("project", "object")],
+        optional: &[("project", "object"), ("capsule_contrasts", "boolean")],
         calculate: Calculation::PackBound(diagnose::run, diagnose::needs_packs),
     },
     Workflow {
@@ -79,7 +79,11 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
             ("criteria", "object"),
             ("evidence_streams", "array"),
         ],
-        optional: &[("sobol_receipt", "object")],
+        optional: &[
+            ("sobol_receipt", "object"),
+            ("parameter_robustness", "object"),
+            ("bayes_factor", "object"),
+        ],
         calculate: Calculation::PackBound(claims::run, |_| true),
     },
     Workflow {
@@ -87,7 +91,7 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
         action: "krige",
         tool: "run_barrier_kriging",
         format: spatial_stats::FORMAT,
-        description: "Run ordinary kriging within explicit or mapped terranes and report leave-one-out diagnostics.",
+        description: "Run ordinary kriging within fault-bounded regions or around mapped traces and report leave-one-out diagnostics.",
         required: &[
             ("source", "string"),
             ("unit", "string"),
@@ -98,6 +102,8 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
             ("origin", "object"),
             ("barriers", "array"),
             ("terrane_layer", "object"),
+            ("fault_layers", "array"),
+            ("routing_grid", "object"),
             ("anisotropy", "object"),
             ("variogram", "object"),
             ("variogram_direction_deg", "number"),
@@ -123,6 +129,7 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
             ("borehole_layers", "array"),
             ("borehole_swath_m", "number"),
             ("structure_projections", "array"),
+            ("interpreted_units", "array"),
         ],
         calculate: Calculation::PackBound(cross_section::build, |_| true),
     },
@@ -132,13 +139,15 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
         tool: "run_section_gravity",
         format: cross_section::GRAVITY,
         description: "Compute vertical gravity from density contrasts in two-dimensional polygons.",
-        required: &[
-            ("source", "string"),
+        required: &[("source", "string"), ("stations", "array")],
+        optional: &[
             ("density_polygons", "array"),
-            ("stations", "array"),
+            ("section", "object"),
+            ("section_density_contrasts", "array"),
         ],
-        optional: &[],
-        calculate: Calculation::Local(cross_section::gravity),
+        calculate: Calculation::PackBound(cross_section::gravity, |request| {
+            request.get("section").is_some()
+        }),
     },
     Workflow {
         command: "section",
@@ -162,9 +171,12 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
             ("right_c", "number-or-array"),
             ("isotherms_c", "array"),
             ("heat_flow_calibration", "object"),
+            ("section_materials", "object"),
+            ("isograds", "array"),
         ],
         calculate: Calculation::PackBound(cross_section::thermal, |request| {
             request.get("heat_flow_calibration").is_some()
+                || request.get("section_materials").is_some()
         }),
     },
     Workflow {

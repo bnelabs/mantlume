@@ -1,5 +1,7 @@
 //! Audit a quantitative claim against all reserved, replayed predictions.
 
+mod robustness;
+
 use super::{COMPARISON, digest, hypotheses, rows};
 use crate::{
     experiment::{field, fields, label, list, number},
@@ -201,7 +203,7 @@ fn assemble(request: &Value, comparison: &Value, sobol: Option<&Value>) -> Resul
             Value::Null
         }
     };
-    Ok(Value::object([
+    let mut audit = Value::object([
         ("statement", statement.into()), ("classification", status.into()), ("comparison_sha256", digest(comparison).into()),
         ("declared_streams", (unique.len() as f64).into()), ("improved_streams", (agreeing.len() as f64).into()),
         ("relative_standardized_squared_error_reduction", estimate.map_or(Value::Null, Value::from)),
@@ -218,7 +220,28 @@ fn assemble(request: &Value, comparison: &Value, sobol: Option<&Value>) -> Resul
         ])),
         ("verified_sobol_receipt", sobol.cloned().unwrap_or(Value::Null)),
         ("disconfirming_evidence", Value::Array(disconfirming)), ("traceability", Value::Array(trace)),
-    ]))
+    ]);
+    if let (Some(assumption), Value::Object(audit)) = (request.get("bayes_factor"), &mut audit) {
+        fields(assumption, "Bayes factor model", &["likelihood", "source"])?;
+        if label(assumption, "likelihood")? != "independent-reported-gaussian" {
+            return Err(
+                "Select independent-reported-gaussian for the matched numeric observations.".into(),
+            );
+        }
+        let log_factor = (0.5 * (sums[0] - sums[1]))
+            .is_finite()
+            .then(|| 0.5 * (sums[0] - sums[1]));
+        let log_factor = log_factor.filter(|_| scored > 0 && missing == 0);
+        audit.insert("bayes_factor".into(), Value::object([
+            ("method", "fixed-forward-model-held-out-gaussian/v1".into()),
+            ("assumption_source", label(assumption, "source")?.into()),
+            ("scope", "Matched numeric held-out records with independent reported Gaussian errors and point priors on the declared forward predictions.".into()),
+            ("numeric_observations", f64::from(scored).into()),
+            ("log_alternative_over_null", log_factor.map_or(Value::Null, Value::from)),
+            ("alternative_over_null", log_factor.map(f64::exp).filter(|value| value.is_finite() && *value > 0.0).map_or(Value::Null, Value::from)),
+        ]));
+    }
+    Ok(audit)
 }
 
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
@@ -233,6 +256,8 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             "criteria",
             "evidence_streams",
             "sobol_receipt",
+            "parameter_robustness",
+            "bayes_factor",
         ],
     )?;
     let comparison = field(request, "comparison")?;
@@ -250,11 +275,16 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
                 .ok_or_else(|| "The Sobol receipt could not be verified.".into())
         })
         .transpose()?;
-    Ok(receipt(
-        FORMAT,
-        request,
-        assemble(request, &comparison, sobol.as_ref())?,
-    ))
+    let mut result = assemble(request, &comparison, sobol.as_ref())?;
+    if let (Some(specification), Value::Object(fields)) =
+        (request.get("parameter_robustness"), &mut result)
+    {
+        fields.insert(
+            "parameter_robustness".into(),
+            robustness::evaluate(specification, request, &comparison, installed)?,
+        );
+    }
+    Ok(receipt(FORMAT, request, result))
 }
 
 #[cfg(test)]

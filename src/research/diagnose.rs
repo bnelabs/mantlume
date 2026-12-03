@@ -13,6 +13,8 @@ use crate::{
 pub(super) const FORMAT: &str = "palikoi-reference-diagnosis/1";
 const ACEBUCHES: &str = include_str!("../../tests/fixtures/acebuches-lopez-castro.json");
 const WHETSTONE: &str = include_str!("../../tests/fixtures/whetstone-lake-egad071.json");
+const CAPSULE_CONTRASTS: &str =
+    include_str!("../../tests/fixtures/capsule-water-redox-contrasts.json");
 
 pub(super) fn needs_packs(request: &Value) -> bool {
     matches!(
@@ -61,7 +63,7 @@ fn phase_value(frame: &Value, code: &str, key: &str) -> Option<f64> {
     }
 }
 
-fn capsule(sample: &str) -> Result<Value, String> {
+fn capsule(sample: &str, contrasts: bool) -> Result<Value, String> {
     let (input, raw) = if sample == "acebuches" {
         (metabasite::EXAMPLE, ACEBUCHES)
     } else {
@@ -138,7 +140,7 @@ fn capsule(sample: &str) -> Result<Value, String> {
             ("mode_residuals", Value::Array(modes)),
         ]));
     }
-    Ok(Value::object([
+    let mut result = Value::object([
         ("case", sample.into()),
         ("observation_source", field(&observed, "source")?.clone()),
         (
@@ -192,6 +194,93 @@ fn capsule(sample: &str) -> Result<Value, String> {
                 ),
             ]),
         ),
+    ]);
+    if contrasts && let Value::Object(fields) = &mut result {
+        let contrasts = controlled_capsules(sample, raw, &observed)?;
+        let Some(Value::Object(terms)) = fields.get_mut("terms") else {
+            return Err("Missing capsule diagnosis terms.".into());
+        };
+        terms.insert(
+            "water_redox".into(),
+            term("controlled-direct-equilibria", "One-at-a-time water and ferric-fraction contrasts use direct equilibria at the same measured P–T. These scenario changes cannot identify unmeasured initial capsule water or iron oxidation."),
+        );
+        fields.insert("controlled_capsule_contrasts".into(), contrasts);
+    }
+    Ok(result)
+}
+
+fn controlled_capsules(sample: &str, raw: &str, observations: &Value) -> Result<Value, String> {
+    let archive = json::parse(CAPSULE_CONTRASTS)?;
+    let case = study::rows(&archive, "cases")
+        .iter()
+        .find(|case| study::text(case, "id") == Some(sample))
+        .ok_or("No direct capsule contrast for this assay.")?;
+    if label(case, "observation_sha256")? != sha256_hex(raw.as_bytes()) {
+        return Err("The capsule contrast assay differs from its source pin.".into());
+    }
+    let scenarios = study::rows(case, "scenarios");
+    let baseline = scenarios
+        .first()
+        .ok_or("Missing direct capsule baseline.")?;
+    let mode = |scenario: &Value, id: &str| {
+        let record = study::rows(scenario, "modes")
+            .iter()
+            .find(|row| study::text(row, "record_id") == Some(id))
+            .ok_or_else(|| format!("Missing capsule contrast at {id}."))?;
+        number(record, "melt_percent")
+    };
+    let units = label(case, "melt_units")?;
+    let comparisons = study::rows(observations, "runs")
+        .iter()
+        .map(|run| {
+            let id = label(run, "id")?;
+            let baseline = mode(baseline, id)?;
+            let measured = if sample == "acebuches" {
+                Some(number(run, "melt_vol_percent")?)
+            } else {
+                run.get("modes")
+                    .and_then(|modes| study::rows(modes, "liq").first())
+                    .and_then(Value::number)
+            };
+            let results = scenarios
+                .iter()
+                .map(|scenario| {
+                    let melt = mode(scenario, id)?;
+                    Ok(Value::object([
+                        ("scenario", field(scenario, "id")?.clone()),
+                        ("predicted_melt_percent", melt.into()),
+                        (
+                            "change_from_direct_baseline_percentage_points",
+                            (melt - baseline).into(),
+                        ),
+                        (
+                            "model_minus_measured_percentage_points",
+                            measured.map_or(Value::Null, |observed| (melt - observed).into()),
+                        ),
+                    ]))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(Value::object([
+                ("record_id", id.into()),
+                (
+                    "measured_melt_percent",
+                    measured.map_or(Value::Null, Value::from),
+                ),
+                ("scenarios", Value::Array(results)),
+            ]))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(Value::object([
+        ("format", field(&archive, "format")?.clone()),
+        (
+            "fixture_sha256",
+            sha256_hex(CAPSULE_CONTRASTS.as_bytes()).into(),
+        ),
+        ("engine", field(&archive, "reference_engine")?.clone()),
+        ("oxide_order", field(&archive, "oxide_order")?.clone()),
+        ("units", units.into()),
+        ("case", case.clone()),
+        ("comparisons", Value::Array(comparisons)),
     ]))
 }
 
@@ -419,11 +508,20 @@ fn field_case(sample: &str, archived: Option<&Value>, packs: &[&Pack]) -> Result
 }
 
 pub(super) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
-    fields(request, "reference diagnosis", &["case", "project"])?;
+    fields(
+        request,
+        "reference diagnosis",
+        &["case", "project", "capsule_contrasts"],
+    )?;
     let case = label(request, "case")?;
+    let contrasts = match request.get("capsule_contrasts") {
+        Some(Value::Bool(value)) => *value,
+        None => false,
+        _ => return Err("Use true or false for capsule_contrasts.".into()),
+    };
     let report = match case {
-        "acebuches" | "16lzwx2" if request.get("project").is_none() => capsule(case)?,
-        "whetstone" | "west-buchan" => field_case(case, request.get("project"), packs)?,
+        "acebuches" | "16lzwx2" if request.get("project").is_none() => capsule(case, contrasts)?,
+        "whetstone" | "west-buchan" if !contrasts => field_case(case, request.get("project"), packs)?,
         _ => return Err("Choose acebuches, 16lzwx2, whetstone or west-buchan. Supply an optional project only for field comparisons.".into()),
     };
     Ok(receipt(FORMAT, request, report))

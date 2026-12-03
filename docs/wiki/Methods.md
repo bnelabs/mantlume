@@ -4,6 +4,8 @@
 
 [Data quality](Data-Quality.md) describes the pre-model analytical and spatial screens. [Compositional methods](Frontier-Methods.md) covers log-ratio transforms and compositional PCA.
 
+[Frontier methods](Frontier-Methods.md#barrier-kriging) documents the routed fault covariance, section datum and material registrations, conductive reaction-line projections, and paired robustness checks. The analytical tests check Talwani gravity against the cylinder and slab to 10⁻⁶ mGal, layered conduction and sinusoidal refinement, zero covariance across a throughgoing curved fault, and CLR/ILR isometry to 10⁻¹².
+
 ## Sensitivity and inversion
 
 `palikoi uq derivatives SETUP.json` reports calcite and thermal-column tangents, or calibrated fixed-composition Gibbs derivatives. The calcite tangent differentiates a bounded backward-Euler step after solving its implicit residual. Thermal tangents propagate through the conductive and upwind advective column, including the moving parcel's interpolation. These results have their own replay versions.

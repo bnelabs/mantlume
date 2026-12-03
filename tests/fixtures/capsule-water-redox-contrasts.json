@@ -1,0 +1,469 @@
+{
+  "format": "palikoi-capsule-contrasts/1",
+  "reference_engine": {
+    "name": "MAGEMin 2.1.0, mb, Green et al. (2016), tc_ds62, augitic clinopyroxene and standard ilmenite",
+    "code_revision": "129845602aa559731b6b0146e4581bd0e75a2642",
+    "source": "https://github.com/ComputationalThermodynamics/MAGEMin/tree/129845602aa559731b6b0146e4581bd0e75a2642",
+    "magemin_archive_sha256": "44758b113038f29345b980d16d125500db6327b1732618d9638c033d2619fadb",
+    "nlopt_archive_sha256": "9d3bcd81ca220a8761a21074d8073012720394f20b26499da1b5718af59c6976",
+    "sampler_source_sha256": "7fe31749ec7020340567f56287139e9288e0e7a1f9bbf92797b2fb2d35a33590"
+  },
+  "oxide_order": [
+    "SiO2",
+    "Al2O3",
+    "CaO",
+    "MgO",
+    "FeO",
+    "K2O",
+    "Na2O",
+    "TiO2",
+    "O",
+    "H2O"
+  ],
+  "cases": [
+    {
+      "id": "acebuches",
+      "observation_sha256": "7b05980bb5a9efb96559fd2ae547b5d71e31d14944b35c3b700cb57b65861af2",
+      "melt_units": "vol% modeled bulk",
+      "scenarios": [
+        {
+          "id": "baseline",
+          "water_g_per_100g_dry": 0.65,
+          "ferric_fraction": 0.1,
+          "input_wt_basis": [
+            49.14,
+            16.0,
+            10.7,
+            7.17,
+            9.84392417667061,
+            0.09,
+            3.29,
+            1.61,
+            0.109607582332939,
+            0.636697956433523
+          ],
+          "modes": [
+            {
+              "record_id": "SL-84",
+              "pressure_gpa": 0.6,
+              "temperature_c": 800,
+              "melt_percent": 0.0
+            },
+            {
+              "record_id": "SL-1",
+              "pressure_gpa": 0.6,
+              "temperature_c": 850,
+              "melt_percent": 1.5436041
+            },
+            {
+              "record_id": "SL-18",
+              "pressure_gpa": 0.6,
+              "temperature_c": 900,
+              "melt_percent": 5.5523939
+            },
+            {
+              "record_id": "SL-31",
+              "pressure_gpa": 0.6,
+              "temperature_c": 950,
+              "melt_percent": 14.1027253
+            }
+          ]
+        },
+        {
+          "id": "lower-water",
+          "water_g_per_100g_dry": 0.25,
+          "ferric_fraction": 0.1,
+          "input_wt_basis": [
+            49.14,
+            16.0,
+            10.7,
+            7.17,
+            9.84392417667061,
+            0.09,
+            3.29,
+            1.61,
+            0.109607582332939,
+            0.244883829397509
+          ],
+          "modes": [
+            {
+              "record_id": "SL-84",
+              "pressure_gpa": 0.6,
+              "temperature_c": 800,
+              "melt_percent": 0.0
+            },
+            {
+              "record_id": "SL-1",
+              "pressure_gpa": 0.6,
+              "temperature_c": 850,
+              "melt_percent": 0.0
+            },
+            {
+              "record_id": "SL-18",
+              "pressure_gpa": 0.6,
+              "temperature_c": 900,
+              "melt_percent": 0.0
+            },
+            {
+              "record_id": "SL-31",
+              "pressure_gpa": 0.6,
+              "temperature_c": 950,
+              "melt_percent": 1.9103817
+            }
+          ]
+        },
+        {
+          "id": "higher-water",
+          "water_g_per_100g_dry": 1.05,
+          "ferric_fraction": 0.1,
+          "input_wt_basis": [
+            49.14,
+            16.0,
+            10.7,
+            7.17,
+            9.84392417667061,
+            0.09,
+            3.29,
+            1.61,
+            0.109607582332939,
+            1.02851208346954
+          ],
+          "modes": [
+            {
+              "record_id": "SL-84",
+              "pressure_gpa": 0.6,
+              "temperature_c": 800,
+              "melt_percent": 2.3268278
+            },
+            {
+              "record_id": "SL-1",
+              "pressure_gpa": 0.6,
+              "temperature_c": 850,
+              "melt_percent": 7.2755399
+            },
+            {
+              "record_id": "SL-18",
+              "pressure_gpa": 0.6,
+              "temperature_c": 900,
+              "melt_percent": 13.0601311
+            },
+            {
+              "record_id": "SL-31",
+              "pressure_gpa": 0.6,
+              "temperature_c": 950,
+              "melt_percent": 22.3053331
+            }
+          ]
+        },
+        {
+          "id": "lower-ferric-fraction",
+          "water_g_per_100g_dry": 0.65,
+          "ferric_fraction": 0.05,
+          "input_wt_basis": [
+            49.14,
+            16.0,
+            10.7,
+            7.17,
+            9.84392417667061,
+            0.09,
+            3.29,
+            1.61,
+            0.0548037911664694,
+            0.636341731790941
+          ],
+          "modes": [
+            {
+              "record_id": "SL-84",
+              "pressure_gpa": 0.6,
+              "temperature_c": 800,
+              "melt_percent": 0.0
+            },
+            {
+              "record_id": "SL-1",
+              "pressure_gpa": 0.6,
+              "temperature_c": 850,
+              "melt_percent": 1.5056703
+            },
+            {
+              "record_id": "SL-18",
+              "pressure_gpa": 0.6,
+              "temperature_c": 900,
+              "melt_percent": 5.9400839
+            },
+            {
+              "record_id": "SL-31",
+              "pressure_gpa": 0.6,
+              "temperature_c": 950,
+              "melt_percent": 16.2477501
+            }
+          ]
+        },
+        {
+          "id": "higher-ferric-fraction",
+          "water_g_per_100g_dry": 0.65,
+          "ferric_fraction": 0.2,
+          "input_wt_basis": [
+            49.14,
+            16.0,
+            10.7,
+            7.17,
+            9.84392417667061,
+            0.09,
+            3.29,
+            1.61,
+            0.219215164665878,
+            0.637410405718687
+          ],
+          "modes": [
+            {
+              "record_id": "SL-84",
+              "pressure_gpa": 0.6,
+              "temperature_c": 800,
+              "melt_percent": 0.0
+            },
+            {
+              "record_id": "SL-1",
+              "pressure_gpa": 0.6,
+              "temperature_c": 850,
+              "melt_percent": 1.8784757
+            },
+            {
+              "record_id": "SL-18",
+              "pressure_gpa": 0.6,
+              "temperature_c": 900,
+              "melt_percent": 5.4538315
+            },
+            {
+              "record_id": "SL-31",
+              "pressure_gpa": 0.6,
+              "temperature_c": 950,
+              "melt_percent": 11.8852417
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "16lzwx2",
+      "observation_sha256": "fa6a1124cba615bff0bf476cb4619d4f9dc5890fb19de4b2b19b71bba4277d23",
+      "melt_units": "wt% condensed bulk",
+      "scenarios": [
+        {
+          "id": "baseline",
+          "water_g_per_100g_dry": 1.2103181347116219,
+          "ferric_fraction": 0.1,
+          "input_wt_basis": [
+            46.77,
+            13.78,
+            11.13,
+            6.42,
+            13.8210854985065,
+            0.47,
+            2.87,
+            2.62,
+            0.153891450149355,
+            1.18653510436994
+          ],
+          "modes": [
+            {
+              "record_id": "R159",
+              "pressure_gpa": 1.5,
+              "temperature_c": 800,
+              "melt_percent": 7.9155138
+            },
+            {
+              "record_id": "R161",
+              "pressure_gpa": 1.5,
+              "temperature_c": 850,
+              "melt_percent": 9.8079327
+            },
+            {
+              "record_id": "R2054",
+              "pressure_gpa": 1.5,
+              "temperature_c": 900,
+              "melt_percent": 12.5015808
+            },
+            {
+              "record_id": "R2055",
+              "pressure_gpa": 1.5,
+              "temperature_c": 1000,
+              "melt_percent": 22.8789567
+            }
+          ]
+        },
+        {
+          "id": "lower-water",
+          "water_g_per_100g_dry": 0.8103181347116218,
+          "ferric_fraction": 0.1,
+          "input_wt_basis": [
+            46.77,
+            13.78,
+            11.13,
+            6.42,
+            13.8210854985065,
+            0.47,
+            2.87,
+            2.62,
+            0.153891450149355,
+            0.794395196575316
+          ],
+          "modes": [
+            {
+              "record_id": "R159",
+              "pressure_gpa": 1.5,
+              "temperature_c": 800,
+              "melt_percent": 4.6026974
+            },
+            {
+              "record_id": "R161",
+              "pressure_gpa": 1.5,
+              "temperature_c": 850,
+              "melt_percent": 5.7531731
+            },
+            {
+              "record_id": "R2054",
+              "pressure_gpa": 1.5,
+              "temperature_c": 900,
+              "melt_percent": 7.4980123
+            },
+            {
+              "record_id": "R2055",
+              "pressure_gpa": 1.5,
+              "temperature_c": 1000,
+              "melt_percent": 15.5511008
+            }
+          ]
+        },
+        {
+          "id": "higher-water",
+          "water_g_per_100g_dry": 1.6103181347116218,
+          "ferric_fraction": 0.1,
+          "input_wt_basis": [
+            46.77,
+            13.78,
+            11.13,
+            6.42,
+            13.8210854985065,
+            0.47,
+            2.87,
+            2.62,
+            0.153891450149355,
+            1.57867501216456
+          ],
+          "modes": [
+            {
+              "record_id": "R159",
+              "pressure_gpa": 1.5,
+              "temperature_c": 800,
+              "melt_percent": 11.2100742
+            },
+            {
+              "record_id": "R161",
+              "pressure_gpa": 1.5,
+              "temperature_c": 850,
+              "melt_percent": 13.7887848
+            },
+            {
+              "record_id": "R2054",
+              "pressure_gpa": 1.5,
+              "temperature_c": 900,
+              "melt_percent": 17.3193177
+            },
+            {
+              "record_id": "R2055",
+              "pressure_gpa": 1.5,
+              "temperature_c": 1000,
+              "melt_percent": 28.6007234
+            }
+          ]
+        },
+        {
+          "id": "lower-ferric-fraction",
+          "water_g_per_100g_dry": 1.2103181347116219,
+          "ferric_fraction": 0.05,
+          "input_wt_basis": [
+            46.77,
+            13.78,
+            11.13,
+            6.42,
+            13.8210854985065,
+            0.47,
+            2.87,
+            2.62,
+            0.0769457250746773,
+            1.18560381630548
+          ],
+          "modes": [
+            {
+              "record_id": "R159",
+              "pressure_gpa": 1.5,
+              "temperature_c": 800,
+              "melt_percent": 7.4329319
+            },
+            {
+              "record_id": "R161",
+              "pressure_gpa": 1.5,
+              "temperature_c": 850,
+              "melt_percent": 9.3936014
+            },
+            {
+              "record_id": "R2054",
+              "pressure_gpa": 1.5,
+              "temperature_c": 900,
+              "melt_percent": 12.6186842
+            },
+            {
+              "record_id": "R2055",
+              "pressure_gpa": 1.5,
+              "temperature_c": 1000,
+              "melt_percent": 23.9157553
+            }
+          ]
+        },
+        {
+          "id": "higher-ferric-fraction",
+          "water_g_per_100g_dry": 1.2103181347116219,
+          "ferric_fraction": 0.2,
+          "input_wt_basis": [
+            46.77,
+            13.78,
+            11.13,
+            6.42,
+            13.8210854985065,
+            0.47,
+            2.87,
+            2.62,
+            0.307782900298709,
+            1.18839768049887
+          ],
+          "modes": [
+            {
+              "record_id": "R159",
+              "pressure_gpa": 1.5,
+              "temperature_c": 800,
+              "melt_percent": 8.8871553
+            },
+            {
+              "record_id": "R161",
+              "pressure_gpa": 1.5,
+              "temperature_c": 850,
+              "melt_percent": 10.5723371
+            },
+            {
+              "record_id": "R2054",
+              "pressure_gpa": 1.5,
+              "temperature_c": 900,
+              "melt_percent": 12.8484151
+            },
+            {
+              "record_id": "R2055",
+              "pressure_gpa": 1.5,
+              "temperature_c": 1000,
+              "melt_percent": 21.6644956
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,6 @@
-//! Ordinary kriging within independent fault-bounded regions.
+//! Ordinary kriging for hard partitions and mapped fault networks.
+
+mod routing;
 
 use crate::{
     compositional::dot,
@@ -9,6 +11,7 @@ use crate::{
     packs::{Dataset, Kind, Pack},
     research::{bounded, receipt},
 };
+use routing::Routing;
 use std::collections::BTreeMap;
 
 pub(crate) const FORMAT: &str = "spatial-barrier-gp/v1";
@@ -85,12 +88,24 @@ struct Region<'a> {
     label: Option<&'a str>,
     polygon: Option<u64>,
     sides: Vec<bool>,
+    component: Option<usize>,
 }
 
 struct Node<'a> {
     id: &'a str,
     position: XY,
     region: Region<'a>,
+    features: Vec<f64>,
+}
+
+impl Node<'_> {
+    fn covariance(&self, other: &Self, model: Variogram, metric: Metric) -> f64 {
+        if self.features.is_empty() {
+            model.covariance(metric.distance(self.position, other.position))
+        } else {
+            model.sill * dot(&self.features, &other.features)
+        }
+    }
 }
 
 struct Observation<'a> {
@@ -122,16 +137,20 @@ struct Frame {
 }
 
 impl Frame {
+    fn local(origin: Coordinate, geo: Coordinate) -> XY {
+        let dl = (geo.lon - origin.lon + 180.0).rem_euclid(360.0) - 180.0;
+        let radius = Body::Earth.map_radius_m();
+        (
+            dl.to_radians() * origin.lat.to_radians().cos() * radius,
+            (geo.lat - origin.lat).to_radians() * radius,
+        )
+    }
+
     fn projected(&self, geo: Coordinate) -> Result<XY, String> {
         let origin = self
             .origin
             .ok_or("Set an origin for geographic coordinates.")?;
-        let dl = (geo.lon - origin.lon + 180.0).rem_euclid(360.0) - 180.0;
-        let radius = Body::Earth.map_radius_m();
-        let projected = (
-            dl.to_radians() * origin.lat.to_radians().cos() * radius,
-            (geo.lat - origin.lat).to_radians() * radius,
-        );
+        let projected = Self::local(origin, geo);
         if projected.0.hypot(projected.1) > 750_000.0 || origin.lat.abs() > 85.0 {
             return Err("Use a regional tangent plane within 750 km of the geographic origin and away from the poles.".into());
         }
@@ -191,7 +210,9 @@ impl Frame {
                 label: row.get("terrane").and_then(Value::text),
                 polygon,
                 sides,
+                component: None,
             },
+            features: Vec::new(),
         })
     }
 }
@@ -206,6 +227,7 @@ fn experimental(
     observations: &[Observation<'_>],
     metric: Metric,
     direction: Option<f64>,
+    routing: Option<&Routing>,
 ) -> Vec<Bin> {
     let mut pairs = Vec::new();
     for (i, first) in observations.iter().enumerate() {
@@ -215,6 +237,9 @@ fn experimental(
             }
             let a = first.node.position;
             let b = second.node.position;
+            if routing.is_some_and(|graph| !graph.visible(a, b)) {
+                continue;
+            }
             if let Some(orientation) = direction {
                 let bearing = (a.0 - b.0).atan2(a.1 - b.1);
                 let delta = (bearing - orientation)
@@ -359,7 +384,7 @@ impl<'a> Block<'a> {
             for j in 0..=i {
                 let a = observations[i];
                 let b = observations[j];
-                let mut value = model.covariance(metric.distance(a.node.position, b.node.position))
+                let mut value = a.node.covariance(&b.node, model, metric)
                     - dot(&factor[i][..j], &factor[j][..j]);
                 if i == j {
                     value += model.nugget + a.sigma_sq;
@@ -425,7 +450,7 @@ impl<'a> Block<'a> {
         let cross: Vec<_> = self
             .observations
             .iter()
-            .map(|row| model.covariance(metric.distance(row.node.position, node.position)))
+            .map(|row| row.node.covariance(node, model, metric))
             .collect();
         let prediction = self.center + dot(&cross, &self.alpha);
         let variance = model.sill - dot(&cross, &triangular_solve(&self.factor, &cross))
@@ -435,7 +460,7 @@ impl<'a> Block<'a> {
 }
 
 pub(crate) fn needs_packs(request: &Value) -> bool {
-    request.get("terrane_layer").is_some()
+    request.get("terrane_layer").is_some() || request.get("fault_layers").is_some()
 }
 
 pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
@@ -450,6 +475,8 @@ pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
             "queries",
             "barriers",
             "terrane_layer",
+            "fault_layers",
+            "routing_grid",
             "anisotropy",
             "variogram",
             "variogram_direction_deg",
@@ -497,7 +524,7 @@ pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
             Ok(layer)
         })
         .transpose()?;
-    let observations = list(field(request, "observations")?, "observations", 2, 512)?
+    let mut observations = list(field(request, "observations")?, "observations", 2, 512)?
         .iter()
         .map(|row| {
             fields(
@@ -545,7 +572,19 @@ pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
         .get("variogram_direction_deg")
         .map(|_| bounded(request, "variogram_direction_deg", 0.0, 360.0).map(f64::to_radians))
         .transpose()?;
-    let bins = experimental(&observations, metric, direction);
+    let routing = Routing::setup(request, &frame, metric, packs)?;
+    if let Some(graph) = &routing {
+        if terrane.is_some() || !frame.barriers.is_empty() {
+            return Err(
+                "Choose either routed fault lines or hard polygon and straight-line partitions."
+                    .into(),
+            );
+        }
+        for row in &mut observations {
+            row.node.region.component = Some(graph.region(row.node.position)?);
+        }
+    }
+    let bins = experimental(&observations, metric, direction, routing.as_ref());
     let variogram = if let Some(input) = request.get("variogram") {
         fields(
             input,
@@ -567,6 +606,11 @@ pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
     } else {
         fit(&bins)?
     };
+    if let Some(graph) = &routing {
+        for row in &mut observations {
+            row.node.features = graph.features(row.node.position, variogram)?;
+        }
+    }
     let mut clusters = BTreeMap::<&Region<'_>, Vec<&Observation<'_>>>::new();
     for observation in &observations {
         clusters
@@ -584,7 +628,8 @@ pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
         .map(|block| block.observations.len())
         .max()
         .unwrap_or(1);
-    if queries.len() * largest * largest > 80_000_000 {
+    let basis = routing.as_ref().map_or(0, Routing::basis_size);
+    if queries.len() * largest * (largest + basis) > 80_000_000 {
         return Err("Reduce the prediction grid or partition the spatial interpolation.".into());
     }
     let predictions = queries
@@ -595,7 +640,13 @@ pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
                 "prediction station",
                 &["id", "x_m", "y_m", "latitude", "longitude", "terrane"],
             )?;
-            let node = frame.node(row, terrane.as_ref())?;
+            let mut node = frame.node(row, terrane.as_ref())?;
+            if let Some(graph) = &routing {
+                node.region.component = Some(graph.region(node.position)?);
+                if blocks.contains_key(&node.region) {
+                    node.features = graph.features(node.position, variogram)?;
+                }
+            }
             let estimate = blocks
                 .get(&node.region)
                 .map(|block| block.predict(&node, variogram, metric));
@@ -643,63 +694,63 @@ pub(crate) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
         .iter()
         .filter(|row| row.get("covered_95") == Some(&Value::Bool(true)))
         .count();
-    Ok(receipt(
-        FORMAT,
-        request,
-        Value::object([
-            ("unit", unit.into()),
-            ("variogram", variogram.value()),
-            ("regions", (blocks.len() as f64).into()),
-            (
-                "experimental_variogram",
-                Value::Array(
-                    bins.into_iter()
-                        .map(|bin| {
-                            Value::object([
-                                ("pairs", (bin.count as f64).into()),
-                                ("lag_m", bin.distance.into()),
-                                ("semivariance", bin.gamma.into()),
-                            ])
-                        })
-                        .collect(),
+    let mut result = Value::object([
+        ("unit", unit.into()),
+        ("variogram", variogram.value()),
+        ("regions", (blocks.len() as f64).into()),
+        (
+            "experimental_variogram",
+            Value::Array(
+                bins.into_iter()
+                    .map(|bin| {
+                        Value::object([
+                            ("pairs", (bin.count as f64).into()),
+                            ("lag_m", bin.distance.into()),
+                            ("semivariance", bin.gamma.into()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        ("predictions", Value::Array(predictions)),
+        (
+            "leave_one_out",
+            Value::object([
+                ("variogram_refit", Value::Bool(false)),
+                ("tested", n.into()),
+                ("total_observations", (observations.len() as f64).into()),
+                (
+                    "rmse",
+                    if n > 0.0 {
+                        (residual_ss / n).sqrt().into()
+                    } else {
+                        Value::Null
+                    },
                 ),
-            ),
-            ("predictions", Value::Array(predictions)),
-            (
-                "leave_one_out",
-                Value::object([
-                    ("variogram_refit", Value::Bool(false)),
-                    ("tested", n.into()),
-                    ("total_observations", (observations.len() as f64).into()),
-                    (
-                        "rmse",
-                        if n > 0.0 {
-                            (residual_ss / n).sqrt().into()
-                        } else {
-                            Value::Null
-                        },
-                    ),
-                    (
-                        "r_squared",
-                        if ss > 0.0 {
-                            (1.0 - residual_ss / ss).into()
-                        } else {
-                            Value::Null
-                        },
-                    ),
-                    (
-                        "coverage_95",
-                        if n > 0.0 {
-                            (covered as f64 / n).into()
-                        } else {
-                            Value::Null
-                        },
-                    ),
-                    ("records", Value::Array(validation)),
-                ]),
-            ),
-        ]),
-    ))
+                (
+                    "r_squared",
+                    if ss > 0.0 {
+                        (1.0 - residual_ss / ss).into()
+                    } else {
+                        Value::Null
+                    },
+                ),
+                (
+                    "coverage_95",
+                    if n > 0.0 {
+                        (covered as f64 / n).into()
+                    } else {
+                        Value::Null
+                    },
+                ),
+                ("records", Value::Array(validation)),
+            ]),
+        ),
+    ]);
+    if let (Some(graph), Value::Object(fields)) = (routing, &mut result) {
+        fields.insert("fault_routing".into(), graph.receipt());
+    }
+    Ok(receipt(FORMAT, request, result))
 }
 
 #[cfg(test)]

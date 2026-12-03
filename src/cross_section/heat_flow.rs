@@ -18,6 +18,7 @@ struct Station {
     source: Value,
     measured: Value,
     registration: String,
+    held_out: bool,
 }
 
 pub(super) struct Fit {
@@ -26,16 +27,23 @@ pub(super) struct Fit {
     weighting: &'static str,
     observation_sha256: String,
     stations: Vec<Station>,
+    explicit_roles: bool,
 }
 
 impl Fit {
     pub(super) fn receipt(self, final_flow: &[f64]) -> Value {
+        let explicit_roles = self.explicit_roles;
+        let mut errors = [0.0; 2];
+        let mut counts = [0; 2];
         let rows = self
             .stations
             .into_iter()
             .map(|station| {
                 let predicted = final_flow[station.column];
-                Value::object([
+                let index = usize::from(station.held_out);
+                errors[index] += (predicted - station.flux).powi(2);
+                counts[index] += 1;
+                let mut row = Value::object([
                     ("record_id", station.id.into()),
                     ("column", ((station.column + 1) as f64).into()),
                     ("station_registration", station.registration.into()),
@@ -52,10 +60,17 @@ impl Fit {
                         "model_minus_observation_w_m2",
                         (predicted - station.flux).into(),
                     ),
-                ])
+                ]);
+                if let (true, Value::Object(fields)) = (explicit_roles, &mut row) {
+                    fields.insert(
+                        "role".into(),
+                        if station.held_out { "holdout" } else { "fit" }.into(),
+                    );
+                }
+                row
             })
             .collect();
-        Value::object([
+        let mut result = Value::object([
             (
                 "method",
                 "linear-response-basal-temperature-offset/v1".into(),
@@ -72,7 +87,19 @@ impl Fit {
             ),
             ("weighting", self.weighting.into()),
             ("comparisons", Value::Array(rows)),
-        ])
+        ]);
+        if let (true, Value::Object(fields)) = (explicit_roles, &mut result) {
+            let estimate = |index: usize| {
+                if counts[index] > 0 {
+                    (errors[index] / f64::from(counts[index])).sqrt().into()
+                } else {
+                    Value::Null
+                }
+            };
+            fields.insert("fit_rmse_w_m2".into(), estimate(0));
+            fields.insert("holdout_rmse_w_m2".into(), estimate(1));
+        }
+        result
     }
 }
 
@@ -120,6 +147,7 @@ pub(super) fn fit(
         .collect();
     let mut seen = std::collections::BTreeSet::new();
     let mut stations = Vec::new();
+    let mut explicit_roles = false;
     for request in list(
         field(input, "stations")?,
         "registered heat-flow stations",
@@ -129,7 +157,7 @@ pub(super) fn fit(
         fields(
             request,
             "heat-flow station",
-            &["record_id", "column", "registration_source"],
+            &["record_id", "column", "registration_source", "role"],
         )?;
         let id = label(request, "record_id")?;
         if !seen.insert(id) {
@@ -152,6 +180,16 @@ pub(super) fn fit(
             return Err(format!("Heat-flow observation {id} is ambiguous."));
         }
         let flux = field(record, "canonical_heat_flux")?;
+        let held_out = if request.get("role").is_some() {
+            explicit_roles = true;
+            match label(request, "role")? {
+                "holdout" => true,
+                "fit" => false,
+                _ => return Err("Use fit or holdout as the heat-flow station role.".into()),
+            }
+        } else {
+            false
+        };
         stations.push(Station {
             id: id.into(),
             column,
@@ -164,12 +202,16 @@ pub(super) fn fit(
             source: field(layer, "source")?.clone(),
             measured: record.clone(),
             registration: label(request, "registration_source")?.into(),
+            held_out,
         });
     }
-    let uncertainty_weighted = stations.iter().all(|station| station.uncertainty.is_some());
+    let fit_stations = stations.iter().filter(|station| !station.held_out);
+    let uncertainty_weighted = fit_stations
+        .clone()
+        .all(|station| station.uncertainty.is_some());
     let mut numerator = 0.0;
     let mut denominator = 0.0;
-    for station in &stations {
+    for station in fit_stations {
         let weight = if uncertainty_weighted {
             1.0 / station.uncertainty.unwrap_or(1.0).powi(2)
         } else {
@@ -190,6 +232,7 @@ pub(super) fn fit(
         unconstrained_c: offset,
         observation_sha256: study::digest(&report),
         stations,
+        explicit_roles,
         weighting: if uncertainty_weighted {
             "inverse squared reported heat-flow uncertainty"
         } else {
