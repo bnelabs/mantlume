@@ -8,7 +8,6 @@ pub(crate) struct Snapshot {
     pub(crate) plated_surfaces: usize,
     pub(crate) networks: usize,
     pub(crate) boundary_segments: usize,
-    #[cfg(target_os = "macos")]
     pub(crate) segments: Vec<Segment>,
     vertices: usize,
     area: f64,
@@ -16,7 +15,6 @@ pub(crate) struct Snapshot {
     boundary_types: BTreeMap<String, usize>,
 }
 
-#[cfg(target_os = "macos")]
 pub(crate) struct Segment {
     pub(crate) feature_type: String,
     pub(crate) points: Vec<Vec3>,
@@ -74,7 +72,6 @@ impl Snapshot {
             plated_surfaces: 0,
             networks: 0,
             boundary_segments: 0,
-            #[cfg(target_os = "macos")]
             segments: Vec::new(),
             vertices: 0,
             area: 0.0,
@@ -145,7 +142,6 @@ impl Snapshot {
                 .sum::<f64>();
             *snapshot.boundary_types.entry(kind.to_owned()).or_default() += 1;
             snapshot.boundary_segments += 1;
-            #[cfg(target_os = "macos")]
             snapshot.segments.push(Segment {
                 feature_type: kind.to_owned(),
                 points,

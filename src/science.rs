@@ -1,5 +1,6 @@
 //! Buffered calcite speciation and reaction kinetics. Concentrations are mol/kg water.
 
+use crate::autodiff::Dual;
 use std::error::Error;
 use std::fmt;
 
@@ -14,6 +15,7 @@ const DAVIES_A: f64 = 0.509;
 
 pub const MODEL: &str = "calcite-buffered-25c/v1";
 pub const THERMAL_MODEL: &str = "calcite-buffered-thermal/v1";
+pub(crate) const TANGENT_MODEL: &str = "calcite-buffered-fixed-step-tangent/v1";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scenario {
@@ -261,6 +263,106 @@ impl Equilibria {
         let bicarbonate = bisect(0.0, maximum, |b| inventory(b).total_carbon() - carbon);
         inventory(bicarbonate)
     }
+}
+
+struct TangentEquilibrium {
+    dissolved_carbon: Dual,
+    carbonate: Dual,
+    binding: Dual,
+    uncomplexed: Dual,
+    activity_scale: f64,
+}
+
+impl TangentEquilibrium {
+    fn new(input: Scenario, ph_derivative: f64) -> Self {
+        let equilibrium = Equilibria::new(input, Thermodynamics::REFERENCE);
+        let log_ten = std::f64::consts::LN_10;
+        let carbonate = Dual::new(
+            equilibrium.carbonate,
+            log_ten * equilibrium.carbonate * ph_derivative,
+        );
+        let co2 = Dual::new(equilibrium.co2, -log_ten * equilibrium.co2 * ph_derivative);
+        Self {
+            dissolved_carbon: co2 + carbonate + 1.0,
+            carbonate,
+            binding: Dual::new(
+                equilibrium.bind_carbonate,
+                log_ten * equilibrium.bind_carbonate * ph_derivative,
+            ) + equilibrium.bind_bicarbonate,
+            uncomplexed: Dual::new(
+                equilibrium.bind_hydroxide,
+                log_ten * equilibrium.bind_hydroxide * ph_derivative,
+            ) + 1.0,
+            activity_scale: equilibrium.gamma2.powi(2) / equilibrium.k_calcite,
+        }
+    }
+
+    fn saturation(&self, input: Scenario, extent: Dual) -> Dual {
+        let calcium = extent + input.calcium;
+        let carbon = extent + input.carbon;
+        let linear = self.dissolved_carbon * self.uncomplexed + self.binding * (calcium - carbon);
+        let leading = self.dissolved_carbon * self.binding;
+        let inventory = carbon * self.uncomplexed;
+        let radical = (linear * linear + leading * inventory * 4.0).sqrt();
+        let bicarbonate = if linear.val >= 0.0 {
+            inventory * 2.0 / (linear + radical)
+        } else {
+            (radical - linear) / (leading * 2.0)
+        };
+        calcium / (self.uncomplexed + self.binding * bicarbonate)
+            * self.carbonate
+            * bicarbonate
+            * self.activity_scale
+    }
+}
+
+/// Fixed-step backward Euler with implicit differentiation at a converged root.
+/// The seed order is rate, area and buffered pH. Hard inventory bounds have zero
+/// tangent on their active side.
+pub(crate) fn tangent_trajectory(
+    input: Scenario,
+    times_hours: &[f64],
+    steps_per_interval: usize,
+    seed: [f64; 3],
+) -> Result<Vec<Dual>, ModelError> {
+    let input = input.validate()?;
+    let [rate, area, ph] = seed;
+    let mobility = Dual::new(input.rate, rate) * Dual::new(input.area, area);
+    let model = TangentEquilibrium::new(input, ph);
+    let primal = TangentEquilibrium::new(input, 0.0);
+    let lower = -input.calcium.min(input.carbon);
+    let upper = input.calcite;
+    let mut last = Dual::from(0.0);
+    let mut time = 0.0;
+    let mut results = Vec::with_capacity(times_hours.len());
+    for &end in times_hours {
+        if !(time..=input.hours).contains(&end) {
+            return Err(ModelError(
+                "Use increasing observation times within the scenario duration.".into(),
+            ));
+        }
+        if end > time {
+            let dt = (end - time) * 3600.0 / steps_per_interval as f64;
+            for _ in 0..steps_per_interval {
+                let weight = mobility * dt;
+                let residual = |x: f64| {
+                    x - last.val + weight.val * (primal.saturation(input, x.into()).val - 1.0)
+                };
+                let next = bisect(lower, upper, residual);
+                let derivative = if next <= lower || next >= upper || seed == [0.0; 3] {
+                    0.0
+                } else {
+                    let slope = primal.saturation(input, Dual::new(next, 1.0)).der;
+                    let forcing = weight * (model.saturation(input, next.into()) - 1.0);
+                    (last.der - forcing.der) / (1.0 + weight.val * slope)
+                };
+                last = Dual::new(next, derivative);
+            }
+        }
+        results.push(last);
+        time = end;
+    }
+    Ok(results)
 }
 
 /// Locate an increasing residual's zero or the nearest feasible bound.

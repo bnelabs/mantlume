@@ -402,11 +402,10 @@ impl Response {
             match product.provider {
                 Provider::Australia { layer, key } => {
                     if !id.strip_prefix(layer).is_some_and(|s| s.starts_with('.'))
-                        || row
+                        || !row
                             .get("properties")
                             .and_then(|v| v.get(key))
-                            .and_then(Value::number)
-                            .is_none()
+                            .is_some_and(|id| id.number().is_some() || id.exact_integer().is_some())
                     {
                         return Err(format!(
                             "Record {id} belongs to a different Australian data level."
@@ -615,36 +614,70 @@ fn array(value: Option<&Value>) -> Option<&[Value]> {
     }
 }
 
-pub(super) fn verify_raw_response(
-    folder: &Path,
-    response: &Value,
-    total_bytes: &mut u64,
-) -> Result<Value, String> {
-    let name = required_text(response, "file")?;
-    let digest = required_text(response, "sha256")?;
-    let limit = match name {
-        RESPONSE_FILE => MAX_RESPONSE_BYTES,
-        TABLE_FILE => super::georoc::MAX_SOURCE_BYTES,
-        _ => return Err("Expected a supported publisher response filename.".into()),
-    };
-    if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("The original publisher response requires a SHA-256 digest.".into());
+pub(super) struct PublisherResponse {
+    metadata: Value,
+    declared_path: std::path::PathBuf,
+    path: std::path::PathBuf,
+    stamp: super::FileStamp,
+    limit: u64,
+    digest: String,
+}
+
+impl PublisherResponse {
+    pub(super) fn open(
+        folder: &Path,
+        response: &Value,
+        total_bytes: &mut u64,
+    ) -> Result<Self, String> {
+        let name = required_text(response, "file")?;
+        let digest = required_text(response, "sha256")?;
+        let limit = match name {
+            RESPONSE_FILE => MAX_RESPONSE_BYTES,
+            TABLE_FILE => super::georoc::MAX_SOURCE_BYTES,
+            _ => return Err("Expected a supported publisher response filename.".into()),
+        };
+        if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("The original publisher response requires a SHA-256 digest.".into());
+        }
+        let declared_path = folder.join(name);
+        let path = std::fs::canonicalize(&declared_path)
+            .map_err(|error| format!("Original publisher response: {error}"))?;
+        if path.parent() != Some(folder) {
+            return Err("Keep the original publisher response inside the pack folder.".into());
+        }
+        let stamp = super::FileStamp::read(&path, limit)?;
+        stamp.add_to_pack(total_bytes)?;
+        Ok(Self {
+            metadata: response.clone(),
+            declared_path,
+            path,
+            stamp,
+            limit,
+            digest: digest.into(),
+        })
     }
-    let path = std::fs::canonicalize(folder.join(name))
-        .map_err(|e| format!("Original publisher response: {e}"))?;
-    if path.parent() != Some(folder) {
-        return Err("Keep the original publisher response inside the pack folder.".into());
+
+    pub(super) fn metadata(&self) -> &Value {
+        &self.metadata
     }
-    let bytes = read_at_most(&path, limit)?;
-    *total_bytes = total_bytes
-        .checked_add(bytes.len() as u64)
-        .ok_or("Pack size overflow.")?;
-    if *total_bytes > super::MAX_PACK_BYTES || sha256::hex(&bytes) != digest {
-        return Err(
-            "The original publisher response size or SHA-256 does not match the pack.".into(),
-        );
+
+    pub(super) fn is_current(&self) -> bool {
+        std::fs::canonicalize(&self.declared_path).is_ok_and(|path| path == self.path)
+            && self.stamp.matches(&self.path, self.limit)
     }
-    Ok(response.clone())
+
+    pub(super) fn verify(&self) -> Result<&Value, String> {
+        if !self.is_current() {
+            return Err(
+                "The original publisher response changed. Reopen the pack and retry.".into(),
+            );
+        }
+        let bytes = super::read_stamped_file(&self.path, &self.stamp, self.limit)?;
+        if sha256::hex(&bytes) != self.digest {
+            return Err("The original publisher response SHA-256 does not match the pack.".into());
+        }
+        Ok(&self.metadata)
+    }
 }
 
 fn required_text<'a>(value: &'a Value, field: &str) -> Result<&'a str, String> {

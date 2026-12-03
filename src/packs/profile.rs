@@ -1,8 +1,8 @@
 //! Coordinate-distance profiles sampled from one selected native elevation grid.
 
-use super::{Dataset, Grid, GridCell, Layer, Pack, valid_coordinate};
+use super::{Dataset, Grid, GridCell, Kind, Layer, Pack, valid_coordinate};
 use crate::data::Body;
-use crate::experiment::{Coordinate, field, label};
+use crate::experiment::Coordinate;
 use crate::export::csv_text;
 use crate::geometry::Vec3;
 use std::fmt::Write as _;
@@ -11,7 +11,7 @@ const CSV_FORMAT: &str = "mantlume-terrain-profile-csv/1";
 pub(super) const SPHERICAL_RADIUS_SOURCE: &str = "https://nssdc.gsfc.nasa.gov/planetary/factsheet/";
 pub(super) const EARTH_RADIUS_M: f64 = 6_371_000.0;
 
-fn radius(body: Body) -> Option<f64> {
+pub(crate) fn radius(body: Body) -> Option<f64> {
     match body {
         Body::Earth => Some(EARTH_RADIUS_M),
         Body::Moon => Some(1_737_400.0),
@@ -20,9 +20,15 @@ fn radius(body: Body) -> Option<f64> {
     }
 }
 
-pub(crate) fn elevation_grid<'a>(pack: &Pack, layer: &'a Layer) -> Option<&'a Grid> {
-    let Dataset::Grid(grid) = &layer.dataset else {
-        return None;
+pub(crate) fn elevation_grid<'a>(
+    pack: &Pack,
+    layer: &'a Layer,
+) -> Result<Option<&'a Grid>, String> {
+    if layer.kind != Kind::Grid {
+        return Ok(None);
+    }
+    let Dataset::Grid(grid) = layer.dataset()? else {
+        return Ok(None);
     };
     let known = matches!(
         (
@@ -39,8 +45,10 @@ pub(crate) fn elevation_grid<'a>(pack: &Pack, layer: &'a Layer) -> Option<&'a Gr
         ) | (Body::Moon, "moon-relief-lola16", "1.0.0", "lola-elevation")
             | (Body::Mars, "mars-relief-mola16", "1.0.0", "mola-elevation")
     );
-    (grid.units == "m" && (known || grid.quantity.as_deref() == Some("surface-elevation")))
-        .then_some(grid)
+    Ok(
+        (grid.units == "m" && (known || grid.quantity.as_deref() == Some("surface-elevation")))
+            .then_some(grid),
+    )
 }
 
 pub(crate) struct Sample {
@@ -83,7 +91,7 @@ impl Profile {
     ) -> Result<Self, String> {
         let radius_m = radius(pack.body)
             .ok_or("Terrain sections use the Earth, Moon or Mars reference sphere.")?;
-        let grid = elevation_grid(pack, layer)
+        let grid = elevation_grid(pack, layer)?
             .ok_or("Choose a quantitative surface-elevation grid in metres.")?;
         if !valid_coordinate(start.lat, start.lon) || !valid_coordinate(finish.lat, finish.lon) {
             return Err(
@@ -125,7 +133,6 @@ impl Profile {
                 }
             })
             .collect();
-        let pin = pack.content_pin();
         Ok(Self {
             body: pack.body,
             pack: pack.id.clone(),
@@ -137,8 +144,8 @@ impl Profile {
             source_url: layer.source_url.clone(),
             source_product: layer.source_product.clone().unwrap_or_default(),
             license: layer.license.clone(),
-            manifest_sha256: label(pin, "manifest_sha256")?.into(),
-            layer_sha256: label(field(pin, "layers")?, &layer.id)?.into(),
+            manifest_sha256: pack.manifest_sha256().into(),
+            layer_sha256: layer.digest()?.into(),
             scale: layer.scale.clone(),
             radius_m,
             samples,

@@ -1,0 +1,15 @@
+{
+  "source": "Werner, Bultel and Rolf (2023), Table A1. The single differential bin uses the rounded 330 km2 Mare Imbrium count area. The count and production shape match the companion Neukum example.",
+  "area_km2": 330,
+  "chronology": {
+    "kind": "specified",
+    "source": "Werner, Bultel and Rolf (2023), section 4, doi:10.3847/psj/acdc16. Lunar production shape from Neukum, Ivanov and Hartmann (2001).",
+    "log_polynomial_without_intercept": [-3.557528, 0.781027, 1.021521, -0.156012, -0.444058, 0.019977, 0.086850, -0.005874, -0.006809, 0.000825, 0.0000554],
+    "exponential_scale": 2.9e-14,
+    "exponential_rate_ga_inverse": 6.71,
+    "linear_n1_per_ga": 0.00069
+  },
+  "bins": [
+    {"minimum_d_km": 0.2, "maximum_d_km": 1.0, "count": 256}
+  ]
+}

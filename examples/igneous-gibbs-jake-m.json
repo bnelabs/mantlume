@@ -1,0 +1,33 @@
+{
+  "format": "palikoi-igneous-gibbs/1",
+  "source": "NASA PDS APXS_RWP APA_401575435RWP00460042100_______P1 V1.1. https://pds-geosciences.wustl.edu/msl/msl-m-apxs-4_5-rdr-v1/mslapx_1xxx/data/sol00046/apa_401575435rwp00460042100_______p1.csv Jake_M-JM1. The dry scenario assumes Fe³⁺/Fe=0.15, omits Mn, P and the APXS excluded constituents, and prescribes P and T.",
+  "calibration": "holland-2018-ds634",
+  "calibration_sha256": "d757b08e6ff1e2225cc8ff8a633619588cbf9e61b7aab86daf90af482f9e4c44",
+  "bulk_wt_percent": {
+    "Al2O3": 16.09,
+    "CaO": 6.07,
+    "Cr2O3": 0.04,
+    "FeO": 9.47,
+    "K2O": 2.23,
+    "MgO": 3.61,
+    "Na2O": 7.11,
+    "SiO2": 50.7,
+    "TiO2": 0.49,
+    "H2O": 0,
+    "O": 0.15816616210121934
+  },
+  "waypoints": [
+    {
+      "pressure_gpa": 0.15,
+      "temperature_c": 1100
+    },
+    {
+      "pressure_gpa": 0.15,
+      "temperature_c": 1175
+    },
+    {
+      "pressure_gpa": 0.15,
+      "temperature_c": 1250
+    }
+  ]
+}

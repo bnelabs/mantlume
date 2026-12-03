@@ -1,0 +1,12 @@
+{
+  "source": "M0027A illustrative column. The 218.39 m contact agrees in PANGAEA.761245 and Browning et al. Table 2, https://doi.org/10.1130/GES00857.1. Composite depth approximates depth below seafloor. Undated ages at 135 m and above 209 m, lithologies, densities, lumped overburden and zero eustasy are assumptions. Paleowater depths follow the IODP setting and approximate Miller et al. section ranges.",
+  "water_density_kg_m3": 1025,
+  "mantle_density_kg_m3": 3300,
+  "layers": [
+    {"id":"overburden-to-m4.1-top","depth_top_m":0,"depth_bottom_m":135,"age_top_ma":0,"age_bottom_ma":12.7,"lithology":"sandstone","paleowater_depth_m":33.53,"paleowater_uncertainty_m":0,"eustatic_sea_level_m":0},
+    {"id":"m4.1","depth_top_m":135,"depth_bottom_m":209,"age_top_ma":12.7,"age_bottom_ma":13.0,"lithology":"shale","paleowater_depth_m":100,"paleowater_uncertainty_m":100,"eustatic_sea_level_m":0},
+    {"id":"m4.5","depth_top_m":209,"depth_bottom_m":218.39,"age_top_ma":13.2,"age_bottom_ma":13.5,"lithology":"shale","paleowater_depth_m":37.5,"paleowater_uncertainty_m":12.5,"eustatic_sea_level_m":0},
+    {"id":"m5","depth_top_m":218.39,"depth_bottom_m":225.45,"age_top_ma":13.6,"age_bottom_ma":13.7,"lithology":"shale","paleowater_depth_m":30,"paleowater_uncertainty_m":20,"eustatic_sea_level_m":0},
+    {"id":"m5.2","depth_top_m":225.45,"depth_bottom_m":236.15,"age_top_ma":14.8,"age_bottom_ma":15.0,"lithology":"sandstone","paleowater_depth_m":52.5,"paleowater_uncertainty_m":27.5,"eustatic_sea_level_m":0}
+  ]
+}

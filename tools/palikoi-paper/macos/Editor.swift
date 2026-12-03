@@ -540,10 +540,13 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
                 throw EditorError("Choose a layout of at most 8 MB.")
             }
             var incoming = try JSONDecoder().decode(Draft.self, from: Data(contentsOf: url))
+            let compatibleFormats = ["palikoi-manuscript/1", "mantlume-manuscript/1"]
             guard incoming.project_sha256 == draft.project_sha256,
-                  incoming.study_area_sha256 == draft.study_area_sha256, incoming.format == draft.format else {
+                  incoming.study_area_sha256 == draft.study_area_sha256,
+                  compatibleFormats.contains(incoming.format) else {
                 throw EditorError("This layout belongs to a different verified project.")
             }
+            incoming.format = draft.format
             for index in incoming.blocks.indices where incoming.blocks[index].kind == "attachment" {
                 let path = incoming.blocks[index].key
                 if !path.hasPrefix("/"), !path.isEmpty {

@@ -282,11 +282,11 @@ def verify(binary, archive, pack, output):
         topologies = compare_topology(binary, pack, features, model)
         api = check_api(binary, pack, directory, manifest)
     report = {
-        "format": "mantlume-plate-validation/1",
+        "format": "palikoi-plate-validation/1",
         "scope": "Numerical agreement between Palikoi and PyGPlates for one published model",
         "source": {"archive_sha256": ARCHIVE_SHA256, "dataset": DATA_URL, "publication": PAPER_URL},
         "manifest_sha256": checksum(manifest_path),
-        "mantlume_binary_sha256": checksum(binary),
+        "palikoi_binary_sha256": checksum(binary),
         "reference": f"PyGPlates {pygplates.__version__}",
         "anchor_plate_id": ANCHOR,
         "finite_rotations": points,

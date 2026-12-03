@@ -1,6 +1,8 @@
-use super::ffi::{NIL, Obj, Sel, allocation, class, register, release, selector, send, string};
+use super::ffi::{
+    NIL, Obj, Sel, allocation, class, register, release, rust_string, selector, send, string,
+};
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, OnceLock};
 
 type Completion = Box<dyn FnOnce(Result<Vec<u8>, String>) + Send>;
 
@@ -11,37 +13,62 @@ struct Transfer {
     oversized: bool,
 }
 
-static TRANSFERS: LazyLock<Mutex<HashMap<usize, Transfer>>> =
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+struct TaskKey {
+    session: usize,
+    identifier: usize,
+}
+
+static TRANSFERS: LazyLock<Mutex<HashMap<TaskKey, Transfer>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-extern "C" fn receive(_: Obj, _: Sel, _: Obj, task: Obj, data: Obj) {
-    let mut transfers = TRANSFERS.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(transfer) = transfers.get_mut(&(task as usize)) else {
-        return;
-    };
-    unsafe {
-        let length = send!(data, "length" => usize);
-        if length > transfer.limit.saturating_sub(transfer.bytes.len()) {
-            transfer.oversized = true;
-            drop(transfers);
-            send!(task, "cancel" => ());
-            return;
-        }
-        let bytes = send!(data, "bytes" => *const u8);
-        if length > 0 && !bytes.is_null() {
-            transfer
-                .bytes
-                .extend_from_slice(std::slice::from_raw_parts(bytes, length));
-        }
+fn key(session: Obj, task: Obj) -> TaskKey {
+    TaskKey {
+        session: session as usize,
+        identifier: unsafe { send!(task, "taskIdentifier" => usize) },
     }
 }
 
-extern "C" fn finish(_: Obj, _: Sel, _: Obj, task: Obj, error: Obj) {
-    let Some(transfer) = TRANSFERS
+extern "C" fn receive(_: Obj, _: Sel, session: Obj, task: Obj, data: Obj) {
+    let key = key(session, task);
+    let length = unsafe { send!(data, "length" => usize) };
+    let bytes = unsafe { send!(data, "bytes" => *const u8) };
+    let mut transfers = TRANSFERS.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(transfer) = transfers.get_mut(&key) else {
+        return;
+    };
+    if transfer.oversized {
+        return;
+    }
+    if length > transfer.limit.saturating_sub(transfer.bytes.len()) {
+        transfer.oversized = true;
+        drop(transfers);
+        unsafe {
+            send!(task, "cancel" => ());
+        }
+    } else if length > 0 && !bytes.is_null() {
+        transfer
+            .bytes
+            .extend_from_slice(unsafe { std::slice::from_raw_parts(bytes, length) });
+    }
+}
+
+fn failure(error: Obj) -> String {
+    unsafe {
+        let domain = rust_string(send!(error, "domain" => Obj));
+        let code = send!(error, "code" => isize);
+        let description = rust_string(send!(error, "localizedDescription" => Obj));
+        format!("The publisher request failed ({domain} {code}). {description}")
+    }
+}
+
+extern "C" fn finish(_: Obj, _: Sel, session: Obj, task: Obj, error: Obj) {
+    let key = key(session, task);
+    let transfer = TRANSFERS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .remove(&(task as usize))
-    else {
+        .remove(&key);
+    let Some(transfer) = transfer else {
         return;
     };
     let result = if transfer.oversized {
@@ -50,7 +77,7 @@ extern "C" fn finish(_: Obj, _: Sel, _: Obj, task: Obj, error: Obj) {
             transfer.limit
         ))
     } else if !error.is_null() {
-        Err("The publisher could not be reached or the request timed out.".into())
+        Err(failure(error))
     } else {
         let status = unsafe {
             let response = send!(task, "response" => Obj);
@@ -75,9 +102,9 @@ pub(super) struct Session(Obj);
 
 impl Session {
     pub(super) fn new(connections: usize, request_timeout: f64, resource_timeout: f64) -> Self {
-        let mut delegate_class = class(c"PalikoiHTTPDelegate");
-        if delegate_class.is_null() {
-            delegate_class = register(
+        static DELEGATE_CLASS: OnceLock<usize> = OnceLock::new();
+        let delegate_class = *DELEGATE_CLASS.get_or_init(|| {
+            register(
                 c"PalikoiHTTPDelegate",
                 class(c"NSObject"),
                 &[
@@ -92,8 +119,8 @@ impl Session {
                         c"v@:@@@",
                     ),
                 ],
-            );
-        }
+            ) as usize
+        }) as Obj;
         unsafe {
             let configuration =
                 send!(class(c"NSURLSessionConfiguration"), "ephemeralSessionConfiguration" => Obj);
@@ -134,8 +161,9 @@ impl Session {
             if task.is_null() {
                 return false;
             }
+            let key = key(self.0, task);
             TRANSFERS.lock().unwrap_or_else(|e| e.into_inner()).insert(
-                task as usize,
+                key,
                 Transfer {
                     done: Box::new(done),
                     bytes: Vec::new(),
@@ -165,6 +193,46 @@ mod tests {
     use crate::packs::public_data::{MAX_RESPONSE_BYTES, Response, product};
     use std::sync::mpsc;
     use std::time::Duration;
+
+    #[test]
+    fn cancelled_tasks_report_foundation_errors_without_network() {
+        let _pool = Pool::new();
+        let left = Session::new(1, 1.0, 1.0);
+        let right = Session::new(1, 1.0, 1.0);
+        let (sender, receiver) = mpsc::channel();
+        let request = unsafe {
+            let url = send!(class(c"NSURL"), "URLWithString:" => Obj, string("https://example.invalid") => Obj);
+            send!(class(c"NSURLRequest"), "requestWithURL:" => Obj, url => Obj)
+        };
+        for (index, session) in [&left, &right].into_iter().enumerate() {
+            unsafe {
+                // Fresh tasks start suspended. Cancelling them exercises Foundation's
+                // completion callbacks without opening a network connection.
+                let task = send!(session.0, "dataTaskWithRequest:" => Obj, request => Obj);
+                let sender = sender.clone();
+                TRANSFERS.lock().unwrap().insert(
+                    key(session.0, task),
+                    Transfer {
+                        done: Box::new(move |result| {
+                            let _ = sender.send((index, result));
+                        }),
+                        bytes: Vec::new(),
+                        limit: 1024,
+                        oversized: false,
+                    },
+                );
+                send!(task, "cancel" => ());
+            }
+        }
+        let mut completed = [false, false];
+        for _ in 0..2 {
+            let (index, result) = receiver.recv_timeout(Duration::from_secs(4)).unwrap();
+            let error = result.unwrap_err();
+            assert!(error.contains("NSURLErrorDomain -999"), "{error}");
+            completed[index] = true;
+        }
+        assert_eq!(completed, [true, true]);
+    }
 
     #[test]
     #[ignore = "requires the public Geoscience Australia and NASA PDS APIs"]

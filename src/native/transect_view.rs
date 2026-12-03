@@ -4,10 +4,10 @@ use super::ffi::{
 };
 use super::geological_time::ribbon;
 use super::metamorphic_view::{Action, ModePlot, PHASE_COLORS, mode_plot};
+use super::{modal, with_modal};
 use crate::experiment::{field, label, number};
 use crate::json::Value;
 use crate::timescale::{self, Rank};
-use std::cell::RefCell;
 
 const WIDTH: f64 = 852.0;
 const HEIGHT: f64 = 566.0;
@@ -30,9 +30,16 @@ struct Frame {
     retained: f64,
     fluid: f64,
     melt: f64,
+    energetics: Option<FrameEnergetics>,
     phases: String,
     status: String,
     waypoint: Option<String>,
+}
+
+struct FrameEnergetics {
+    cores_g_kg: f64,
+    temperature_after_c: f64,
+    residual_j_m2: f64,
 }
 
 impl Frame {
@@ -53,6 +60,16 @@ impl Frame {
             })
             .collect::<Result<Vec<_>, String>>()?
             .join("  ·  ");
+        let energetics = frame
+            .get("energy")
+            .map(|energy| {
+                Ok::<_, String>(FrameEnergetics {
+                    cores_g_kg: mass("total_sequestered_core_kg")?,
+                    temperature_after_c: number(energy, "parcel_temperature_after_source_c")?,
+                    residual_j_m2: number(energy, "residual_j_m2")?,
+                })
+            })
+            .transpose()?;
         Ok(Self {
             elapsed: number(frame, "elapsed_myr")?,
             age: number(frame, "age_ma")?,
@@ -62,6 +79,7 @@ impl Frame {
             retained: mass("total_retained_kg")?,
             fluid: mass("total_extracted_fluid_kg")?,
             melt: mass("total_extracted_melt_kg")?,
+            energetics,
             phases,
             status: label(frame, "equilibrium")?.into(),
             waypoint: frame
@@ -72,7 +90,7 @@ impl Frame {
     }
 }
 
-struct View {
+pub(super) struct View {
     subtitle: String,
     frames: Vec<Frame>,
     modes: ModePlot,
@@ -83,10 +101,6 @@ struct View {
     pressure: (f64, f64),
     temperature: (f64, f64),
     extracted_max: f64,
-}
-
-thread_local! {
-    static VIEW: RefCell<Option<View>> = const { RefCell::new(None) };
 }
 
 fn range(frames: &[Frame], key: fn(&Frame) -> f64, min_pad: f64) -> (f64, f64) {
@@ -115,10 +129,12 @@ fn plot_area(panel: Rect) -> Rect {
 
 impl View {
     fn time_fraction(&self, elapsed: f64) -> f64 {
-        let first = self.frames[0].elapsed;
-        let span = self.frames.last().expect("transect frames").elapsed - first;
+        let Some((first, last)) = self.frames.first().zip(self.frames.last()) else {
+            return 0.0;
+        };
+        let span = last.elapsed - first.elapsed;
         if span > 0.0 {
-            (elapsed - first) / span
+            (elapsed - first.elapsed) / span
         } else {
             0.0
         }
@@ -133,7 +149,7 @@ impl View {
         }
     }
 
-    fn refresh(&self) {
+    fn refresh(&self) -> impl FnOnce() + use<> {
         let f = &self.frames[self.selected];
         let context = timescale::chart().context(f.age);
         let breadcrumb = context
@@ -153,7 +169,7 @@ impl View {
                 unit.younger.display()
             )
         });
-        let details = format!(
+        let mut details = format!(
             "Step {} of {} · {:.2} Ma · {:.2} Myr elapsed · {}{point}\n{breadcrumb}{intervals}\n\n{:.1} °C · {:.4} GPa · {:.2} km depth\nRetained {:.2} g/kg · Cumulative fluid {:.2} g/kg · Cumulative melt {:.2} g/kg after extraction\nPhases before extraction · {}",
             self.selected + 1,
             self.frames.len(),
@@ -168,18 +184,27 @@ impl View {
             f.melt,
             f.phases,
         );
-        unsafe {
-            send!(self.slider, "setDoubleValue:" => (), self.selected as f64 => f64);
-            send!(self.details, "setString:" => (), string(&details) => Obj);
-            send!(self.chart, "setNeedsDisplay:" => (), true => bool);
+        if let Some(energy) = &f.energetics {
+            details.push_str(&format!(
+                "\n\nSequestered garnet cores {:.2} g/kg · After heat exchange {:.1} °C · Energy residual {:.3e} J/m²",
+                energy.cores_g_kg, energy.temperature_after_c, energy.residual_j_m2,
+            ));
+        }
+        let (slider, details_view, chart) = (self.slider, self.details, self.chart);
+        let selected = self.selected as f64;
+        move || unsafe {
+            send!(slider, "setDoubleValue:" => (), selected => f64);
+            send!(details_view, "setString:" => (), string(&details) => Obj);
+            send!(chart, "setNeedsDisplay:" => (), true => bool);
         }
     }
 
     fn draw(&self, p: &Painter) {
         let chart = timescale::chart();
         let f = &self.frames[self.selected];
-        let first = &self.frames[0];
-        let last = self.frames.last().expect("transect frames");
+        let Some((first, last)) = self.frames.first().zip(self.frames.last()) else {
+            return;
+        };
         p.rounded(
             Rect::new(0.0, 0.0, CHART_WIDTH, CHART_HEIGHT),
             10.0,
@@ -434,12 +459,12 @@ impl View {
         );
     }
 
-    fn choose_at(&mut self, pointer: Point) {
+    fn step_at(&self, pointer: Point) -> Option<usize> {
         let pt = plot_area(panel(0));
         let time_plot = [time_ribbon(), plot_area(panel(1)), plot_area(panel(2))]
             .into_iter()
             .find(|rect| rect.contains(pointer));
-        let index = if pt.contains(pointer) {
+        if pt.contains(pointer) {
             self.frames
                 .iter()
                 .enumerate()
@@ -463,20 +488,12 @@ impl View {
                 .map(|(index, _)| index)
         } else {
             None
-        };
-        if let Some(index) = index {
-            self.selected = index;
-            self.refresh();
         }
     }
 }
 
 extern "C" fn draw(_: Obj, _: Sel, _: Rect) {
-    VIEW.with_borrow(|view| {
-        if let Some(view) = view {
-            view.draw(&Painter::current());
-        }
-    });
+    with_modal(|views| views.transect.read(|view| view.draw(&Painter::current())));
 }
 
 extern "C" fn point(view: Obj, _: Sel, event: Obj) {
@@ -484,48 +501,51 @@ extern "C" fn point(view: Obj, _: Sel, event: Obj) {
         let in_window = send!(event, "locationInWindow" => Point);
         send!(view, "convertPoint:fromView:" => Point, in_window => Point, NIL => Obj)
     };
-    VIEW.with_borrow_mut(|view| {
-        if let Some(view) = view {
-            view.choose_at(local);
-        }
+    let refresh = with_modal(|views| {
+        views
+            .transect
+            .update(|view| {
+                view.selected = view.step_at(local)?;
+                Some(view.refresh())
+            })
+            .flatten()
     });
+    if let Some(refresh) = refresh {
+        refresh();
+    }
 }
 
 extern "C" fn scrub(_: Obj, _: Sel, sender: Obj) {
     let position = unsafe { send!(sender, "doubleValue" => f64) };
-    VIEW.with_borrow_mut(|view| {
-        if let Some(view) = view {
+    let refresh = with_modal(|views| {
+        views.transect.update(|view| {
             view.selected = (position.round() as usize).min(view.frames.len() - 1);
-            view.refresh();
-        }
+            view.refresh()
+        })
     });
-}
-
-fn end(code: isize) {
-    unsafe {
-        let app = send!(class(c"NSApplication"), "sharedApplication" => Obj);
-        send!(app, "stopModalWithCode:" => (), code => isize);
+    if let Some(refresh) = refresh {
+        refresh();
     }
-}
-
-extern "C" fn close(_: Obj, _: Sel, _: Obj) -> bool {
-    end(0);
-    false
 }
 
 extern "C" fn button(_: Obj, _: Sel, sender: Obj) {
     let tag = unsafe { send!(sender, "tag" => isize) };
     match tag {
-        -1 | 1 => VIEW.with_borrow_mut(|view| {
-            if let Some(view) = view {
-                view.selected = view
-                    .selected
-                    .saturating_add_signed(tag)
-                    .min(view.frames.len() - 1);
-                view.refresh();
+        -1 | 1 => {
+            let refresh = with_modal(|views| {
+                views.transect.update(|view| {
+                    view.selected = view
+                        .selected
+                        .saturating_add_signed(tag)
+                        .min(view.frames.len() - 1);
+                    view.refresh()
+                })
+            });
+            if let Some(refresh) = refresh {
+                refresh();
             }
-        }),
-        tag => end(tag),
+        }
+        tag => modal::stop(tag),
     }
 }
 
@@ -568,7 +588,7 @@ pub(super) fn show(
                 ),
                 (
                     selector("windowShouldClose:\0"),
-                    close as *const (),
+                    modal::close as *const (),
                     c"B@:@",
                 ),
             ],
@@ -644,30 +664,30 @@ pub(super) fn show(
             details,
             slider,
         };
-        state.refresh();
-        VIEW.with_borrow_mut(|view| *view = Some(state));
-        send!(window, "center" => ());
-        send!(window, "makeKeyAndOrderFront:" => (), NIL => Obj);
-        send!(window, "makeFirstResponder:" => bool, slider => Obj);
-        let response = send!(app, "runModalForWindow:" => isize, window => Obj);
+        state.refresh()();
+        let outcome = with_modal(|views| {
+            views.transect.present(state, || {
+                send!(window, "center" => ());
+                send!(window, "makeKeyAndOrderFront:" => (), NIL => Obj);
+                send!(window, "makeFirstResponder:" => bool, slider => Obj);
+                send!(app, "runModalForWindow:" => isize, window => Obj)
+            })
+        });
         send!(window, "orderOut:" => (), NIL => Obj);
         send!(window, "setDelegate:" => (), NIL => Obj);
         if !parent.is_null() {
             send!(parent, "makeKeyAndOrderFront:" => (), NIL => Obj);
         }
-        let step = VIEW
-            .with_borrow_mut(Option::take)
-            .expect("transect view state")
-            .selected;
         for object in [details, scroll, slider, chart, window] {
             release(object);
         }
+        let (response, state) = outcome?;
         let action = match response {
             2 => Action::Site,
             3 => Action::Save,
             _ => Action::Done,
         };
-        (action, step)
+        (action, state.selected)
     };
     Ok(result)
 }

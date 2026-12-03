@@ -1,0 +1,16 @@
+{
+  "samples": [
+    {"id":"Test sample A","source":"Synthetic detrital observations","measurements":[
+      {"id":"A1","age_ma":400,"uncertainty_2sigma_ma":12},
+      {"id":"A2","age_ma":420,"uncertainty_2sigma_ma":12},
+      {"id":"A3","age_ma":460,"uncertainty_2sigma_ma":16},
+      {"id":"A4","age_ma":1000,"uncertainty_2sigma_ma":20}
+    ]},
+    {"id":"Test sample B","source":"Synthetic detrital observations shifted by 50 Ma","measurements":[
+      {"id":"B1","age_ma":450,"uncertainty_2sigma_ma":12},
+      {"id":"B2","age_ma":470,"uncertainty_2sigma_ma":12},
+      {"id":"B3","age_ma":510,"uncertainty_2sigma_ma":16},
+      {"id":"B4","age_ma":1050,"uncertainty_2sigma_ma":20}
+    ]}
+  ]
+}

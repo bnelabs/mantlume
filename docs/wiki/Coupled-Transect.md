@@ -23,7 +23,38 @@ Forshaw and Pattison chose 0.75 GPa and 620 °C for comparison of G2's measured 
 
 `column-backward-euler-upwind/v1` advances `C(∂T/∂t + v ∂T/∂z) = k ∂²T/∂z² + A(z)`, where `C` is volumetric heat capacity, `k` is conductivity, and `v` is the interval's prescribed parcel velocity applied throughout the vertical column, positive downward. The initial profile is the steady conductive solution with the stated heat source and fixed boundaries. The solver uses centered diffusion, upwind advection and backward Euler time steps, and linearly samples the column at the parcel depth. The one-dimensional model has fixed layer geometry. It neglects lateral heat flow, latent heat and heat carried away by extracted phases. [Regional metamorphic heat transport](https://doi.org/10.1093/petrology/25.4.894)
 
+The portable `column-backward-euler-upwind/v2` uses the same heat equation with deterministic evaluation of its exponential terms. It remains the default for newly calculated coupled paths. [Portable model arithmetic](Methods.md#model-versions-for-reproducible-calculations)
+
 Each frame minimizes Gibbs energy on the retained rock at the calculated P–T, within the existing 0.20–1.00 GPa and 420–720 °C metapelite domain. For a phase with escape coefficient `r` the removed fraction of its mass is `1 − exp(−r Δt)`. Rates are 0.045 Myr⁻¹ for free H₂O and 0.18 Myr⁻¹ for silicate liquid. These rates parameterize drainage. The ledger subtracts each phase's removed components, including melt-borne H₂O and iron's excess-oxygen basis component. The next equilibrium normalizes the remaining masses for the solve. The ledger uses kg per initial kg of modeled wet bulk, and phase modes are relative to the wet parcel mass before removal. [Equilibrium calibration and phases](Methods.md#user-supplied-whole-rock-equilibrium)
+
+## Optional heat exchange and garnet fractionation
+
+Set `coupled_model` in the project setup's `experiment` to `burial-column-equilibrium-extraction/v3` to track the heat budget and sequestered cores. The portable v2 equilibrium solver supplies the phase amounts. The following settings activate reaction heat, transport of extracted enthalpy relative to a prescribed receiver, and 50% garnet-core isolation. The value and receiver temperature are scenario inputs. The setup retains the source locations, units and vertical reference of the original transect.
+
+```json
+{
+  "coupled_model": "burial-column-equilibrium-extraction/v3",
+  "thermal_coupling": {
+    "reaction_heat": true,
+    "extraction_sink_temperature_c": 420,
+    "initial_parcel_kg_m2": 100000,
+    "source": "Sensitivity control with prescribed parcel loading and receiver temperature."
+  },
+  "fractionation": {
+    "phases": ["g"],
+    "isolation_fraction": 0.5,
+    "mode": "prograde-growth-only"
+  }
+}
+```
+
+The two input blocks are optional. In `thermal_coupling`, `reaction_heat` defaults to false. An `extraction_sink_temperature_c` inside the calibration activates the extracted-fluid and melt terms. `initial_parcel_kg_m2` is the mass of the initial wet parcel per square metre. It sets the strength of the temperature feedback without changing the chemical inventory. The calculation assumes fixed volumetric heat capacity and applies the energy pulse at the nearest interior column node.
+
+The solver computes each active pseudocompound's molar enthalpy with `H = G − T(∂G/∂T)ₚ` using kelvin and the analytic derivatives of the calibrated Gibbs coefficients. Standard-state and excess contributions are included. Configurational activities and other terms proportional to absolute temperature cancel. Reaction heat uses the change from the surviving matrix assemblage of the previous frame to the newly equilibrated assemblage, both evaluated at the new P–T. Extracted heat uses the enthalpy of the removed compositions relative to the same compositions at the receiver temperature and extraction pressure.
+
+`column-backward-euler-upwind-enthalpy/v2` first solves conductive, advective and radiogenic heat transport over the interval. It samples the arriving parcel's temperature, equilibrates the phases, then deposits the reaction and extraction energy in the column. The reported `temperature_c` is the temperature used for equilibrium. `parcel_temperature_after_source_c` records the temperature after the energy pulse for the next interval. The heat ledger reports storage change, boundary fluxes, radiogenic input, reaction and extraction terms, and the signed residual in J/m² and equivalent °C for one cell. Temperature paths agree bit for bit with portable v2 when both models use the same thermal inputs and the heat source terms are zero.
+
+At a warming frame, positive garnet growth is the current garnet mass minus the garnet remaining in the reactive matrix after the previous frame. The isolation fraction transfers that share of the growth, using the modeled garnet composition, to a conserved oxide ledger. The initial assemblage and cooling frames set the available matrix garnet for later comparisons. Cores remain in the total mass balance through all later frames. The v3 ledger checks that retained matrix, isolated cores, extracted fluid and extracted melt sum to 1 kg per initial kg. The derivative calibration digest, heat-method identifier and unreported energy uncertainty travel with the results. [CSV fields and replay compatibility](Compatibility.md) · [Study sensitivity receipts](Study-Workspace.md)
 
 ## Results
 
@@ -35,6 +66,25 @@ Each frame minimizes Gibbs energy on the retained rock at the calculated P–T, 
 Both projects reach maximum overburden of 0.75815 GPa at 20 Myr and peak temperature at 35 Myr, during decompression. The reference changes from a chlorite-, epidote- and mica-bearing assemblage to a biotite–staurolite assemblage before chlorite returns during cooling. At the thermal peak it yields 4.98 solid vol% staurolite and 33.00 solid vol% plagioclase. JFW-26's published modes are 26.20 ± 3 and 22.80 ± 3 vol%, respectively. Garnet is observed and absent in the peak-temperature frame. The thermal scenario matches the approximate G2 comparison conditions with substantial phase-mode discrepancies. [Measured modes and closed-path comparisons](Whetstone-Lake.md) · [Study Fig. 12 and G2 discussion](https://doi.org/10.1093/petrology/egad071)
 
 The warmer scenario raises the basal boundary to 1180 °C with the same chemistry, depths and rates. It first resolves melt at 30 Myr and reaches 7.08 wt% melt before extraction at 32 Myr. This verifies the changing component inventory with both removal streams active. It is a thermal sensitivity case for the measured bulk. [Machine-readable verification](https://github.com/bnelabs/palikoi/releases/download/v0.5.0/coupled-verification.json)
+
+### G2 heat and garnet sensitivity
+
+Use the reference G2 setup and the optional inputs above. Run the portable column once with the archived assumptions, then enable the heat and fractionation blocks independently and together. The fine case halves both maximum time steps. The mineral modes are modeled wt% of the reactive wet bulk at the peak-temperature frame before that frame's removal. Core mass is the cumulative value at the end of exhumation.
+
+| Case | Peak T (°C) | Staurolite (wt%) | Garnet (wt%) | Sillimanite (wt%) | Sequestered cores (g/kg initial bulk) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Portable reference | 620.515 | 6.451 | 0 | 0 | 0 |
+| Heat exchange only | 620.497 | 6.451 | 0 | 0 | 0 |
+| Garnet isolation only | 620.515 | 6.274 | 0 | 0 | 4.517 |
+| Both | 620.497 | 6.277 | 0 | 0 | 4.427 |
+| Both with half steps | 620.721 | 6.250 | 0 | 0 | 5.128 |
+| Both with quarter steps | 620.844 | 6.252 | 0 | 0 | 5.185 |
+
+In the combined case the maximum component residual was `4.597017211338539e-17 kg/kg`. The maximum absolute energy residual was `1.089228903874755 J/m²` or `7.780206456248249e-10 °C` for one column cell. The half-step residuals were `1.0560129160008813e-16 kg/kg` and `0.8151081064715981 J/m²`. Halving the steps changed the peak by +0.2234 °C. The temperature shift from enabling both terms at the original steps was −0.0180 °C. The sensitivity of the isolated mass to sampling remains visible. [West Buchan comparison](Buchan-Transect.md#heat-and-garnet-sensitivity)
+
+The quarter-step replay uses 0.0625 Myr thermal steps and 0.25 Myr equilibrium steps, with the same 96-cell column. Peak staurolite is 4.82 solid vol% against 26.2 ± 3 vol% measured. The maximum absolute energy residual is 0.855 J/m². The largest refinements in peak temperature exceed the temperature shift from enabling the heat terms at the original resolution. [Whetstone field comparisons](Whetstone-Lake.md)
+
+The warmer boundary case with both options enabled reached 713.525 °C and exercised both extraction heat terms. The largest per-step heat losses were `5.653187294205812e7 J/m²` to fluid and `5.513019202276723e8 J/m²` to melt. The maximum absolute energy residual was `1.2566592395305634 J/m²` and the maximum component residual was `2.0729945537922845e-16 kg/kg`.
 
 ## Analytical and numerical checks
 

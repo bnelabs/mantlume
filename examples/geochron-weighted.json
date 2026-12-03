@@ -1,0 +1,10 @@
+{
+  "source": "Synthetic analytical control, ages in Ma",
+  "outlier_method": "iterative-2sigma",
+  "measurements": [
+    {"id":"a","age_ma":100,"uncertainty_2sigma_ma":2},
+    {"id":"b","age_ma":101,"uncertainty_2sigma_ma":2},
+    {"id":"c","age_ma":140,"uncertainty_2sigma_ma":2},
+    {"id":"d","age_ma":99}
+  ]
+}

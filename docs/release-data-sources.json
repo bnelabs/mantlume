@@ -200,6 +200,21 @@
       }
     },
     {
+      "id": "dabax-waasmaier-kirfel-neutral",
+      "citation": "Waasmaier and Kirfel (1995), New analytical scattering-factor functions for free atoms and ions, ESRF DABAX",
+      "terms": "MIT notice in the pinned DABAX archive",
+      "status": "publisher-terms",
+      "distribution_notes": "The bundled table retains 98 neutral-atom rows from f0_WaasKirf.dat in the original coefficient order. The upstream file has SHA-256 8294958f03aad421c9e65e6fdd0cc943f6f7a13d0d09d6f3f74fd894b5ead1e7. Carry the DABAX notice and the authors' credit.",
+      "references": [
+        "https://journals.iucr.org/paper?cnor=sh0059",
+        "https://raw.githubusercontent.com/oasys-kit/DabaxFiles/82de24d6347fea370671e2deace7ae310f940b00/f0_WaasKirf.dat",
+        "https://github.com/oasys-kit/DabaxFiles/blob/82de24d6347fea370671e2deace7ae310f940b00/LICENSE"
+      ],
+      "files_sha256": {
+        "assets/waasmaier-kirfel-neutral.txt": "8ab6f8895830fad97236270ca973b9c9a955bffb81281ba9a97d389820faea14"
+      }
+    },
+    {
       "id": "glen-roy-field",
       "citation": "British Geological Survey Leven Schist Formation feature and University of Glasgow observations",
       "terms": "BGS product attribution and cited numerical observations",
@@ -251,18 +266,73 @@
       "release_preview": "External input supplied by the user. Palikoi verifies the exact SHA-256 before use."
     },
     {
-      "id": "wang-16lzwx2-observations",
-      "citation": "Wang et al. (2019), measured capsule observations, Tables 1–4",
-      "terms": "Cited numerical transcription from the publisher article",
+      "id": "metabasite-live-calibration",
+      "citation": "MAGEMin 2.1.0 mb (Holland and Powell tc_ds62 and Green et al. 2016)",
+      "terms": "MAGEMin preparation software is GPL-3.0, calibration data have source-specific terms",
       "status": "review",
-      "distribution_notes": "Record the reuse basis for the transcribed observations independently of the preparation-tool licence.",
+      "distribution_notes": "Generate this local calibration from the pinned reference sampler. The complete fitted phase library is an optional user-prepared input.",
       "references": [
-        "https://doi.org/10.1029/2019JB018392"
+        "https://github.com/ComputationalThermodynamics/MAGEMin/tree/129845602aa559731b6b0146e4581bd0e75a2642",
+        "https://doi.org/10.1111/jmg.12211"
       ],
       "files_sha256": {
-        "tests/fixtures/16lzwx2-wang.json": "9cfc8f325531f5ec291442f1d159cd69316c99814df37253b880c1f7f1e6f662"
+        "assets/metabasite-live-gibbs.json": "3ed1c0a9b17a22b2ed781aa64a08b92acb07833428884a0bb57285d12907439d"
       },
-      "release_preview": "External input supplied by the user. Palikoi verifies the exact SHA-256 before use."
+      "optional_research": true,
+      "release_preview": "Optional generated local reference input."
+    },
+    {
+      "id": "igneous-hb-corrected-live-calibration",
+      "citation": "MAGEMin v1.3.4 ig source (tc_ds634), with the Ti-tschermakite activity term from MAGEMin v1.4.9",
+      "terms": "MAGEMin preparation software is GPL-3.0, calibration data have source-specific terms",
+      "status": "review",
+      "distribution_notes": "Generate this optional, separately pinned calibration locally. It retains the legacy standard states, oxide basis, and melt model and uses the corrected hornblende activity term.",
+      "references": [
+        "https://github.com/ComputationalThermodynamics/MAGEMin/tree/e94ed19832c13ebf2795c0cd6e1bcdd80ade1434",
+        "https://github.com/ComputationalThermodynamics/MAGEMin/blob/ca78d9cd1320c7de4771db0b0fbe91e398cfa2c5/src/TC_database/objective_functions.c#L7375"
+      ],
+      "files_sha256": {
+        "assets/igneous-hb-corrected-gibbs.json": "36c59304f10ee0dcd0f28f85e742b7effd2416aa1a925848a8a86ee647722fdd"
+      },
+      "optional_research": true,
+      "release_preview": "Optional generated local reference input."
+    },
+    {
+      "id": "igneous-live-calibration",
+      "citation": "MAGEMin v1.3.4 ig source (Holland and Powell tc_ds634 and Holland, Green and Powell 2018)",
+      "terms": "MAGEMin preparation software is GPL-3.0, calibration data have source-specific terms",
+      "status": "review",
+      "distribution_notes": "Generate this local calibration from the pinned legacy source. The complete fitted phase library is an optional user-prepared input.",
+      "references": [
+        "https://github.com/ComputationalThermodynamics/MAGEMin/tree/e94ed19832c13ebf2795c0cd6e1bcdd80ade1434",
+        "https://doi.org/10.1093/petrology/egy048"
+      ],
+      "files_sha256": {
+        "assets/igneous-live-gibbs.json": "d757b08e6ff1e2225cc8ff8a633619588cbf9e61b7aab86daf90af482f9e4c44"
+      },
+      "optional_research": true,
+      "release_preview": "Optional generated local reference input."
+    },
+    {
+      "id": "wang-16lzwx2-observations",
+      "citation": "Wang, Zhang, Rushmer, Adam, Turner and Xu (2019), measured 16LZWX2 capsule observations, Tables 1–4",
+      "terms": "CC BY 4.0 for the authors' Figshare Tables 1–4 deposit",
+      "status": "confirmed",
+      "distribution_notes": "Palikoi transcribes the selected bulk, capsule modes, and glass and mineral measurements with their uncertainties. The v2 transcription corrects the R2055 clinopyroxene P2O5 standard deviation to 0.01 wt% (deposited Table 4, Sheet1 cell M18). The held-out model inputs and grid digest stay pinned to their published editions.",
+      "references": [
+        "https://doi.org/10.1029/2019JB018392",
+        "https://doi.org/10.6084/m9.figshare.10381931.v1",
+        "https://creativecommons.org/licenses/by/4.0/"
+      ],
+      "source_tables_sha256": {
+        "Table 1.xlsx": "f04d23a9db536982fada51e6a2739125e17c7a13f2a65e758246988fc76f24e2",
+        "Table 2.xlsx": "283a0071c2e1cf3c409f86d0e665c717e5ad6f33c62f45001fe786e0263586ea",
+        "Table 3.xlsx": "ccb145262781f683d9b9d1eeab6b6ca3ed0478f8c903d38a53c913ba78c537f5",
+        "Table 4.xlsx": "17ab07fe07c84814662c5fe4081f046b7295e1932277bbb3d97640e03c7b6ccc"
+      },
+      "files_sha256": {
+        "tests/fixtures/16lzwx2-wang.json": "fa6a1124cba615bff0bf476cb4619d4f9dc5890fb19de4b2b19b71bba4277d23"
+      }
     },
     {
       "id": "openalex-literature-screen-2026-12",
@@ -279,7 +349,7 @@
         "https://support.datacite.org/docs/contributing-citations-and-references"
       ],
       "files_sha256": {
-        "assets/geology-literature-screen-2026-12.json": "b3ad474c5eff06a7979ab1ca3461ad8023f1631c556864c25582b8fef596d447"
+        "assets/geology-literature-screen-2026-12.json": "402887ce42bef038dafdcf31c36c9029f0a347184442cff55e9764deea3ebebc"
       }
     },
     {

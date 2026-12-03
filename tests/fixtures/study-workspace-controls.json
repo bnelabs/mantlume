@@ -10,14 +10,22 @@
     "baseline_peak_temperature_c": 541.786561440783,
     "baseline_water_g_per_100g_dry": 1.5,
     "sensitivity_water_g_per_100g_dry": 0.75,
-    "nearest_tested_heat_flow_m": 152380.295
+    "nearest_tested_heat_flow_m": 152380.295,
+    "additional_sensitivities": [
+      {"input": "fe3_fraction", "section": "conditions", "baseline": 0.22689014604105995, "proposed": 0.16},
+      {"input": "fluid_rate_per_myr", "section": "extraction", "baseline": 0.045, "proposed": 0.02},
+      {"input": "melt_rate_per_myr", "section": "extraction", "baseline": 0.18, "proposed": 0.10},
+      {"input": "base_temperature_c", "section": "thermal_column", "baseline": 925, "proposed": 950}
+    ]
   },
   "dorset": {
     "site": {"latitude": 50.633331, "longitude": -2.35},
     "collection": "col:1612",
     "survey_unit": "WWAK",
     "overlap_ma": {"older_ma": 154.8, "younger_ma": 149.2},
-    "occurrences": 10
+    "occurrences": 10,
+    "scenario": {"older_ma": 156, "younger_ma": 152},
+    "scenario_overlap_span_ma": 2.8
   },
   "balfour": {
     "site": {"latitude": 56.1667, "longitude": -3.25},
@@ -25,6 +33,10 @@
     "heat_flow_mw_m2": 36.3,
     "uncertainty_mw_m2": 0.9,
     "workbook_row": 5031,
-    "workbook_sha256": "2e9ceca59d2927fe7f984698b05249e5778f629d73fe5e397c1bc710cee3222d"
+    "workbook_sha256": "2e9ceca59d2927fe7f984698b05249e5778f629d73fe5e397c1bc710cee3222d",
+    "scenario": {"conductivity_w_m_k": 3.0, "surface_temperature_c": 10, "depths_m": [0, 1000, 2000]},
+    "gradient_k_per_km": 12.1,
+    "scenario_temperature_c": [10, 22.1, 34.2],
+    "scenario_flux_uncertainty_c": [0, 0.3, 0.6]
   }
 }

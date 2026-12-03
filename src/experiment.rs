@@ -133,7 +133,7 @@ pub(crate) fn mapped_unit(
         &["pack", "version", "layer", "feature_id", "unit_code"],
     )?;
     let reference = Reference::resolve(entry, installed, body)?;
-    let Dataset::Vector(vector) = &reference.layer.dataset else {
+    let Dataset::Vector(vector) = reference.layer.dataset()? else {
         return Err("The formation binding needs a geological polygon layer.".into());
     };
     if vector.kind != packs::Kind::Areas {
@@ -156,7 +156,7 @@ pub(crate) fn mapped_unit(
         ("name", label(attributes, "label")?.into()),
         ("code", unit_code.into()),
         ("feature_id", f64::from(feature_id).into()),
-        ("source", reference.provenance()),
+        ("source", reference.provenance()?),
         ("record", record),
     ]))
 }
@@ -193,24 +193,20 @@ impl<'a> Reference<'a> {
                     body.name()
                 )
             })?;
-        let layer = pack
-            .layers
-            .iter()
-            .find(|layer| layer.id == name)
-            .ok_or_else(|| format!("Pack {id} has no layer {name}."))?;
+        let layer = pack.layer(name)?;
         Ok(Self { pack, layer })
     }
 
-    pub(crate) fn provenance(&self) -> Value {
-        Value::object([
+    pub(crate) fn provenance(&self) -> Result<Value, String> {
+        Ok(Value::object([
             ("pack", self.pack.id.as_str().into()),
             ("version", self.pack.version.as_str().into()),
-            ("layer", self.layer.metadata()),
-        ])
+            ("layer", self.layer.metadata()?),
+        ]))
     }
 
     pub(crate) fn elevation(&self, coordinate: Coordinate, datum: &str) -> Result<f64, String> {
-        let Dataset::Grid(grid) = &self.layer.dataset else {
+        let Dataset::Grid(grid) = self.layer.dataset()? else {
             return Err("Terrain needs a quantitative surface-elevation grid.".into());
         };
         let legacy_etopo = self.pack.id == "earth-relief-etopo2"
@@ -248,13 +244,10 @@ fn observation(
     let dataset = Reference::resolve(entry, installed, body)?;
     Ok(Value::object([
         ("purpose", label(entry, "purpose")?.into()),
-        ("source", dataset.provenance()),
+        ("source", dataset.provenance()?),
         (
             "observation",
-            dataset
-                .layer
-                .at_with_math(site.lat, site.lon, math)
-                .unwrap_or(Value::Null),
+            dataset.layer.at_with_math(site.lat, site.lon, math)?,
         ),
     ]))
 }
@@ -327,7 +320,7 @@ fn geothermal(
             (
                 elevation - parcel,
                 Value::object([
-                    ("source", surface.provenance()),
+                    ("source", surface.provenance()?),
                     ("surface_elevation_m", elevation.into()),
                     ("parcel_elevation_m", parcel.into()),
                     ("datum", datum.into()),
@@ -382,6 +375,7 @@ pub(crate) fn replay_with_math<'a>(
         crate::mars_norm::FORMAT => crate::mars_norm::run(request, &installed),
         crate::toluca_mixing::FORMAT => crate::toluca_mixing::run(request),
         crate::metabasite::FORMAT => crate::metabasite::run(request, &installed),
+        crate::gibbs::MB | crate::gibbs::IG => crate::gibbs::run(request),
         coupled::FORMAT => coupled::run(
             request,
             &installed,
@@ -481,11 +475,9 @@ fn run_case(
     };
     let result =
         science::simulate_thermal(input, temperature, frames).map_err(|e| e.to_string())?;
-    let initial = result.points[0];
-    let end = result
-        .points
-        .last()
-        .expect("an experiment case has two or more output points");
+    let [initial, .., end] = result.points.as_slice() else {
+        return Err("The calculated case needs initial and final output points.".into());
+    };
     let phase_change = if end.dissolved > 1e-12 {
         "dissolution"
     } else if end.dissolved < -1e-12 {
@@ -523,7 +515,7 @@ fn run_case(
                 ("mineral", "calcite".into()),
                 ("net_dissolution_molkg", end.dissolved.into()),
                 ("final_calcite_molkg", end.remaining_calcite.into()),
-                ("initial_saturation_index", saturation(&initial)),
+                ("initial_saturation_index", saturation(initial)),
                 ("final_saturation_index", saturation(end)),
                 ("maximum_speciation_residual_molkg", molal_residual.into()),
                 (

@@ -1,0 +1,23 @@
+{
+  "fossils": {
+    "pack_id": "pbdb-dorset",
+    "version": "1.0.0",
+    "manifest_sha256": "c19d658c3012aa32ba82147d37d04ddcfeb5c4893e6a49711ac890c2a02ea5a8"
+  },
+  "plate_model": {
+    "pack_id": "earth-zahirovic-2022",
+    "version": "1.0.0",
+    "manifest_sha256": "7bfe2cd5ec460a10bd2866545bc654c50aa8e34644b39f0f1bbd2acc2502d0c7"
+  },
+  "layer": "pbdb-fossil-collections",
+  "assignments": [
+    {
+      "collection_id": "col:1612",
+      "plate_id": 315,
+      "source": "England-Brabant (Avalonia), EarthByte 3.0 present-day static plate polygon. https://doi.org/10.5281/zenodo.14188878"
+    }
+  ],
+  "quorum": 0.5,
+  "trials": 100,
+  "seed": 215
+}

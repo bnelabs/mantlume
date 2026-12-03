@@ -1,25 +1,25 @@
 //! Gibbs minimization by revised simplex and adaptive solid-solution searches.
 
-use super::thermo::{Calibration, Composition, N, OXIDES, Proportions, State, dot};
+use super::thermo::{Calibration, Composition, N, Proportions, State, dot};
 
 const ARTIFICIAL_COST: f64 = 100_000.0;
 const PIVOT_TOLERANCE: f64 = 1e-10;
 const SIMPLEX_TOLERANCE: f64 = 2e-7; // kJ/kg of a pseudocompound
 const SEARCH_TOLERANCE: f64 = 0.003; // kJ/kg of a pseudocompound
 const MAX_REFINEMENTS: usize = 24;
-pub(super) const BALANCE_TOLERANCE: f64 = 2e-8; // bulk mass fraction
+pub(crate) const BALANCE_TOLERANCE: f64 = 2e-8; // bulk mass fraction
 
 #[derive(Clone)]
-struct Column {
+struct Column<const M: usize> {
     phase: usize,
     p: Proportions,
-    composition: Composition,
+    composition: Composition<M>,
     gibbs: f64,
     kg_per_mol: f64,
 }
 
-impl Column {
-    fn new(phase: usize, state: &State<'_>, p: Proportions) -> Option<Self> {
+impl<const M: usize> Column<M> {
+    fn new(phase: usize, state: &State<'_, M>, p: Proportions) -> Option<Self> {
         let mut oxide_mass = state.phase.composition(&p);
         if oxide_mass.iter().any(|value| *value < -1e-10) {
             return None;
@@ -39,12 +39,12 @@ impl Column {
     }
 }
 
-struct Simplex {
-    basis: [usize; N],
-    inverse: [Composition; N],
+struct Simplex<const M: usize> {
+    basis: [usize; M],
+    inverse: [Composition<M>; M],
 }
 
-impl Simplex {
+impl<const M: usize> Simplex<M> {
     fn new() -> Self {
         Self {
             basis: std::array::from_fn(|i| i),
@@ -52,11 +52,11 @@ impl Simplex {
         }
     }
 
-    fn weights(&self, target: &Composition) -> Composition {
+    fn weights(&self, target: &Composition<M>) -> Composition<M> {
         self.inverse.each_ref().map(|row| dot(row, target))
     }
 
-    fn dual(&self, columns: &[Column]) -> Composition {
+    fn dual(&self, columns: &[Column<M>]) -> Composition<M> {
         std::array::from_fn(|i| {
             self.basis
                 .iter()
@@ -68,9 +68,9 @@ impl Simplex {
 
     fn minimize(
         &mut self,
-        target: &Composition,
-        columns: &[Column],
-    ) -> Result<Composition, String> {
+        target: &Composition<M>,
+        columns: &[Column<M>],
+    ) -> Result<Composition<M>, String> {
         // Dantzig pricing first, with Bland's ordering for a degenerate basis.
         for iteration in 0..1800 {
             let bland = iteration >= 350;
@@ -100,7 +100,7 @@ impl Simplex {
                 .map(|row| dot(row, &columns[entering].composition));
             let mut leaving = None;
             let mut limit = f64::INFINITY;
-            for i in 0..N {
+            for i in 0..M {
                 if direction[i] <= PIVOT_TOLERANCE {
                     continue;
                 }
@@ -149,14 +149,15 @@ fn at(point: &Proportions, direction: &Proportions, step: f64) -> Proportions {
     std::array::from_fn(|i| point[i] + step * direction[i])
 }
 
-struct Sampling<'a> {
-    state: State<'a>,
+struct Sampling<'a, const M: usize> {
+    state: State<'a, M>,
+    calibration_phase: usize,
     vertices: Vec<&'a Proportions>,
     coarse: std::ops::Range<usize>,
 }
 
-impl Sampling<'_> {
-    fn refine(&self, point: Proportions, dual: &Composition) -> Proportions {
+impl<const M: usize> Sampling<'_, M> {
+    fn refine(&self, point: Proportions, dual: &Composition<M>) -> Proportions {
         let linear = self.state.shifted(dual);
         let mut point = point;
         let energy = |p: &Proportions| self.state.energy(p, &linear, None);
@@ -240,27 +241,35 @@ impl Sampling<'_> {
     }
 }
 
-pub(super) struct Amount {
+pub(crate) struct Amount<const M: usize = N> {
     pub code: String,
     pub fraction: f64,
     pub volume_cm3_per_kg_bulk: Option<f64>,
-    pub component_mass: Composition,
-    pub populations: Vec<Population>,
+    pub component_mass: Composition<M>,
+    pub populations: Vec<Population<M>>,
 }
 
-pub(super) struct Population {
+pub(crate) struct Population<const M: usize = N> {
     pub model: String,
     pub fraction: f64,
-    pub component_mass: Composition,
+    pub component_mass: Composition<M>,
     pub endmembers: Vec<(String, f64)>,
 }
 
-pub(super) struct Solution {
-    pub phases: Vec<Amount>,
+pub(crate) struct Solution<const M: usize = N> {
+    pub phases: Vec<Amount<M>>,
     pub gibbs_kj_per_kg: f64,
     pub balance_residual: f64,
     pub tangent_deficit: f64,
     pub refinement_limit: bool,
+    pub active_populations: Vec<ActivePopulation>,
+}
+
+/// A selected pseudocompound before nearby compositions are grouped for display.
+pub(crate) struct ActivePopulation {
+    pub calibration_phase: usize,
+    pub composition: Proportions,
+    pub formula_mol_per_kg_bulk: f64,
 }
 
 fn branch<'a>(name: &'a str, p: &Proportions) -> &'a str {
@@ -277,23 +286,44 @@ fn branch<'a>(name: &'a str, p: &Proportions) -> &'a str {
     }
 }
 
-struct Group<'a> {
-    phase: &'a super::thermo::Phase,
+struct Group<'a, const M: usize> {
+    phase: &'a super::thermo::Phase<M>,
     p: Proportions,
     fraction: f64,
     formula_mol: f64,
     volume_cm3_per_kg_bulk: Option<f64>,
-    oxide_mass: Composition,
+    oxide_mass: Composition<M>,
 }
 
-pub(super) fn solve(
-    data: &Calibration,
+pub(crate) fn solve<const M: usize>(
+    data: &Calibration<M>,
     p: f64,
     t: f64,
-    bulk: &Composition,
+    bulk: &Composition<M>,
     math: crate::scalar_math::ScalarMath,
-) -> Result<Solution, String> {
-    let mut columns: Vec<_> = (0..N)
+) -> Result<Solution<M>, String> {
+    solve_equilibrium(data, p, t, bulk, math, false)
+}
+
+pub(crate) fn solve_with_populations<const M: usize>(
+    data: &Calibration<M>,
+    p: f64,
+    t: f64,
+    bulk: &Composition<M>,
+    math: crate::scalar_math::ScalarMath,
+) -> Result<Solution<M>, String> {
+    solve_equilibrium(data, p, t, bulk, math, true)
+}
+
+fn solve_equilibrium<const M: usize>(
+    data: &Calibration<M>,
+    p: f64,
+    t: f64,
+    bulk: &Composition<M>,
+    math: crate::scalar_math::ScalarMath,
+    keep_populations: bool,
+) -> Result<Solution<M>, String> {
+    let mut columns: Vec<_> = (0..M)
         .map(|i| Column {
             phase: usize::MAX,
             p: Proportions::default(),
@@ -304,8 +334,13 @@ pub(super) fn solve(
         .collect();
 
     let mut phases = Vec::new();
-    for state in data.state(p, t, math)? {
-        if state.phase.code == "liq" && t < 500.0 {
+    for (calibration_phase, state) in data.state(p, t, math)?.into_iter().enumerate() {
+        if (state.phase.code == "liq" && t < 500.0)
+            || state
+                .phase
+                .required_oxide
+                .is_some_and(|index| bulk[index] == 0.0)
+        {
             continue;
         }
         let vertices: Vec<_> = state
@@ -348,6 +383,7 @@ pub(super) fn solve(
         }
         phases.push(Sampling {
             state,
+            calibration_phase,
             vertices,
             coarse: begin..columns.len(),
         });
@@ -357,7 +393,14 @@ pub(super) fn solve(
     let mut simplex = Simplex::new();
     let mut tangent_deficit = 0.0;
     let mut refinement_limit = false;
-    for pass in 0..=MAX_REFINEMENTS {
+    let max_refinements = if data.phases.iter().any(|phase| phase.endmembers.len() > 8) {
+        // Large solution models may need extra tangent-plane iterations as trace
+        // components enter or leave the active basis. Keep the legacy limit below.
+        16 * MAX_REFINEMENTS
+    } else {
+        MAX_REFINEMENTS
+    };
+    for pass in 0..=max_refinements {
         let dual = simplex.minimize(bulk, &columns)?;
         tangent_deficit = 0.0;
         let mut additions = Vec::new();
@@ -366,7 +409,7 @@ pub(super) fn solve(
             .enumerate()
             .filter(|(_, p)| p.vertices.len() > 1)
         {
-            let reduced = |c: &Column| c.gibbs - dot(&c.composition, &dual);
+            let reduced = |c: &Column<M>| c.gibbs - dot(&c.composition, &dual);
             let mut seeds: Vec<_> = phase.coarse.clone().collect();
             seeds.extend((initial_size..columns.len()).filter(|&j| columns[j].phase == i));
             seeds.sort_by(|&a, &b| reduced(&columns[a]).total_cmp(&reduced(&columns[b])));
@@ -381,7 +424,7 @@ pub(super) fn solve(
                 if let Some(column) = Column::new(i, &phase.state, refined) {
                     let deficit = -reduced(&column);
                     tangent_deficit = f64::max(tangent_deficit, deficit);
-                    if deficit > SEARCH_TOLERANCE && pass < MAX_REFINEMENTS {
+                    if deficit > SEARCH_TOLERANCE && pass < max_refinements {
                         additions.push(column);
                     }
                 }
@@ -398,9 +441,10 @@ pub(super) fn solve(
     }
 
     let weights = simplex.weights(bulk);
-    let mut closed = [0.0; N];
+    let mut closed = [0.0; M];
     let mut gibbs_kj_per_kg = 0.0;
-    let mut groups: Vec<Group<'_>> = Vec::new();
+    let mut groups: Vec<Group<'_, M>> = Vec::new();
+    let mut active_populations = Vec::new();
     for (&j, weight) in simplex.basis.iter().zip(weights) {
         if weight < -BALANCE_TOLERANCE {
             return Err("The calculated assemblage has a negative phase amount.".into());
@@ -409,20 +453,28 @@ pub(super) fn solve(
             continue;
         }
         let column = &columns[j];
-        if j < N {
+        if j < M {
             if weight > BALANCE_TOLERANCE {
                 return Err(format!(
                     "The available phase models cannot balance {:.5} wt% of {}.",
                     weight * 100.0,
-                    OXIDES[j]
+                    data.oxides[j]
                 ));
             }
             continue;
         }
         gibbs_kj_per_kg += weight * column.gibbs;
-        let state = &phases[column.phase].state;
+        let sampling = &phases[column.phase];
+        let state = &sampling.state;
         let phase = state.phase;
         let formula_mol = weight / column.kg_per_mol;
+        if keep_populations {
+            active_populations.push(ActivePopulation {
+                calibration_phase: sampling.calibration_phase,
+                composition: column.p,
+                formula_mol_per_kg_bulk: formula_mol,
+            });
+        }
         let volume = state.molar_volume_cm3(&column.p).map(|v| v * formula_mol);
         let entry = groups.iter().position(|cluster| {
             std::ptr::eq(cluster.phase, phase) && distance(&cluster.p, &column.p) < 0.1
@@ -436,7 +488,7 @@ pub(super) fn solve(
                 fraction: 0.0,
                 formula_mol: 0.0,
                 volume_cm3_per_kg_bulk: Some(0.0),
-                oxide_mass: [0.0; N],
+                oxide_mass: [0.0; M],
             });
             groups.last_mut().expect("just added a phase population")
         };
@@ -464,14 +516,18 @@ pub(super) fn solve(
             "The calculated assemblage failed oxide mass balance ({residual:.2e} mass fraction)."
         ));
     }
-    let mut amounts = std::collections::BTreeMap::<String, Amount>::new();
+    let mut amounts = std::collections::BTreeMap::<String, Amount<M>>::new();
     for group in groups {
-        let code = branch(&group.phase.code, &group.p);
+        let code = if data.metapelite_branch_names {
+            branch(&group.phase.code, &group.p)
+        } else {
+            &group.phase.code
+        };
         let amount = amounts.entry(code.to_owned()).or_insert_with(|| Amount {
             code: code.to_owned(),
             fraction: 0.0,
             volume_cm3_per_kg_bulk: Some(0.0),
-            component_mass: [0.0; N],
+            component_mass: [0.0; M],
             populations: Vec::new(),
         });
         amount.fraction += group.fraction;
@@ -501,5 +557,61 @@ pub(super) fn solve(
         balance_residual: residual,
         tangent_deficit,
         refinement_limit,
+        active_populations,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scalar_math::ScalarMath;
+
+    #[test]
+    fn simplex_closes_three_oxides_and_selects_the_lower_energy_phase() {
+        let calibration = crate::gibbs::thermo::synthetic_calibration();
+        let mut bulk = Composition::default();
+        bulk[0] = 0.625;
+        bulk[1] = 0.25;
+        bulk[10] = 0.125;
+        for (temperature, silica_phase, silica_gibbs) in
+            [(480.0, "q", -12.0), (620.0, "liq", -60.0)]
+        {
+            let result =
+                solve(&calibration, 0.6, temperature, &bulk, ScalarMath::Portable).unwrap();
+            assert!(!result.refinement_limit);
+            assert!(result.balance_residual < 1e-12);
+            assert_eq!(result.phases.len(), 3);
+            for (phase, (code, oxide)) in
+                result
+                    .phases
+                    .iter()
+                    .zip([("H2O", 10), ("cor", 1), (silica_phase, 0)])
+            {
+                assert_eq!(phase.code, code);
+                assert!((phase.fraction - bulk[oxide]).abs() < 1e-12);
+                assert!((phase.component_mass[oxide] - bulk[oxide]).abs() < 1e-12);
+            }
+            // At 0.6 GPa the nonconstant pressure terms vanish. The fluid
+            // and melt use their own quadratic temperature coefficients.
+            let scaled_temperature: f64 = (temperature - 570.0) / 150.0;
+            let quadratic = 2.0 * scaled_temperature.powi(2) - 1.0;
+            let silica_gibbs = if silica_phase == "liq" {
+                silica_gibbs - 0.20 * quadratic
+            } else {
+                silica_gibbs
+            };
+            let expected = [(0, silica_gibbs), (1, -25.0), (10, -5.0 - 0.25 * quadratic)]
+                .into_iter()
+                .map(|(i, gibbs)| bulk[i] * gibbs * 1000.0 / crate::gibbs::thermo::MOLAR_MASS[i])
+                .sum::<f64>();
+            assert!((result.gibbs_kj_per_kg - expected).abs() < 1e-10);
+        }
+
+        bulk[4] = 0.25;
+        bulk[1] = 0.0;
+        let cannot_balance = solve(&calibration, 0.6, 620.0, &bulk, ScalarMath::Portable)
+            .err()
+            .unwrap();
+        assert!(cannot_balance.contains("FeO"));
+    }
 }

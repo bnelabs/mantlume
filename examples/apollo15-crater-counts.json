@@ -1,0 +1,6 @@
+{
+  "source": "Werner, Bultel and Rolf (2023), Table A1, Apollo 15 Mare Imbrium, https://doi.org/10.3847/psj/acdc16. Published rounded survey area and integrated count over the fit interval.",
+  "chronology": {"kind": "moon-neukum-2001"},
+  "area_km2": 330,
+  "bins": [{"minimum_d_km": 0.2, "maximum_d_km": 1.0, "count": 256}]
+}

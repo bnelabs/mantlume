@@ -425,11 +425,21 @@ fn word_table(rows: &[Vec<String>]) -> FBlock {
 }
 
 fn replace_anchor(latex: &mut String, name: &str, code: &str) -> Result<()> {
-    let anchor = format!("\n{name}\n");
-    let index = latex
-        .find(&anchor)
+    let mut locations = latex
+        .split_inclusive('\n')
+        .scan(0, |offset, line| {
+            let start = *offset;
+            *offset += line.len();
+            Some((start, line))
+        })
+        .filter_map(|(start, line)| (line.strip_suffix('\n') == Some(name)).then_some(start));
+    let start = locations
+        .next()
         .ok_or("The LaTeX exporter lost a manuscript anchor.")?;
-    latex.replace_range(index + 1..index + 1 + name.len(), code);
+    if locations.next().is_some() {
+        return Err("The LaTeX export contains an ambiguous manuscript anchor.".into());
+    }
+    latex.replace_range(start..start + name.len(), code);
     Ok(())
 }
 
@@ -500,14 +510,14 @@ fn print(
                         ..Default::default()
                     }));
                 }
-                let anchor = format!("MANTLUMEGRAPHIC{}BEGIN", anchors.len());
+                let anchor = format!("PALIKOIGRAPHIC{}BEGIN", anchors.len());
                 tex.blocks.push(basic_paragraph(
                     vec![Inline::Text(anchor.clone(), Fmt::default())],
                     false,
                 ));
                 anchors.push((anchor, format!(r"\noindent\begin{{minipage}}{{\linewidth}}\includegraphics[width=\linewidth]{{{}}}\par\smallskip", figure.file)));
                 tex.blocks.push(word_paragraph(Role::Reference, caption));
-                let anchor = format!("MANTLUMEGRAPHIC{}END", anchors.len());
+                let anchor = format!("PALIKOIGRAPHIC{}END", anchors.len());
                 tex.blocks.push(basic_paragraph(
                     vec![Inline::Text(anchor.clone(), Fmt::default())],
                     false,
@@ -523,7 +533,7 @@ fn print(
                     }],
                     true,
                 ));
-                let anchor = format!("MANTLUMEMATH{}END", anchors.len());
+                let anchor = format!("PALIKOIMATH{}END", anchors.len());
                 tex.blocks.push(basic_paragraph(
                     vec![Inline::Text(anchor.clone(), Fmt::default())],
                     false,
@@ -609,4 +619,40 @@ pub(crate) fn write(
         })
         .collect::<Vec<_>>()
         .join("\n\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_tables_preserve_empty_cells_below_the_header() {
+        let table = custom_table("Phase\tMode\nQuartz\t10.5\nUnknown\t").unwrap();
+        assert_eq!(
+            table,
+            [["Phase", "Mode"], ["Quartz", "10.5"], ["Unknown", ""]]
+        );
+        for invalid in [
+            "Phase\tMode",
+            "Phase\t\nQuartz\t10.5",
+            "Phase\tMode\nQuartz",
+        ] {
+            assert!(custom_table(invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn latex_replaces_one_standalone_anchor_and_guards_user_text() {
+        let anchor = "PALIKOIMATH0END";
+        let mut latex = format!("Mention {anchor} here.\n\n{anchor}\n\nContinue.\n");
+        replace_anchor(&mut latex, anchor, r"\[q=kG\]").unwrap();
+        assert_eq!(
+            latex,
+            "Mention PALIKOIMATH0END here.\n\n\\[q=kG\\]\n\nContinue.\n"
+        );
+        assert!(replace_anchor(&mut latex, anchor, "duplicate").is_err());
+        let mut duplicate = format!("{anchor}\n{anchor}\n");
+        assert!(replace_anchor(&mut duplicate, anchor, "ambiguous").is_err());
+        assert_eq!(duplicate, format!("{anchor}\n{anchor}\n"));
+    }
 }

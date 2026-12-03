@@ -1,5 +1,7 @@
 use crate::geometry::Vec3;
 
+pub(crate) mod xrd;
+
 pub const SOURCE: &str = "COD 9009668 · Sitepu, O’Connor & Li (2005)";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,7 +20,8 @@ impl Element {
         }
     }
 
-    pub fn render_color(self) -> [u8; 3] {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn render_color(self) -> [u8; 3] {
         match self {
             Self::Ca => [127, 192, 210],
             Self::C => [197, 203, 214],
@@ -50,22 +53,21 @@ pub struct Crystal {
 }
 
 impl Crystal {
-    pub fn calcite() -> Self {
+    pub fn calcite() -> Result<Self, String> {
         let cif = include_str!("../assets/calcite.cif");
         let field = |label: &str| {
-            cif.lines()
+            let value = cif
+                .lines()
                 .find_map(|line| line.strip_prefix(label))
-                .unwrap()
-                .trim()
-                .parse::<f64>()
-                .unwrap()
+                .ok_or_else(|| format!("Calcite CIF is missing {label}."))?;
+            cif_number(value.trim())
         };
-        let a = field("_cell_length_a");
-        let b = field("_cell_length_b");
-        let c = field("_cell_length_c");
-        let alpha = field("_cell_angle_alpha").to_radians();
-        let beta = field("_cell_angle_beta").to_radians();
-        let gamma = field("_cell_angle_gamma").to_radians();
+        let a = field("_cell_length_a")?;
+        let b = field("_cell_length_b")?;
+        let c = field("_cell_length_c")?;
+        let alpha = field("_cell_angle_alpha")?.to_radians();
+        let beta = field("_cell_angle_beta")?.to_radians();
+        let gamma = field("_cell_angle_gamma")?.to_radians();
         let c_y = (alpha.cos() - beta.cos() * gamma.cos()) / gamma.sin();
         let axes = [
             Vec3(a, 0.0, 0.0),
@@ -78,20 +80,18 @@ impl Crystal {
         ];
 
         let to_cartesian = |v: Vec3| axes[0] * v.0 + axes[1] * v.1 + axes[2] * v.2;
-        let operations = cif
+        let (_, operations) = cif
             .split_once("_symmetry_equiv_pos_as_xyz\n")
-            .unwrap()
-            .1
+            .ok_or("Calcite CIF is missing its symmetry operations.")?;
+        let operations = operations
             .lines()
             .take_while(|line| !line.trim().is_empty() && !line.starts_with("loop_"))
             .collect::<Vec<_>>();
-        let mut atoms = Vec::<Atom>::new();
-        for line in cif
+        let (_, sites) = cif
             .split_once("_atom_site_U_iso_or_equiv\n")
-            .unwrap()
-            .1
-            .lines()
-        {
+            .ok_or("Calcite CIF is missing its atom sites.")?;
+        let mut atoms = Vec::<Atom>::new();
+        for line in sites.lines() {
             let mut fields = line.split_whitespace();
             let element = match fields.next() {
                 Some("Ca") => Element::Ca,
@@ -99,20 +99,28 @@ impl Crystal {
                 Some("O") => Element::O,
                 _ => continue,
             };
-            let coords =
-                std::array::from_fn::<_, 3, _>(|_| fields.next().unwrap().parse().unwrap());
+            let mut coordinate = || {
+                cif_number(
+                    fields
+                        .next()
+                        .ok_or("Calcite CIF has an incomplete atom site.")?,
+                )
+            };
+            let coords = [coordinate()?, coordinate()?, coordinate()?];
             for operation in &operations {
                 let mut components = operation.split(',');
-                let result = std::array::from_fn::<_, 3, _>(|_| {
-                    let value =
-                        symmetry_coordinate(components.next().unwrap(), coords).rem_euclid(1.0);
-                    if (1.0 - value).abs() < 1e-9 {
+                let mut transformed = || {
+                    let component = components
+                        .next()
+                        .ok_or("Incomplete calcite symmetry operation.")?;
+                    let value = symmetry_coordinate(component, coords)?.rem_euclid(1.0);
+                    Ok::<_, String>(if (1.0 - value).abs() < 1e-9 {
                         0.0
                     } else {
                         value
-                    }
-                });
-                let fraction = Vec3(result[0], result[1], result[2]);
+                    })
+                };
+                let fraction = Vec3(transformed()?, transformed()?, transformed()?);
                 if !atoms.iter().any(|atom| {
                     atom.element == element && (atom.fractional - fraction).norm() < 1e-8
                 }) {
@@ -138,11 +146,16 @@ impl Crystal {
                 }
             }
         }
-        Self { atoms, axes, bonds }
+        Ok(Self { atoms, axes, bonds })
     }
 
-    pub fn carbonate(&self) -> Self {
-        let center = self.atoms.iter().find(|a| a.element == Element::C).unwrap();
+    #[cfg(any(target_os = "macos", test))]
+    pub(crate) fn carbonate(&self) -> Result<Self, String> {
+        let center = self
+            .atoms
+            .iter()
+            .find(|a| a.element == Element::C)
+            .ok_or("The calcite structure has no carbon site.")?;
         let mut atoms = vec![Atom {
             position: Vec3::default(),
             ..*center
@@ -167,19 +180,28 @@ impl Crystal {
             }
         }
         let bonds = (1..atoms.len()).map(|index| (0, index)).collect();
-        Self {
+        Ok(Self {
             atoms,
             axes: [Vec3::default(); 3],
             bonds,
-        }
+        })
     }
 
-    pub fn center(&self) -> Vec3 {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn center(&self) -> Vec3 {
         (self.axes[0] + self.axes[1] + self.axes[2]) * 0.5
     }
 }
 
-fn symmetry_coordinate(expression: &str, coords: [f64; 3]) -> f64 {
+fn cif_number(value: &str) -> Result<f64, String> {
+    value
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+        .ok_or_else(|| format!("Invalid calcite CIF number {value:?}."))
+}
+
+fn symmetry_coordinate(expression: &str, coords: [f64; 3]) -> Result<f64, String> {
     expression
         .trim()
         .replace('-', "+-")
@@ -195,13 +217,17 @@ fn symmetry_coordinate(expression: &str, coords: [f64; 3]) -> f64 {
                 "z" => coords[2],
                 _ => {
                     if let Some((first, second)) = term.split_once('/') {
-                        first.parse::<f64>().unwrap() / second.parse::<f64>().unwrap()
+                        let denominator = cif_number(second)?;
+                        if denominator == 0.0 {
+                            return Err("Calcite symmetry has a zero denominator.".into());
+                        }
+                        cif_number(first)? / denominator
                     } else {
-                        term.parse::<f64>().unwrap()
+                        cif_number(term)?
                     }
                 }
             };
-            sign * value
+            Ok(sign * value)
         })
         .sum()
 }
@@ -212,7 +238,7 @@ mod tests {
 
     #[test]
     fn published_calcite_geometry_expands_to_six_formula_units() {
-        let crystal = Crystal::calcite();
+        let crystal = Crystal::calcite().unwrap();
         assert_eq!(
             crystal
                 .atoms
@@ -239,7 +265,7 @@ mod tests {
         );
         let volume = crystal.axes[0].cross(crystal.axes[1]).dot(crystal.axes[2]);
         assert!((volume - 368.373).abs() < 0.01);
-        let ion = crystal.carbonate();
+        let ion = crystal.carbonate().unwrap();
         assert_eq!(ion.atoms.len(), 4);
         assert_eq!(ion.bonds.len(), 3);
     }

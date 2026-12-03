@@ -34,7 +34,9 @@ impl Rank {
 
 pub(crate) struct Boundary {
     pub(crate) age_ma: f64,
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) margin_ma: Option<f64>,
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) approximate: bool,
 }
 
@@ -42,7 +44,9 @@ impl Boundary {
     fn read(value: &Value) -> Result<Self, String> {
         Ok(Self {
             age_ma: number(value, "age_ma")?,
+            #[cfg(any(target_os = "macos", test))]
             margin_ma: value.get("margin_ma").and_then(Value::number),
+            #[cfg(any(target_os = "macos", test))]
             approximate: value.get("note").and_then(Value::text) == Some("uncertain"),
         })
     }
@@ -60,8 +64,11 @@ impl Boundary {
 pub(crate) struct Unit {
     id: String,
     parent: Option<String>,
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) name: String,
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) rank: Rank,
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) rgb: [u8; 3],
     pub(crate) older: Boundary,
     pub(crate) younger: Boundary,
@@ -70,8 +77,11 @@ pub(crate) struct Unit {
 
 impl Unit {
     fn read(record: &Value) -> Result<Self, String> {
+        // Validate the original values on every platform. Only the native view needs a decoded copy.
+        let _name = label(record, "name")?;
+        let _rank = Rank::read(label(record, "rank")?)?;
         let color = label(record, "color")?;
-        let color = u32::from_str_radix(color.strip_prefix('#').unwrap_or(color), 16)
+        let _color = u32::from_str_radix(color.strip_prefix('#').unwrap_or(color), 16)
             .map_err(|error| format!("Invalid timescale color: {error}"))?;
         Ok(Self {
             id: label(record, "id")?.into(),
@@ -79,9 +89,12 @@ impl Unit {
                 .get("parent")
                 .and_then(Value::text)
                 .map(str::to_owned),
-            name: label(record, "name")?.into(),
-            rank: Rank::read(label(record, "rank")?)?,
-            rgb: [(color >> 16) as u8, (color >> 8) as u8, color as u8],
+            #[cfg(any(target_os = "macos", test))]
+            name: _name.into(),
+            #[cfg(any(target_os = "macos", test))]
+            rank: _rank,
+            #[cfg(any(target_os = "macos", test))]
+            rgb: [(_color >> 16) as u8, (_color >> 8) as u8, _color as u8],
             older: Boundary::read(field(record, "older")?)?,
             younger: Boundary::read(field(record, "younger")?)?,
             record: record.clone(),
@@ -196,7 +209,10 @@ mod tests {
         assert_eq!(last(247.0).name, "Anisian");
         assert_eq!(last(259.857).older.margin_ma, Some(0.084));
         assert_eq!(last(23.035).name, "Miocene");
-        assert_eq!(last(0.0).name, "Meghalayan");
+        let current = last(0.0);
+        assert_eq!(current.name, "Meghalayan");
+        assert!(current.rank == Rank::Age);
+        assert_eq!(current.rgb, [0xfd, 0xed, 0xec]);
         assert_eq!(last(4567.0).name, "Hadean");
         assert!(chart.report(Some(4567.001)).is_err());
     }

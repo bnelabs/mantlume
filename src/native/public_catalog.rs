@@ -6,7 +6,6 @@ use super::{
 };
 use crate::json::Value;
 use crate::packs::public_data::{AUSTRALIA, MAX_RESPONSE_BYTES, PRODUCTS, Product, Response};
-use std::cell::RefCell;
 use std::io::Write;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -18,15 +17,11 @@ struct Query {
     offset: usize,
 }
 
-struct Pending {
+pub(super) struct Pending {
     query: Query,
     url: String,
     receiver: Receiver<Result<Vec<u8>, String>>,
     _session: Session,
-}
-
-thread_local! {
-    static PENDING: RefCell<Option<Pending>> = const { RefCell::new(None) };
 }
 
 pub(super) fn browse(database: &str, live: bool) {
@@ -108,7 +103,7 @@ pub(super) fn browse(database: &str, live: bool) {
 }
 
 fn fetch(query: Query) {
-    if PENDING.with(|pending| pending.borrow().is_some()) {
+    if with_state(|state| state.publisher_request.is_some()) {
         experiment_notice(
             "Publisher request",
             "A public data request is already in progress.",
@@ -141,21 +136,19 @@ fn fetch(query: Query) {
         return;
     }
     let name = query.product.name;
-    PENDING.with(|pending| {
-        pending.replace(Some(Pending {
+    with_state(|state| {
+        state.publisher_request = Some(Pending {
             query,
             url,
             receiver,
             _session: session,
-        }));
-    });
-    with_state(|state| {
+        });
         state.status = format!("Requesting {name}…");
     });
 }
 
 pub(super) fn poll() -> bool {
-    if !PENDING.with(|pending| pending.borrow().is_some()) {
+    if !with_state(|state| state.publisher_request.is_some()) {
         return false;
     }
     let _pool = Pool::new();
@@ -166,9 +159,8 @@ pub(super) fn poll() -> bool {
     if !modal.is_null() {
         return false;
     }
-    let ready = PENDING.with(|pending| {
-        let mut pending = pending.borrow_mut();
-        let current = pending.as_ref()?;
+    let ready = with_state(|state| {
+        let current = state.publisher_request.as_ref()?;
         let result = match current.receiver.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return None,
@@ -176,13 +168,14 @@ pub(super) fn poll() -> bool {
                 Err("Publisher request ended before returning data.".into())
             }
         };
-        Some((pending.take()?, result))
+        let pending = state.publisher_request.take()?;
+        state.status.clear();
+        Some((pending, result))
     });
     let Some((pending, result)) = ready else {
         return false;
     };
     let query = pending.query;
-    with_state(|state| state.status.clear());
     match result.and_then(|raw| {
         let response = Response::parse(query.product, raw)?;
         response.matches_query(&query.region, query.limit)?;
@@ -384,7 +377,10 @@ fn save_pack(response: &Response, query: Option<(&str, &Query)>, index: Option<u
     };
     match response.to_pack(&path, &id, index, query.map(|(url, _)| url)) {
         Ok(pack) => {
-            install_atlas_pack(pack, None);
+            if let Err(error) = install_atlas_pack(pack, None) {
+                experiment_notice("Open publisher data", &error);
+                return;
+            }
             if let Some((lat, lon)) =
                 response.coordinate(index.unwrap_or(0), query.map(|(_, q)| q.region.as_str()))
             {
@@ -466,14 +462,17 @@ pub(super) fn browse_georoc() {
             };
             match import(&path, &destination, &id, (first, count), Some(file)) {
                 Ok(pack) => {
-                    let site = match &pack.layers[0].dataset {
-                        crate::packs::Dataset::Vector(vector) => vector
+                    let site = pack.layers.first().and_then(|layer| match layer.dataset() {
+                        Ok(crate::packs::Dataset::Vector(vector)) => vector
                             .features
                             .iter()
                             .find_map(|feature| vector.coordinates(feature.parts.first()?).next()),
                         _ => None,
-                    };
-                    install_atlas_pack(pack, None);
+                    });
+                    if let Err(error) = install_atlas_pack(pack, None) {
+                        experiment_notice(file.title, &error);
+                        return;
+                    }
                     if let Some((lon, lat)) = site {
                         with_state(|state| {
                             state.center_imagery_site(lat, lon, 30.0);

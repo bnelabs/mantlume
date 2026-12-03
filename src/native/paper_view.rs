@@ -2,15 +2,12 @@ use super::Rect;
 use super::ffi::{Obj, Pool, allocation, class, release, rust_string, send, string};
 use super::{alert, panel_path, with_state};
 use crate::{json::Value, project::paper_evidence};
-use std::cell::RefCell;
 use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-thread_local! {
-    static JOB: RefCell<Option<Receiver<Result<String, String>>>> = const { RefCell::new(None) };
-}
+pub(super) type Job = Receiver<Result<String, String>>;
 
 fn build(document: &Value, radius: f64) -> Result<Value, String> {
     with_state(|state| {
@@ -77,7 +74,7 @@ pub(super) fn open(document: &Value) -> Result<(), String> {
         }
         return Ok(());
     }
-    if JOB.with_borrow(Option::is_some) {
+    if with_state(|state| state.manuscript_job.is_some()) {
         return Err("A Palikoi manuscript editor is already open.".into());
     }
     let editor = editor.ok_or("The manuscript editor is unavailable.")?;
@@ -89,8 +86,10 @@ pub(super) fn open(document: &Value) -> Result<(), String> {
             let _ = writer.send(run_editor(&editor, evidence));
         })
         .map_err(|error| format!("Open the manuscript editor: {error}"))?;
-    JOB.with_borrow_mut(|slot| *slot = Some(reader));
-    with_state(|state| state.status = "Manuscript editor open.".into());
+    with_state(|state| {
+        state.manuscript_job = Some(reader);
+        state.status = "Manuscript editor open.".into();
+    });
     Ok(())
 }
 
@@ -126,22 +125,19 @@ fn run_editor(path: &Path, evidence: String) -> Result<String, String> {
 }
 
 pub(super) fn poll() -> bool {
-    let result = JOB.with_borrow_mut(|slot| {
-        let result = match slot.as_ref()?.try_recv() {
+    with_state(|state| {
+        let Some(job) = &state.manuscript_job else {
+            return false;
+        };
+        let result = match job.try_recv() {
             Ok(result) => result,
-            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => {
                 Err("The manuscript editor closed unexpectedly.".into())
             }
         };
-        *slot = None;
-        Some(result)
-    });
-    if let Some(result) = result {
-        with_state(|state| {
-            state.status = result.unwrap_or_else(|error| format!("Research paper · {error}"))
-        });
-        return true;
-    }
-    false
+        state.manuscript_job = None;
+        state.status = result.unwrap_or_else(|error| format!("Research paper · {error}"));
+        true
+    })
 }

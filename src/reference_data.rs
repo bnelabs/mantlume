@@ -6,6 +6,7 @@ use std::io::Read;
 use std::path::PathBuf;
 
 const LIMIT: u64 = 16 * 1024 * 1024;
+pub(crate) const SETUP_URL: &str = "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/Release-Data.md#set-up-local-reference-data";
 
 pub(crate) struct Asset {
     file: &'static str,
@@ -13,6 +14,10 @@ pub(crate) struct Asset {
 }
 
 impl Asset {
+    pub(crate) fn sha256(&self) -> &'static str {
+        self.expected
+    }
+
     pub(crate) fn read(&self) -> Result<Vec<u8>, String> {
         let directory = match std::env::var_os("PALIKOI_REFERENCE_DATA")
             .or_else(|| std::env::var_os("MANTLUME_REFERENCE_DATA"))
@@ -36,9 +41,10 @@ impl Asset {
             })?;
         if data.len() as u64 > LIMIT || sha256_hex(&data) != self.expected {
             return Err(format!(
-                "Reference input {} differs from the expected SHA-256 {}.",
+                "Reference input {} differs from the expected SHA-256 {}. {}",
                 file.display(),
-                self.expected
+                self.expected,
+                self.location_hint()
             ));
         }
         Ok(data)
@@ -46,8 +52,8 @@ impl Asset {
 
     fn location_hint(&self) -> String {
         format!(
-            "Place the matching {} file in the Palikoi Reference Data folder or set PALIKOI_REFERENCE_DATA.",
-            self.file
+            "Set up local reference data for {} using {}. Palikoi reads the Reference Data folder or PALIKOI_REFERENCE_DATA.",
+            self.file, SETUP_URL
         )
     }
 
@@ -60,6 +66,18 @@ impl Asset {
 pub(crate) const METAPELITE: Asset = Asset {
     file: "metapelite-thermo-v1.json",
     expected: "271122434055ef97033feb0649b0a2700bd2f9dfc28dd3e55615d58068c5fd27",
+};
+pub(crate) const LIVE_METABASITE: Asset = Asset {
+    file: "metabasite-live-gibbs.json",
+    expected: "3ed1c0a9b17a22b2ed781aa64a08b92acb07833428884a0bb57285d12907439d",
+};
+pub(crate) const LIVE_IGNEOUS: Asset = Asset {
+    file: "igneous-live-gibbs.json",
+    expected: "d757b08e6ff1e2225cc8ff8a633619588cbf9e61b7aab86daf90af482f9e4c44",
+};
+pub(crate) const LIVE_IGNEOUS_HB_CORRECTED: Asset = Asset {
+    file: "igneous-hb-corrected-gibbs.json",
+    expected: "36c59304f10ee0dcd0f28f85e742b7effd2416aa1a925848a8a86ee647722fdd",
 };
 pub(crate) const GLEN_ROY_MANIFEST: Asset = Asset {
     file: "glen-roy-whole-rock.json",
@@ -84,10 +102,6 @@ pub(crate) const CAPSULE_MANIFEST: Asset = Asset {
 pub(crate) const CAPSULE_TABLE: Asset = Asset {
     file: "16lzwx2-metabasite.mtp",
     expected: "b36f0e905211ebd8cca3e92d4bf9a6d2a3ff1e98a9abdb2d2bf1e1b341c18531",
-};
-pub(crate) const CAPSULE_OBSERVATIONS: Asset = Asset {
-    file: "16lzwx2-wang.json",
-    expected: "9cfc8f325531f5ec291442f1d159cd69316c99814df37253b880c1f7f1e6f662",
 };
 pub(crate) const KESKIN: Asset = Asset {
     file: "keskin-erzurum-kars-1994.json",

@@ -51,7 +51,9 @@ palikoi atlas feature /path/to/earth-global-geology-gsc bedrock-domains 7880
 palikoi atlas list
 ```
 
-`verify` checks the manifest, reads every layer and reports provenance, feature counts and how many records carry geometry. `--preset` also checks the pack's ID and body against the chosen catalog entry. `inspect` returns the available source records for a latitude and east longitude in degrees. `feature` retrieves a record by layer and original feature ID, including source rows that carry attributes without geometry. Use `PALIKOI_ATLAS_PACKS` with a colon-separated set of pack paths to override the saved atlas configuration in both the app and local MCP server. In the development build, an empty value selects zero packs. The server's `list_atlas_packs` and `inspect_atlas_packs` tools read those registered files. `list_atlas_catalog` describes the curated packages independently of what is installed.
+`verify` checks the manifest, reads every layer and reports provenance, feature counts and how many records carry geometry. `--preset` also checks the pack's ID and body against the chosen catalog entry. `atlas list` and MCP `list_atlas_packs` report declared layer metadata. Payloads load when queried, verified or pinned. Vector queries use a bounding-volume tree and preserve the original feature order. `inspect` returns the available source records for a latitude and east longitude in degrees. `feature` retrieves a record by layer and original feature ID, including source rows that carry attributes without geometry.
+
+Set `PALIKOI_ATLAS_PACKS` to override the saved registration in the app, CLI or local MCP process. Use colons between paths on macOS and Linux and semicolons on Windows. An empty value selects zero packs. `list_atlas_catalog` describes the curated packages independently of what is installed. [MCP discovery and verification](Agent-Integration.md)
 
 An Earth plate model pack has a dedicated manifest section for the reference frame, source inputs, pole rotations, routing intervals and topology slices. `verify` checks each topology slice. The native atlas opens slices as selected. `atlas reconstruct` accepts fractional ages for points and `atlas plate-topology` reads a whole-Ma slice. [Formats and model inputs](Plate-Reconstruction.md)
 
@@ -69,6 +71,12 @@ The Whetstone Lake burial history is a simulated parcel path. A geographic subsu
 
 ## Subsurface sections
 
+The Expedition 313 thermal example pairs its borehole section with a separate IHFC heat-flow layer. The `--region m0027a` option prepares four New Jersey coast and shelf records from the SHA-256-verified workbook and independent text export. Extract the publisher's v2026.03 archive and use the existing GIS preparation environment and Paper workbook reader. The regional control uses the 50 mW/m² marine COST-B-2 observation. [Methods and offsets](Stratigraphy-and-Basins.md#expedition-313-worked-examples) · [IHFC publisher files](https://datapub.gfz-potsdam.de/download/10.5880.FIDGEO.2024.014-VEueRf/)
+
+```sh
+python3 -B tools/prepare_ihfc_control.py PALIKOI_PAPER IHFC.xlsx IHFC.txt NEW_OUTPUT --region m0027a
+```
+
 Add the bundled **United States · New Jersey shelf boreholes** in **Data sources → Browse atlas packs**. Then open **Data sources → Subsurface section**. The default section runs from M0027A to M0029A, 21.946 km along the shorter great-circle arc. M0028A projects 13.096 km along and 7.0 m to the right. Choose a borehole and enter a depth, or click a plotted column. The inspector exposes the original DOI, data row and publisher values. **Seismic boundary records** also lists qualified depths and ranges. **Show borehole on map** selects its original coordinate.
 
 ```sh
@@ -80,6 +88,8 @@ palikoi atlas subsurface NEW_FOLDER borehole-logs 39.634101 -73.621691 39.519508
 The section places in-range boreholes on the arc with a 6,371 km mean Earth radius. Positive cross-track distance is to the right from start to finish. The input offset is a nonnegative limit in metres. Depth increases below the local seafloor at each borehole. The source core tops use CSF-A. Run bottoms are top plus reported drilled length, rounded to centimetres. Recovery is the publisher's percentage for the complete run. A partially recovered run supplies the amount recovered. Its vertical distribution inside the run is unknown. Overlapping runs, zero recovery, recovery over 100%, and gaps are preserved.
 
 The boundary track marks 53 single numeric entries from the publisher’s actual-depth column. The report preserves all 87 interpretations, including blank entries, alternatives, depth ranges and original qualifiers. Boundary picks remain isolated at each borehole. JSON returns both complete source tables for each hole with column names and metadata. The CSV has 699 rows with signed distances in metres, separate record kinds, source row numbers, original values and SHA-256 digests. Spot depths and qualifications are supplied by the Expedition 313 Scientists. [PANGAEA archive](https://iodp.pangaea.de/front_content.php?idcat=313) · [Core M0027A](https://doi.org/10.1594/PANGAEA.753971) · [Core M0028A](https://doi.org/10.1594/PANGAEA.753972) · [Core M0029A](https://doi.org/10.1594/PANGAEA.753973) · [Boundary M0027A](https://doi.org/10.1594/PANGAEA.761245) · [Boundary M0028A](https://doi.org/10.1594/PANGAEA.757360) · [Boundary M0029A](https://doi.org/10.1594/PANGAEA.761248)
+
+The M0027A scenarios use an explicit geological interpretation of the section and the published composite-depth chronology. Both scenarios retain the assumptions that make the column usable for inference or backstripping. [Expedition 313 worked examples](Stratigraphy-and-Basins.md#expedition-313-worked-examples)
 
 Imported BGS borehole index points are also selectable in **Subsurface section**. The section uses the same horizontal projection and plots each positive published length from its borehole start. The index leaves collar elevation and inclination unspecified. The index retains any depth code, source precision, scan URL and AGS URL. In JSON it is a `publisher_borehole_index` column with an `index_record`. Its CSV row uses `bottom_m` for the reported length and leaves that cell empty when the length is unavailable. Open the linked scan to inspect its log and datum. [BGS index](https://www.bgs.ac.uk/datasets/boreholes-index/) · [BGS index codes](https://mapapps2.bgs.ac.uk/geoindex_layer_help/Borehole_scans.htm)
 

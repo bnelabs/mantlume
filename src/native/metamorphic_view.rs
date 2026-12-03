@@ -2,11 +2,10 @@ use super::ffi::{
     Color, Obj, Painter, Point, Rect, Sel, allocation, class, font, register, release, selector,
     send, string,
 };
-use super::yes;
+use super::{with_modal, yes};
 use crate::aluminosilicate::{Equilibrium, PHASES};
 use crate::json::Value;
 use crate::metamorphic::{MAX_P, MAX_T, MIN_P, MIN_T};
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -21,7 +20,7 @@ const FIELDS: [Color; 3] = [
     Color::rgb(25, 83, 79),
 ];
 
-struct Sample {
+pub(super) struct Sample {
     temperature: f64,
     pressure: f64,
     waypoint: bool,
@@ -40,30 +39,27 @@ pub(super) struct ModePlot {
     live: bool,
 }
 
-enum Plot {
+pub(super) enum Plot {
     Polymorphs(Vec<Sample>),
     Modes(ModePlot, &'static str),
     CapsuleMelt(Vec<CapsuleMelt>),
 }
 
-struct CapsuleMelt {
+pub(super) struct CapsuleMelt {
     id: String,
     temperature: f64,
     measured: Option<(f64, f64)>,
     modeled: Option<f64>,
 }
 
-thread_local! {
-    static PLOT: RefCell<Option<Plot>> = const { RefCell::new(None) };
-}
-
 extern "C" fn draw(_: Obj, _: Sel, _: Rect) {
     let painter = Painter::current();
-    PLOT.with_borrow(|plot| match plot {
-        Some(Plot::Modes(plot, axis)) => draw_modes(&painter, plot, axis),
-        Some(Plot::Polymorphs(path)) => draw_polymorphs(&painter, path),
-        Some(Plot::CapsuleMelt(capsules)) => draw_capsule_melt(&painter, capsules),
-        None => {}
+    with_modal(|views| {
+        views.metamorphic.read(|plot| match plot {
+            Plot::Modes(plot, axis) => draw_modes(&painter, plot, axis),
+            Plot::Polymorphs(path) => draw_polymorphs(&painter, path),
+            Plot::CapsuleMelt(capsules) => draw_capsule_melt(&painter, capsules),
+        })
     });
 }
 
@@ -633,7 +629,6 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
     } else {
         Plot::Polymorphs(path)
     };
-    PLOT.with_borrow_mut(|stored| *stored = Some(plot));
     let mut cls = class(c"PalikoiMetamorphicChart");
     if cls.is_null() {
         cls = register(
@@ -698,13 +693,16 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
         send!(container, "addSubview:" => (), scroll => Obj);
         send!(container, "addSubview:" => (), diagram => Obj);
         send!(dialog, "setAccessoryView:" => (), container => Obj);
-        let response = send!(dialog, "runModal" => isize);
+        let outcome = with_modal(|views| {
+            views
+                .metamorphic
+                .present(plot, || send!(dialog, "runModal" => isize))
+        });
         for object in [text, scroll, diagram, container, dialog] {
             release(object);
         }
-        response
+        outcome.map_or(0, |(response, _)| response)
     };
-    PLOT.with_borrow_mut(|stored| *stored = None);
     buttons
         .get((response - 1000) as usize)
         .map_or(Action::Done, |&(_, action)| action)

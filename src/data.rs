@@ -1,3 +1,4 @@
+#[cfg(any(target_os = "macos", test))]
 use crate::geometry::{Vec3, slerp};
 use crate::science::Scenario;
 use std::fs::File;
@@ -5,10 +6,14 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::OnceLock;
 
-pub const EARTH_CREDIT: &str = "NASA Earth Observatory · July 2004";
+#[cfg(target_os = "macos")]
+const EARTH_CREDIT: &str = "NASA Earth Observatory · July 2004";
 pub const BOUNDARY_CREDIT: &str = "Bird PB2002 · Nordpil conversion";
-pub const TRACK_CREDIT: &str = "GPlates · ZAHIROVIC2022 · 20 Ma samples";
-pub const LITHOLOGY_CREDIT: &str = "Hartmann & Moosdorf · 0.5° GLiM";
+pub(crate) const QUAKE_TABLE: &str = include_str!("../assets/earthquakes.csv");
+#[cfg(target_os = "macos")]
+pub(crate) const TRACK_CREDIT: &str = "GPlates · ZAHIROVIC2022 · 20 Ma samples";
+#[cfg(target_os = "macos")]
+pub(crate) const LITHOLOGY_CREDIT: &str = "Hartmann & Moosdorf · 0.5° GLiM";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Body {
@@ -48,7 +53,6 @@ impl Body {
     }
 
     /// Approximate map scale on a sphere, in metres.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn map_radius_m(self) -> f64 {
         match self {
             Self::Earth => 6_371_000.0,
@@ -62,7 +66,8 @@ impl Body {
         }
     }
 
-    pub fn credit(self) -> &'static str {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn credit(self) -> &'static str {
         match self {
             Self::Earth => EARTH_CREDIT,
             Self::Moon => "NASA SVS · LRO WAC color mosaic",
@@ -127,7 +132,8 @@ impl Body {
 pub struct GeologicUnit {
     pub code: &'static str,
     pub name: &'static str,
-    pub color: [u8; 3],
+    #[cfg(any(target_os = "macos", test))]
+    pub(crate) color: [u8; 3],
 }
 
 pub struct GeologicMap {
@@ -144,14 +150,19 @@ impl GeologicMap {
                 let mut fields = row.split('\t');
                 let code = fields.next().expect("missing mapped unit code");
                 let name = fields.next().expect("missing mapped unit name");
-                let color = std::array::from_fn(|_| {
+                let _color: [u8; 3] = std::array::from_fn(|_| {
                     fields
                         .next()
                         .expect("missing unit color")
                         .parse()
                         .expect("invalid RGB channel")
                 });
-                GeologicUnit { code, name, color }
+                GeologicUnit {
+                    code,
+                    name,
+                    #[cfg(any(target_os = "macos", test))]
+                    color: _color,
+                }
             })
             .collect();
         Self { grid, units, width }
@@ -179,14 +190,17 @@ pub struct Site {
     pub longitude: f64,
     pub source: String,
     pub kind: String,
-    pub diameter_km: Option<f64>,
+    #[cfg(target_os = "macos")]
+    pub(crate) diameter_km: Option<f64>,
     pub url: String,
-    pub user: bool,
+    #[cfg(target_os = "macos")]
+    pub(crate) user: bool,
     pub scenario: Option<Scenario>,
 }
 
+#[cfg(target_os = "macos")]
 impl Site {
-    pub fn point(&self) -> Vec3 {
+    pub(crate) fn point(&self) -> Vec3 {
         Vec3::from_geo(self.latitude, self.longitude)
     }
 }
@@ -207,7 +221,9 @@ pub fn sites() -> Vec<Site> {
                 latitude,
                 longitude,
                 kind,
+                #[cfg(target_os = "macos")]
                 diameter_km: None,
+                #[cfg(target_os = "macos")]
                 user: false,
                 scenario: None,
                 source: "NOAA NCEI · Significant Volcanic Eruptions".into(),
@@ -230,11 +246,7 @@ pub fn sites() -> Vec<Site> {
             let latitude = fields.next()?.parse().ok()?;
             let longitude = fields.next()?.parse().ok()?;
             let kind = fields.next()?.into();
-            let diameter_km = fields
-                .next()?
-                .parse::<f64>()
-                .ok()
-                .filter(|value| *value >= 0.0);
+            let _diameter = fields.next()?;
             let url = fields.next()?.into();
             Some(Site {
                 body,
@@ -242,8 +254,10 @@ pub fn sites() -> Vec<Site> {
                 latitude,
                 longitude,
                 kind,
-                diameter_km,
+                #[cfg(target_os = "macos")]
+                diameter_km: _diameter.parse::<f64>().ok().filter(|value| *value >= 0.0),
                 url,
+                #[cfg(target_os = "macos")]
                 user: false,
                 scenario: None,
                 source: "IAU / USGS · Gazetteer of Planetary Nomenclature".into(),
@@ -252,13 +266,15 @@ pub fn sites() -> Vec<Site> {
     volcanoes.chain(planetary).collect()
 }
 
-pub struct Quake {
-    pub position: Vec3,
-    pub magnitude: f64,
+#[cfg(any(target_os = "macos", test))]
+pub(crate) struct Quake {
+    pub(crate) position: Vec3,
+    pub(crate) magnitude: f64,
 }
 
-pub fn earthquakes() -> Vec<Quake> {
-    include_str!("../assets/earthquakes.csv")
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn earthquakes() -> Vec<Quake> {
+    QUAKE_TABLE
         .lines()
         .skip(1)
         .filter_map(|row| {
@@ -274,7 +290,8 @@ pub fn earthquakes() -> Vec<Quake> {
         .collect()
 }
 
-pub struct FieldNote {
+#[cfg(target_os = "macos")]
+pub(crate) struct FieldNote {
     pub body: Body,
     pub title: &'static str,
     pub latitude: f64,
@@ -284,7 +301,8 @@ pub struct FieldNote {
     pub url: &'static str,
 }
 
-pub const FIELD_NOTES: &[FieldNote] = &[
+#[cfg(target_os = "macos")]
+pub(crate) const FIELD_NOTES: &[FieldNote] = &[
     FieldNote {
         body: Body::Earth,
         title: "Kīlauea fissure 17",
@@ -323,14 +341,17 @@ pub const FIELD_NOTES: &[FieldNote] = &[
     },
 ];
 
-pub fn boundary_lines() -> Vec<Vec<Vec3>> {
+#[cfg(target_os = "macos")]
+pub(crate) fn boundary_lines() -> Vec<Vec<Vec3>> {
     read_lines(include_str!("../assets/plate-boundaries.txt"))
 }
 
+#[cfg(target_os = "macos")]
 pub fn lunar_structures() -> Vec<Vec<Vec3>> {
     read_lines(include_str!("../assets/moon-structures.txt"))
 }
 
+#[cfg(target_os = "macos")]
 fn read_lines(contents: &str) -> Vec<Vec<Vec3>> {
     contents
         .split('>')
@@ -345,14 +366,16 @@ fn read_lines(contents: &str) -> Vec<Vec<Vec3>> {
         .collect()
 }
 
+#[cfg(any(target_os = "macos", test))]
 #[derive(Clone)]
-pub struct Track {
-    pub name: String,
-    pub points: Vec<(f64, Vec3)>,
+pub(crate) struct Track {
+    pub(crate) name: String,
+    pub(crate) points: Vec<(f64, Vec3)>,
 }
 
+#[cfg(any(target_os = "macos", test))]
 impl Track {
-    pub fn at(&self, age: f64) -> Vec3 {
+    pub(crate) fn at(&self, age: f64) -> Vec3 {
         let next = self
             .points
             .partition_point(|(sample_age, _)| *sample_age <= age);
@@ -368,7 +391,8 @@ impl Track {
     }
 }
 
-pub fn tracks() -> Vec<Track> {
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn tracks() -> Vec<Track> {
     let mut tracks = Vec::<Track>::new();
     for row in include_str!("../assets/plate-history.csv").lines().skip(1) {
         let fields: Vec<_> = row.split(',').collect();
@@ -517,8 +541,10 @@ fn parse_sites(contents: &str) -> Result<Vec<Site>, String> {
                 source.into()
             },
             kind: "Georeferenced sample".into(),
+            #[cfg(target_os = "macos")]
             diameter_km: None,
             url: String::new(),
+            #[cfg(target_os = "macos")]
             user: true,
             scenario,
         });
@@ -593,18 +619,17 @@ mod tests {
 
     #[test]
     fn atlas_units_and_catalogues_use_verified_control_points() {
-        assert_eq!(
-            Body::Mars
-                .geology()
-                .unwrap()
-                .at(18.65, -133.8)
-                .unwrap()
-                .code,
-            "Ave"
-        );
+        let martian_unit = Body::Mars.geology().unwrap().at(18.65, -133.8).unwrap();
+        assert_eq!(martian_unit.code, "Ave");
+        assert_eq!(martian_unit.color, [204, 124, 89]);
         assert!(Body::Moon.geology().unwrap().at(20.19, 30.77).is_some());
         assert_eq!(lithology(37.748, 14.999), 5);
-        assert_eq!(earthquakes().len(), 2_130);
+        let quakes = earthquakes();
+        assert_eq!(quakes.len(), 2_130);
+        let (lat, lon) = quakes[0].position.geo();
+        assert!((lat + 20.9273).abs() < 1e-8);
+        assert!((lon - 169.3819).abs() < 1e-8);
+        assert_eq!(quakes[0].magnitude, 5.5);
         let places = sites();
         assert_eq!(places.len(), 14_264 + 279);
         let pele = places

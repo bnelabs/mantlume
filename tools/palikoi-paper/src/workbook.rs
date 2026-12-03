@@ -95,7 +95,7 @@ pub fn extract(path: &Path, sheet: &str, first: u32, last: u32) -> Result<Value>
     })?;
 
     Ok(json!({
-        "format": "mantlume-workbook-extract/1",
+        "format": "palikoi-workbook-extract/1",
         "craft_libs_revision": CRAFT_REVISION,
         "source_sha256": digest(&bytes),
         "sheet": {"name": entry.name, "id": entry.sheet_id, "date_1904": workbook.date_1904},
@@ -104,4 +104,44 @@ pub fn extract(path: &Path, sheet: &str, first: u32, last: u32) -> Result<Value>
         "rows": rows,
         "reader_warnings": package.warnings(),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use craft_xlsx::{CellFormula, CellRef};
+
+    #[test]
+    fn export_preserves_cached_values_and_keeps_formulas_separate() {
+        let result = source_cell(
+            &Cell {
+                at: CellRef::parse("BO5031").unwrap(),
+                style: 4,
+                value: CellValue::Number(36.3),
+                formula: Some(CellFormula {
+                    text: "A1/10".into(),
+                    ..CellFormula::default()
+                }),
+                ..Cell::default()
+            },
+            &[],
+        );
+        assert_eq!(
+            result,
+            json!({
+                "cell": "BO5031", "kind": "number", "value": 36.3, "style_index": 4,
+                "formula": {"text":"A1/10", "attributes":[]},
+            }),
+        );
+        let unresolved = source_cell(
+            &Cell {
+                value: CellValue::Shared(7),
+                ..Cell::default()
+            },
+            &[],
+        );
+        assert_eq!(unresolved["kind"], "unresolved_shared_string");
+        assert_eq!(unresolved["value"], 7);
+        assert!(unresolved["formula"].is_null());
+    }
 }

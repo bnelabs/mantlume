@@ -1,0 +1,14 @@
+{
+  "axes": "wetherill",
+  "source": "Synthetic isotope-pair control with analytical 2σ uncertainties",
+  "minimum_age_ma": 0,
+  "maximum_age_ma": 3000,
+  "curve_points": 256,
+  "fit_discordia": true,
+  "measurements": [
+    {"id":"U1","x":0.60,"y":0.083,"x_2sigma":0.02,"y_2sigma":0.002,"rho":0.2},
+    {"id":"U2","x":2.10,"y":0.145,"x_2sigma":0.02,"y_2sigma":0.002,"rho":0.2},
+    {"id":"U3","x":3.70,"y":0.210,"x_2sigma":0.02,"y_2sigma":0.002,"rho":0.2},
+    {"id":"U4","x":7.50,"y":0.365,"x_2sigma":0.02,"y_2sigma":0.002,"rho":0.2}
+  ]
+}

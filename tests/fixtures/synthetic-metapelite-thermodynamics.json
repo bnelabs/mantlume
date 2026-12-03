@@ -1,0 +1,86 @@
+{
+  "format": "mantlume-metapelite-thermo/1",
+  "reference": "Palikoi analytical test fixture, authored for numerical verification",
+  "reference_release": "synthetic/1",
+  "reference_revision": "1",
+  "endmembers": ["SiO2", "Al2O3", "H2O"],
+  "solutions": ["mx"],
+  "standard_state_check_max_kj_mol": 0,
+  "pressure_breaks_kbar": [2, 10],
+  "temperature_breaks_c": [420, 720],
+  "chebyshev_order": [3, 3],
+  "phases": {
+    "H2O": {
+      "codes": ["fluid"],
+      "formulas": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]],
+      "volumes": [1],
+      "constraints": [[1]],
+      "vertices": [[1]],
+      "sites": [],
+      "log_reference": [0],
+      "interaction_kj": [],
+      "gibbs_kj": [[[-5, 0, -0.25, 6, 0, 0, 0, 0, 0]]]
+    },
+    "cor": {
+      "codes": ["alumina"],
+      "formulas": [[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+      "volumes": [1],
+      "constraints": [[1]],
+      "vertices": [[1]],
+      "sites": [],
+      "log_reference": [0],
+      "interaction_kj": [],
+      "gibbs_kj": [[[-25, 0, 0, 10, 0, 0, 0, 0, 0]]]
+    },
+    "g": {
+      "codes": ["synthetic-garnet"],
+      "formulas": [[1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+      "volumes": [1],
+      "constraints": [[1]],
+      "vertices": [[1]],
+      "sites": [],
+      "log_reference": [0],
+      "interaction_kj": [],
+      "gibbs_kj": [[[-58, -50, 0, 17, 0, 0, 0, 0, 0]]]
+    },
+    "liq": {
+      "codes": ["silica-liquid"],
+      "formulas": [[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+      "volumes": [1],
+      "constraints": [[1]],
+      "vertices": [[1]],
+      "sites": [],
+      "log_reference": [0],
+      "interaction_kj": [],
+      "gibbs_kj": [[[-60, 0, -0.20, 7, 0, 0, 0, 0, 0]]]
+    },
+    "mx": {
+      "codes": ["silica", "alumina"],
+      "formulas": [
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      ],
+      "volumes": [1, 1],
+      "constraints": [[1, 0], [0, 1]],
+      "vertices": [[1, 0], [0, 1]],
+      "sites": [
+        {"numerator": [1, 0], "denominator": [1, 1], "exponents": [1, 0]},
+        {"numerator": [0, 1], "denominator": [1, 1], "exponents": [0, 1]}
+      ],
+      "log_reference": [0.2, -0.1],
+      "interaction_kj": [[1, 0.2, 0.001]],
+      "gibbs_kj": [[[-4, 0.5, 0, 6, 0, 0, 1, 0, 0], [-6, -0.25, 0, 8, 0, 0, 0.5, 0, 0]]]
+    },
+    "q": {
+      "codes": ["silica"],
+      "formulas": [[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+      "volumes": [1],
+      "constraints": [[1]],
+      "vertices": [[1]],
+      "sites": [],
+      "log_reference": [0],
+      "interaction_kj": [],
+      "gibbs_kj": [[[-12, 0, 0, 8, 0, 0, 0, 0, 0]]]
+    }
+  }
+}

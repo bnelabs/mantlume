@@ -1,11 +1,16 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+const MAX_INTEGER_DIGITS: usize = 1024;
+const MAX_SAFE_INTEGER: u64 = (1_u64 << f64::MANTISSA_DIGITS) - 1;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Null,
     Bool(bool),
     Number(f64),
+    // Keep large integer tokens exact while scientific quantities use f64.
+    ExactInteger(String),
     Text(String),
     Array(Vec<Value>),
     Object(BTreeMap<String, Value>),
@@ -38,6 +43,36 @@ impl Value {
         } else {
             None
         }
+    }
+
+    /// Returns the original digits, including any sign, for a preserved large integer.
+    pub fn exact_integer(&self) -> Option<&str> {
+        if let Self::ExactInteger(digits) = self {
+            Some(digits)
+        } else {
+            None
+        }
+    }
+
+    /// Reads a signed integer without rounding a preserved token or saturating a float.
+    pub fn i64(&self) -> Option<i64> {
+        if let Some(digits) = self.exact_integer() {
+            return digits.parse().ok();
+        }
+        let number = self.number()?;
+        if number.abs() <= MAX_SAFE_INTEGER as f64 && number.fract() == 0.0 {
+            Some(number as i64)
+        } else {
+            None
+        }
+    }
+
+    /// Reads an unsigned integer without rounding a preserved token or saturating a float.
+    pub fn u64(&self) -> Option<u64> {
+        if let Some(digits) = self.exact_integer() {
+            return digits.parse().ok();
+        }
+        u64::try_from(self.i64()?).ok()
     }
 
     pub fn encode(&self) -> String {
@@ -92,8 +127,11 @@ impl Value {
             Self::Null => out.push_str("null"),
             Self::Bool(true) => out.push_str("true"),
             Self::Bool(false) => out.push_str("false"),
-            Self::Number(x) if x.is_finite() => write!(out, "{x}").unwrap(),
+            Self::Number(x) if x.is_finite() => {
+                let _ = write!(out, "{x}");
+            }
             Self::Number(_) => out.push_str("null"),
+            Self::ExactInteger(digits) => out.push_str(digits),
             Self::Text(text) => quote(text, out),
             Self::Array(values) => {
                 out.push('[');
@@ -146,7 +184,9 @@ fn quote(text: &str, out: &mut String) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if c <= '\u{1f}' => write!(out, "\\u{:04x}", c as u32).unwrap(),
+            c if c <= '\u{1f}' => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
             c => out.push(c),
         }
     }
@@ -154,26 +194,43 @@ fn quote(text: &str, out: &mut String) {
 }
 
 pub fn parse(input: &str) -> Result<Value, String> {
-    let mut parser = Parser(input);
+    let mut parser = Parser {
+        input,
+        remaining: input,
+    };
     let value = parser.value(0)?;
     parser.space();
-    if !parser.0.is_empty() {
-        return Err("Unexpected data after the JSON document.".into());
+    if !parser.remaining.is_empty() {
+        return Err(parser.error("Unexpected data after the JSON document."));
     }
     Ok(value)
 }
 
-struct Parser<'a>(&'a str);
+struct Parser<'a> {
+    input: &'a str,
+    remaining: &'a str,
+}
 
 impl Parser<'_> {
+    fn error(&self, message: &str) -> String {
+        self.error_at(self.remaining, message)
+    }
+
+    fn error_at(&self, remaining: &str, message: &str) -> String {
+        let prefix = &self.input[..self.input.len() - remaining.len()];
+        let line = prefix.bytes().filter(|&byte| byte == b'\n').count() + 1;
+        let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+        format!("Line {line}, column {column}. {message}")
+    }
+
     fn space(&mut self) {
-        self.0 = self.0.trim_start_matches([' ', '\t', '\r', '\n']);
+        self.remaining = self.remaining.trim_start_matches([' ', '\t', '\r', '\n']);
     }
 
     fn consume(&mut self, ch: char) -> bool {
         self.space();
-        if let Some(rest) = self.0.strip_prefix(ch) {
-            self.0 = rest;
+        if let Some(rest) = self.remaining.strip_prefix(ch) {
+            self.remaining = rest;
             true
         } else {
             false
@@ -184,22 +241,22 @@ impl Parser<'_> {
         if self.consume(ch) {
             Ok(())
         } else {
-            Err(format!("Expected '{ch}'."))
+            Err(self.error(&format!("Expected '{ch}'.")))
         }
     }
 
     fn next(&mut self) -> Option<char> {
-        let ch = self.0.chars().next()?;
-        self.0 = &self.0[ch.len_utf8()..];
+        let ch = self.remaining.chars().next()?;
+        self.remaining = &self.remaining[ch.len_utf8()..];
         Some(ch)
     }
 
     fn value(&mut self, depth: usize) -> Result<Value, String> {
         if depth > 48 {
-            return Err("JSON nesting exceeds 48 levels.".into());
+            return Err(self.error("JSON nesting exceeds 48 levels."));
         }
         self.space();
-        match self.0.as_bytes().first().copied() {
+        match self.remaining.as_bytes().first().copied() {
             Some(b'"') => self.string().map(Value::Text),
             Some(b'{') => {
                 self.next();
@@ -208,10 +265,12 @@ impl Parser<'_> {
                     return Ok(Value::Object(fields));
                 }
                 loop {
+                    self.space();
+                    let key_start = self.remaining;
                     let key = self.string()?;
                     self.require(':')?;
                     if fields.insert(key, self.value(depth + 1)?).is_some() {
-                        return Err("Duplicate JSON object key.".into());
+                        return Err(self.error_at(key_start, "Duplicate JSON object key."));
                     }
                     if self.consume('}') {
                         return Ok(Value::Object(fields));
@@ -237,46 +296,68 @@ impl Parser<'_> {
             Some(b'f') if self.literal("false") => Ok(Value::Bool(false)),
             Some(b'n') if self.literal("null") => Ok(Value::Null),
             Some(b'-' | b'0'..=b'9') => self.numeric(),
-            _ => Err("Invalid JSON value.".into()),
+            _ => Err(self.error("Invalid JSON value.")),
         }
     }
 
     fn literal(&mut self, text: &str) -> bool {
-        self.0.strip_prefix(text).is_some_and(|rest| {
-            self.0 = rest;
+        self.remaining.strip_prefix(text).is_some_and(|rest| {
+            self.remaining = rest;
             true
         })
     }
 
     fn numeric(&mut self) -> Result<Value, String> {
-        let original = self.0;
+        let original = self.remaining;
         self.literal("-");
         if !self.literal("0") && self.digits() == 0 {
-            return Err("Invalid number.".into());
+            return Err(self.error("Invalid number."));
         }
-        if self.literal(".") && self.digits() == 0 {
-            return Err("Missing digits after decimal point.".into());
+        let fraction = self.literal(".");
+        if fraction && self.digits() == 0 {
+            return Err(self.error("Missing digits after decimal point."));
         }
-        if self.literal("e") || self.literal("E") {
+        let exponent = self.literal("e") || self.literal("E");
+        if exponent {
             if !self.literal("+") {
                 self.literal("-");
             }
             if self.digits() == 0 {
-                return Err("Missing exponent digits.".into());
+                return Err(self.error("Missing exponent digits."));
             }
         }
-        let numeric = original[..original.len() - self.0.len()]
+        let token = &original[..original.len() - self.remaining.len()];
+        if !fraction && !exponent {
+            let digits = token.strip_prefix('-').unwrap_or(token);
+            if digits.len() > MAX_INTEGER_DIGITS {
+                return Err(self.error_at(
+                    original,
+                    &format!("JSON integer exceeds {MAX_INTEGER_DIGITS} decimal digits."),
+                ));
+            }
+            if token
+                .parse::<i64>()
+                .map_or(true, |n| n.unsigned_abs() > MAX_SAFE_INTEGER)
+            {
+                return Ok(Value::ExactInteger(token.to_owned()));
+            }
+        }
+        let numeric = token
             .parse::<f64>()
-            .map_err(|_| "Invalid number.")?;
+            .map_err(|_| self.error_at(original, "Invalid number."))?;
         if !numeric.is_finite() {
-            return Err("JSON number must be finite.".into());
+            return Err(self.error_at(original, "JSON number must be finite."));
         }
         Ok(Value::Number(numeric))
     }
 
     fn digits(&mut self) -> usize {
-        let count = self.0.bytes().take_while(u8::is_ascii_digit).count();
-        self.0 = &self.0[count..];
+        let count = self
+            .remaining
+            .bytes()
+            .take_while(u8::is_ascii_digit)
+            .count();
+        self.remaining = &self.remaining[count..];
         count
     }
 
@@ -284,6 +365,7 @@ impl Parser<'_> {
         self.require('"')?;
         let mut text = String::new();
         loop {
+            let position = self.remaining;
             match self.next() {
                 Some('"') => return Ok(text),
                 Some('\\') => match self.next() {
@@ -297,22 +379,25 @@ impl Parser<'_> {
                         let high = self.hex4()?;
                         let code = if (0xd800..=0xdbff).contains(&high) {
                             if !self.literal("\\u") {
-                                return Err("Unpaired Unicode surrogate.".into());
+                                return Err(self.error("Unpaired Unicode surrogate."));
                             }
                             let low = self.hex4()?;
                             if !(0xdc00..=0xdfff).contains(&low) {
-                                return Err("Invalid Unicode surrogate pair.".into());
+                                return Err(self.error("Invalid Unicode surrogate pair."));
                             }
                             0x1_0000 + (high - 0xd800) * 1024 + low - 0xdc00
                         } else {
                             high
                         };
-                        text.push(char::from_u32(code).ok_or("Invalid Unicode value.")?);
+                        text.push(
+                            char::from_u32(code)
+                                .ok_or_else(|| self.error("Invalid Unicode value."))?,
+                        );
                     }
-                    _ => return Err("Invalid JSON string escape.".into()),
+                    _ => return Err(self.error_at(position, "Invalid JSON string escape.")),
                 },
                 Some(c) if c > '\u{1f}' => text.push(c),
-                _ => return Err("Unterminated or invalid JSON string.".into()),
+                _ => return Err(self.error_at(position, "Unterminated or invalid JSON string.")),
             }
         }
     }
@@ -320,11 +405,12 @@ impl Parser<'_> {
     fn hex4(&mut self) -> Result<u32, String> {
         let mut value = 0;
         for _ in 0..4 {
+            let position = self.remaining;
             value = value * 16
                 + self
                     .next()
                     .and_then(|c| c.to_digit(16))
-                    .ok_or("Expected four hex digits.")?;
+                    .ok_or_else(|| self.error_at(position, "Expected four hex digits."))?;
         }
         Ok(value)
     }
@@ -343,5 +429,71 @@ mod tests {
         for input in ["01", "1e-", "\"\\ud800\"", "[2,]", r#"{"a":1,"a":2}"#] {
             assert!(parse(input).is_err(), "{input}");
         }
+    }
+
+    #[test]
+    fn retains_publisher_ids_and_locates_invalid_tokens() {
+        let ids = r#"{"id":18446744073709551615,"next":18446744073709551616,"signed":-9223372036854775808}"#;
+        let parsed = parse(ids).unwrap();
+        assert_eq!(parsed.encode(), ids);
+        assert_ne!(parsed.get("id"), parsed.get("next"));
+        assert_eq!(parsed.get("id").unwrap().number(), None);
+        assert_eq!(
+            parsed.get("id").and_then(Value::exact_integer),
+            Some("18446744073709551615")
+        );
+        assert_eq!(parse("9007199254740991").unwrap().exact_integer(), None);
+        let error = parse("{\n  \"🌍\": [1, @]\n}").unwrap_err();
+        assert_eq!(error, "Line 2, column 12. Invalid JSON value.");
+    }
+
+    #[test]
+    fn checked_integer_accessors_respect_sign_and_range() {
+        for (token, signed, unsigned) in [
+            ("-9223372036854775809", None, None),
+            ("-9223372036854775808", Some(i64::MIN), None),
+            ("-1", Some(-1), None),
+            ("-0", Some(0), Some(0)),
+            ("6e1", Some(60), Some(60)),
+            (
+                "9007199254740991",
+                Some(9_007_199_254_740_991),
+                Some(9_007_199_254_740_991),
+            ),
+            (
+                "9007199254740993",
+                Some(9_007_199_254_740_993),
+                Some(9_007_199_254_740_993),
+            ),
+            ("9223372036854775807", Some(i64::MAX), Some(i64::MAX as u64)),
+            ("9223372036854775808", None, Some(1_u64 << 63)),
+            ("18446744073709551615", None, Some(u64::MAX)),
+            ("18446744073709551616", None, None),
+            ("9007199254740993.0", None, None),
+            ("1.25", None, None),
+            ("\"1\"", None, None),
+            ("true", None, None),
+        ] {
+            let value = parse(token).unwrap();
+            assert_eq!(value.i64(), signed, "{token}");
+            assert_eq!(value.u64(), unsigned, "{token}");
+        }
+        for number in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(Value::Number(number).i64(), None);
+            assert_eq!(Value::Number(number).u64(), None);
+        }
+    }
+
+    #[test]
+    fn bounds_integer_tokens_without_counting_the_sign() {
+        let largest = format!("-{}", "9".repeat(MAX_INTEGER_DIGITS));
+        assert_eq!(
+            parse(&largest).unwrap().exact_integer(),
+            Some(largest.as_str())
+        );
+        assert_eq!(
+            parse(&format!("{largest}9")).unwrap_err(),
+            format!("Line 1, column 1. JSON integer exceeds {MAX_INTEGER_DIGITS} decimal digits.")
+        );
     }
 }

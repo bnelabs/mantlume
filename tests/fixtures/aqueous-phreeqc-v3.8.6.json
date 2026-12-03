@@ -1,0 +1,181 @@
+{
+  "format": "palikoi-aqueous-reference/1",
+  "generator": "USGS PHREEQC 3.8.6 command-line executable, built from the v3.8.6 release",
+  "reference": "https://github.com/phreeqc-dev/phreeqc3/releases/tag/v3.8.6",
+  "phreeqc_dat_sha256": "59373961d648dfbf68a40744060c1d64f57ecbec98f4f5fb89f3a1b4213ccd10",
+  "pitzer_dat_sha256": "06ab2debc0cdb333598118df953165499c2f762a79de5f2df55dec6b78b02589",
+  "electroneutrality_tolerance_eq_kgw": 1e-12,
+  "input_files": {
+    "phreeqc.dat": "SELECTED_OUTPUT 1\n  -file chemical-controls.tsv\n  -reset false\n  -simulation true\n  -state true\n  -pH true\n  -ionic_strength true\n  -high_precision true\n  -saturation_indices Calcite Aragonite Gypsum\n  -molalities Ca+2 Mg+2 HCO3- CO3-2 CaSO4 CO2\nSOLUTION 1 freshwater\n  units mol/kgw\n  temp 25\n  pH 7 charge\n  Ca 0.001\n  C(4) 0.002\n  Na 0.002\n  Cl 0.002\nEND\nSOLUTION 2 seawater check\n  units mol/kgw\n  temp 25\n  pH 8 charge\n  Na 0.469\n  Mg 0.0528\n  Ca 0.0103\n  K 0.0102\n  Cl 0.5466\n  C(4) 0.0021\n  S(6) 0.0282\nEND\nSOLUTION 3 gas-equilibrated calcium chloride\n  units mol/kgw\n  temp 25\n  pH 7 charge\n  Ca 0.010\n  Cl 0.019\nEQUILIBRIUM_PHASES 3\n  CO2(g) -1 10\nEND\n",
+    "redox-25.pqi": "SELECTED_OUTPUT\n  -file redox-25.tsv\n  -reset false\n  -pH true\n  -pe true\n  -ionic_strength true\n  -high_precision true\n  -activities Fe+2 Fe+3 FeOH+2 HS- SO4-2\n  -molalities Fe+2 Fe+3 FeOH+2 Fe(OH)2+ Fe(OH)3 Fe(OH)4- HS- SO4-2\n  -saturation_indices Fe(OH)3(a) Siderite Pyrite\nSOLUTION\n  units mol/kgw\n  temp 25\n  pH 8.215974693143641\n  pe 5.9162246010629165\n  redox pe\n  Fe 0.00001\n  S 0.0001\n  C(4) 0.001\n  Na 0.006\n  Cl 0.0048\nEND\n",
+    "pitzer.dat": "PITZER\n  -macinnes false\nSELECTED_OUTPUT\n  -file brine-control.tsv\n  -reset false\n  -pH true\n  -ionic_strength true\n  -high_precision true\n  -activities H2O Na+ Ca+2 Mg+2 Cl- SO4-2\n  -saturation_indices Gypsum Anhydrite Halite\nSOLUTION 1 Concentrated Na-Ca-Mg-Cl-SO4\n  units mol/kgw\n  temp 25\n  pH 7 charge\n  Na 3.95\n  Ca 0.12\n  Mg 0.22\n  Cl 4.43\n  S(6) 0.10\nEND\n"
+  },
+  "cases": [
+    {
+      "case": "freshwater",
+      "request": {
+        "source": "Synthetic PHREEQC 3.8.6 comparison at 25 °C",
+        "activity_model": "wateq-b-dot",
+        "temperature_c": 25,
+        "totals_mol_kgw": {
+          "Ca": 0.001,
+          "C": 0.002,
+          "Na": 0.002,
+          "Cl": 0.002
+        },
+        "boundary": {
+          "kind": "closed-dic"
+        }
+      },
+      "expected": {
+        "ph": 8.1246825064,
+        "ionic_strength_mol_kgw": 0.004959995341353,
+        "saturation_indices": {
+          "calcite": 0.3936109424023,
+          "aragonite": 0.2497063145208
+        }
+      },
+      "absolute_tolerance": {
+        "ph": 0.001,
+        "ionic_strength_mol_kgw": 1e-06,
+        "saturation_indices": 0.002
+      }
+    },
+    {
+      "case": "seawater",
+      "request": {
+        "source": "Synthetic PHREEQC 3.8.6 comparison at 25 °C",
+        "activity_model": "wateq-b-dot",
+        "temperature_c": 25,
+        "totals_mol_kgw": {
+          "Na": 0.469,
+          "Mg": 0.0528,
+          "Ca": 0.0103,
+          "K": 0.0102,
+          "Cl": 0.5466,
+          "C": 0.0021,
+          "S": 0.0282
+        },
+        "boundary": {
+          "kind": "closed-dic"
+        }
+      },
+      "expected": {
+        "ph": 8.51390942396,
+        "ionic_strength_mol_kgw": 0.6470543090395,
+        "saturation_indices": {
+          "calcite": 1.014704431956,
+          "aragonite": 0.8707998040743,
+          "gypsum": -0.8192875887067
+        }
+      },
+      "absolute_tolerance": {
+        "ph": 0.06,
+        "ionic_strength_mol_kgw": 0.001,
+        "saturation_indices": 0.06
+      }
+    },
+    {
+      "case": "gas",
+      "request": {
+        "source": "Synthetic PHREEQC 3.8.6 comparison at 25 °C",
+        "activity_model": "wateq-b-dot",
+        "temperature_c": 25,
+        "totals_mol_kgw": {
+          "Ca": 0.01,
+          "Cl": 0.019
+        },
+        "boundary": {
+          "kind": "fixed-pco2",
+          "pco2_atm": 0.1
+        }
+      },
+      "expected": {
+        "ph": 5.744811922747,
+        "ionic_strength_mol_kgw": 0.02996109828273,
+        "saturation_indices": {
+          "calcite": -1.450683576133,
+          "aragonite": -1.594588204015
+        }
+      },
+      "absolute_tolerance": {
+        "ph": 0.001,
+        "ionic_strength_mol_kgw": 1e-06,
+        "saturation_indices": 0.002
+      }
+    },
+    {
+      "case": "pitzer",
+      "request": {
+        "source": "PHREEQC 3.8.6 control Concentrated Na-Ca-Mg-Cl-SO4",
+        "temperature_c": 25,
+        "activity_model": "pitzer",
+        "boundary": {
+          "kind": "closed-dic"
+        },
+        "totals_mol_kgw": {
+          "Na": 3.95,
+          "Ca": 0.12,
+          "Mg": 0.22,
+          "Cl": 4.43,
+          "S": 0.1
+        }
+      },
+      "expected": {
+        "ph": 6.093100405917,
+        "ionic_strength_mol_kgw": 5.069998987863,
+        "saturation_indices": {
+          "gypsum": 0.5526798784848,
+          "anhydrite": 0.3679075261952,
+          "halite": -0.4717451590938
+        },
+        "water_activity": 0.8274689302448369
+      },
+      "absolute_tolerance": {
+        "ph": 0.001,
+        "ionic_strength_mol_kgw": 1e-06,
+        "saturation_indices": 0.006,
+        "water_activity": 2e-05
+      }
+    },
+    {
+      "case": "Fe–sulfate at prescribed Eh",
+      "request": {
+        "source": "PHREEQC 3.8.6 mixed Fe–sulfate control at matched pH and pe. Palikoi solves electroneutrality with the prescribed Eh.",
+        "activity_model": "wateq-b-dot",
+        "temperature_c": 25,
+        "eh_v": 0.35,
+        "totals_mol_kgw": {
+          "Fe": 1e-05,
+          "S": 0.0001,
+          "C": 0.001,
+          "Na": 0.006,
+          "Cl": 0.0048
+        },
+        "boundary": {
+          "kind": "closed-dic"
+        }
+      },
+      "expected": {
+        "ionic_strength_mol_kgw": 0.006092550507065,
+        "saturation_indices": {
+          "amorphous_ferric_hydroxide": 2.585391499976,
+          "siderite": -4.336847295866,
+          "pyrite": -146.9123160441
+        },
+        "log10_activities": {
+          "Fe+2": -10.06749355967,
+          "Fe+3": -17.1712689586,
+          "FeOH+2": -11.14538213908,
+          "HS-": -91.79411053642,
+          "SO4-2": -4.170892984088
+        }
+      },
+      "absolute_tolerance": {
+        "ionic_strength_mol_kgw": 3e-08,
+        "saturation_indices": 0.002,
+        "log10_activities": 0.002
+      }
+    }
+  ]
+}

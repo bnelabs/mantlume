@@ -14,6 +14,12 @@ Palikoi is an offline geoscience workbench. It brings source maps, observations 
 | [Coupled Earth transect](Coupled-Transect.md) | Replay Whetstone Lake burial, heat transport, mineral evolution and phase extraction |
 | [West Buchan](Buchan-Transect.md) | Replay the Kinnairdy assay with mapped field stations and independent regional age controls |
 | [Geological timescale](Geological-Timescale.md) | Navigate Earth ages and linked transect results |
+| [Geochronology](Geochronology.md) | Compare dated samples, fit U–Pb discordia and recalculate Lu–Hf model ages |
+| [Thermochronology](Thermochronology.md) | Calculate radial diffusion and use coupled parcel histories to compare cooling ages |
+| [Igneous petrology](Igneous-Petrology.md) | Evaluate live Gibbs calibrations, mineral formulae, viscosity and degassing |
+| [Gibbs emulator benchmark](Gibbs-Emulator-Benchmark.md) | Inspect held-out GEOROC coverage, phase agreement, speed and exact-solver routing |
+| [Stratigraphy and basins](Stratigraphy-and-Basins.md) | Model subsidence, infer age–depth histories and reconstruct fossil collection sites |
+| [Geophysics and tectonics](Geophysics-and-Tectonics.md) | Calculate earthquake statistics, lithospheric strength, drainage and flexure |
 | [Plate reconstruction](Plate-Reconstruction.md) | Browse the EarthByte timeline and reproduce modeled point transforms |
 | [Amphibolite capsule benchmarks](Metabasite.md) | Compare Acebuches and 16LZWX2 modes, chemistry and melt with published capsule experiments |
 | [Offline Projects](Projects.md) | Bind a measured assay to a survey unit and reopen the same calculation |

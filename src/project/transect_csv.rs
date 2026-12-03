@@ -2,7 +2,7 @@ use super::reopen;
 use crate::experiment::{field, label, number};
 use crate::export::csv_text;
 use crate::json::Value;
-use crate::metapelite::coupled::RESULT_FORMAT;
+use crate::metapelite::coupled::{ENERGETIC_MODEL, RESULT_FORMAT};
 use crate::packs::Pack;
 
 const PROVENANCE_COLUMNS: &str = concat!(
@@ -22,6 +22,23 @@ const PHASE_COLUMNS: &str = concat!(
     "step_index,equilibrium,phase_code,phase_name,phase_volume_method,wt_percent_before_extraction,",
     "volume_cm3_per_100g_bulk_before_extraction,solid_vol_percent_before_extraction",
 );
+const ENERGY_COLUMNS: &str = concat!(
+    ",sequestered_core_kg_per_initial_kg,conductive_j_m2,advective_j_m2,radiogenic_j_m2,",
+    "reaction_j_m2,extracted_fluid_j_m2,extracted_melt_j_m2,column_storage_change_j_m2,",
+    "residual_j_m2,residual_c_equivalent,parcel_temperature_after_source_c",
+);
+const ENERGY_FIELDS: [&str; 10] = [
+    "conductive_j_m2",
+    "advective_j_m2",
+    "radiogenic_j_m2",
+    "reaction_j_m2",
+    "extracted_fluid_j_m2",
+    "extracted_melt_j_m2",
+    "column_storage_change_j_m2",
+    "residual_j_m2",
+    "residual_c_equivalent",
+    "parcel_temperature_after_source_c",
+];
 const COMPONENT_COLUMNS: &str = concat!(
     "step_index,equilibrium,component_code,bulk_before_extraction_wt_percent,",
     "initial_kg_per_initial_kg,retained_after_extraction_kg_per_initial_kg,",
@@ -56,16 +73,28 @@ pub(crate) fn export(saved: &Value, installed: &[&Pack], table: Table) -> Result
 }
 
 pub(super) fn encode(project: &Value, table: Table) -> Result<String, String> {
-    let (format, columns) = match table {
-        Table::Trajectory => ("mantlume-transect-csv/1", TRAJECTORY_COLUMNS),
-        Table::Phases => ("mantlume-transect-phases-csv/1", PHASE_COLUMNS),
-        Table::Components => ("mantlume-transect-components-csv/1", COMPONENT_COLUMNS),
-    };
     let setup = field(project, "setup")?;
     let assay = field(setup, "assay")?;
     let location = field(field(project, "assay")?, "location")?;
     let formation = field(setup, "formation")?;
     let result = field(project, "simulation")?;
+    let model = label(result, "model")?;
+    let energetic = model == ENERGETIC_MODEL;
+    let (format, columns, extra) = match (table, energetic) {
+        (Table::Trajectory, true) => (
+            "palikoi-transect-trajectory-csv/1",
+            TRAJECTORY_COLUMNS,
+            ENERGY_COLUMNS,
+        ),
+        (Table::Components, true) => (
+            "palikoi-transect-components-csv/1",
+            COMPONENT_COLUMNS,
+            ",garnet_core_this_step_kg_per_initial_kg,cumulative_garnet_core_kg_per_initial_kg",
+        ),
+        (Table::Trajectory, false) => ("mantlume-transect-csv/1", TRAJECTORY_COLUMNS, ""),
+        (Table::Phases, _) => ("mantlume-transect-phases-csv/1", PHASE_COLUMNS, ""),
+        (Table::Components, false) => ("mantlume-transect-components-csv/1", COMPONENT_COLUMNS, ""),
+    };
     let provenance = [
         csv_text(format),
         csv_text(label(setup, "title")?),
@@ -83,7 +112,7 @@ pub(super) fn encode(project: &Value, table: Table) -> Result<String, String> {
         number(formation, "feature_id")?.to_string(),
         csv_text(label(formation, "unit_code")?),
         csv_text(label(result, "app_version")?),
-        csv_text(label(result, "model")?),
+        csv_text(model),
         csv_text(label(result, "equilibrium_model")?),
         csv_text(label(result, "thermal_method")?),
     ]
@@ -92,12 +121,12 @@ pub(super) fn encode(project: &Value, table: Table) -> Result<String, String> {
         return Err("Expected coupled trajectory frames.".into());
     };
 
-    let mut csv = format!("{PROVENANCE_COLUMNS}{columns}\r\n");
+    let mut csv = format!("{PROVENANCE_COLUMNS}{columns}{extra}\r\n");
     for (index, frame) in frames.iter().enumerate() {
         match table {
-            Table::Trajectory => trajectory_row(&mut csv, &provenance, index, frame)?,
+            Table::Trajectory => trajectory_row(&mut csv, &provenance, index, frame, energetic)?,
             Table::Phases => phase_rows(&mut csv, &provenance, index, frame, result)?,
-            Table::Components => component_rows(&mut csv, &provenance, index, frame)?,
+            Table::Components => component_rows(&mut csv, &provenance, index, frame, energetic)?,
         }
     }
     Ok(csv)
@@ -108,6 +137,7 @@ fn trajectory_row(
     provenance: &str,
     index: usize,
     frame: &Value,
+    energetic: bool,
 ) -> Result<(), String> {
     let inventory = field(frame, "inventory_after_extraction")?;
     let Value::Object(residuals) = field(inventory, "residual")? else {
@@ -126,28 +156,32 @@ fn trajectory_row(
         .filter_map(Value::text)
         .collect::<Vec<_>>()
         .join("|");
-    write_row(
-        csv,
-        provenance,
-        &[
-            number(frame, "elapsed_myr")?.to_string(),
-            number(frame, "age_ma")?.to_string(),
-            number(frame, "depth_km")?.to_string(),
-            number(frame, "vertical_velocity_km_myr")?.to_string(),
-            number(frame, "pressure_gpa")?.to_string(),
-            number(frame, "temperature_c")?.to_string(),
-            csv_text(frame.get("waypoint").and_then(Value::text).unwrap_or("")),
-            csv_text(label(frame, "equilibrium")?),
-            csv_text(&phase_codes),
-            number(inventory, "total_retained_kg")?.to_string(),
-            number(inventory, "total_extracted_fluid_kg")?.to_string(),
-            number(inventory, "total_extracted_melt_kg")?.to_string(),
-            residual.to_string(),
-            number(frame, "max_bulk_balance_residual_wt_percent")?.to_string(),
-            index.to_string(),
-            number(frame, "bulk_kg_before_extraction")?.to_string(),
-        ],
-    );
+    let mut row = vec![
+        number(frame, "elapsed_myr")?.to_string(),
+        number(frame, "age_ma")?.to_string(),
+        number(frame, "depth_km")?.to_string(),
+        number(frame, "vertical_velocity_km_myr")?.to_string(),
+        number(frame, "pressure_gpa")?.to_string(),
+        number(frame, "temperature_c")?.to_string(),
+        csv_text(frame.get("waypoint").and_then(Value::text).unwrap_or("")),
+        csv_text(label(frame, "equilibrium")?),
+        csv_text(&phase_codes),
+        number(inventory, "total_retained_kg")?.to_string(),
+        number(inventory, "total_extracted_fluid_kg")?.to_string(),
+        number(inventory, "total_extracted_melt_kg")?.to_string(),
+        residual.to_string(),
+        number(frame, "max_bulk_balance_residual_wt_percent")?.to_string(),
+        index.to_string(),
+        number(frame, "bulk_kg_before_extraction")?.to_string(),
+    ];
+    if energetic {
+        let energy = field(frame, "energy")?;
+        row.push(number(inventory, "total_sequestered_core_kg")?.to_string());
+        for key in ENERGY_FIELDS {
+            row.push(number(energy, key)?.to_string());
+        }
+    }
+    write_row(csv, provenance, &row);
     Ok(())
 }
 
@@ -192,13 +226,14 @@ fn component_rows(
     provenance: &str,
     index: usize,
     frame: &Value,
+    energetic: bool,
 ) -> Result<(), String> {
     let inventory = field(frame, "inventory_after_extraction")?;
     let bulk = field(frame, "assembled_bulk_wt_percent")?;
     let Value::Object(components) = bulk else {
         return Err("Expected modeled bulk component weights.".into());
     };
-    let inventories = [
+    let mut inventories = vec![
         field(inventory, "initial")?,
         field(inventory, "retained")?,
         field(frame, "fluid_extracted_this_step")?,
@@ -207,13 +242,19 @@ fn component_rows(
         field(inventory, "extracted_melt")?,
         field(inventory, "residual")?,
     ];
+    if energetic {
+        inventories.extend([
+            field(frame, "garnet_core_isolated_this_step")?,
+            field(inventory, "sequestered_core_kg_per_initial_kg")?,
+        ]);
+    }
     let prefix = format!(
         "{provenance},{index},{}",
         csv_text(label(frame, "equilibrium")?)
     );
     for component in components.keys() {
         let mut row = vec![csv_text(component), number(bulk, component)?.to_string()];
-        for values in inventories {
+        for values in &inventories {
             row.push(number(values, component)?.to_string());
         }
         write_row(csv, &prefix, &row);

@@ -59,6 +59,15 @@ jobs:
               cd /tmp/build
               install -o nobody -g nobody /recipe/PKGBUILD PKGBUILD
               install -o nobody -g nobody /archive.tar.gz "palikoi-$VERSION-linux-x86_64.tar.gz"
+              pkgver=$(sed -n "s/^pkgver=//p" PKGBUILD)
+              pkgrel=$(sed -n "s/^pkgrel=//p" PKGBUILD)
+              epoch=$(sed -n "s/^epoch=//p" PKGBUILD)
+              if [[ "$VERSION" == *-* ]]; then
+                test "$(vercmp "$pkgver" "${VERSION%%-*}")" = -1
+              else
+                test "$pkgver" = "$VERSION"
+              fi
+              test "$(vercmp "$epoch:$pkgver-$pkgrel" "0:0.9.0.alpha.8-1")" = 1
               runuser -u nobody -- makepkg --printsrcinfo > /recipe/.SRCINFO
               runuser -u nobody -- makepkg --verifysource
               runuser -u nobody -- makepkg --noconfirm

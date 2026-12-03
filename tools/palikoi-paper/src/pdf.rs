@@ -443,7 +443,7 @@ impl Formula {
 }
 
 fn glyph(fonts: &Fonts, text: &str, size: f32) -> Result<Formula> {
-    let display = text.replace('\u{2061}', "").replace('\u{2062}', "");
+    let display = text.replace(['\u{2061}', '\u{2062}'], "");
     let row = fonts.glyphs(&display, size, 0, &None)?;
     Ok(Formula {
         width: row.iter().map(|part| part.width).sum(),
@@ -577,9 +577,11 @@ pub(crate) fn render(
         let meta = Metadata {
             title: Some(layout.title.clone()),
             description: Some(subtitle.to_owned()),
-            authors: (!layout.author.is_empty())
-                .then(|| vec![layout.author.clone()])
-                .unwrap_or_default(),
+            authors: if layout.author.is_empty() {
+                Vec::new()
+            } else {
+                vec![layout.author.clone()]
+            },
             creator: "Palikoi Paper".into(),
             ..Default::default()
         };

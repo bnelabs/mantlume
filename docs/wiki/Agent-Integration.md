@@ -4,10 +4,20 @@ Palikoi provides a local MCP server over stdio. The server reads newline-delimit
 
 ## Tools
 
+Geochronology exposes `run_geochron_summary`, `compare_age_distributions`, `run_upb_concordia` and `run_luhf_evolution`. Use `resources/list` for the four editable `palikoi://examples/geochron-*` inputs. The local uncertainty tools are `run_sobol_sensitivity`, `run_forward_derivatives` and `run_bayesian_inversion`. These tools take a `request` object as listed in `tools/list`. [Geochronology](Geochronology.md) · [Sensitivity and inversion](Methods.md#sensitivity-and-inversion)
+
+For a competing-hypothesis study, pass the saved project and `suite` to `preview_study_run`. Approve the returned `plan_sha256` to execute the same plan. `replay_study_run` rechecks the resulting comparison against its source pins. [Study workflow](Study-Workspace.md#competing-hypotheses)
+
+`run_coupled_cooling_ages` takes a saved `project` and an `observations` object. Its receipt can also be checked with `replay_study_run`. The lithospheric strength workflow uses `run_lithospheric_yield_strength` with a `request` containing a cited heat-flow value, layers and optional earthquake catalog. [Coupled cooling ages](Thermochronology.md) · [Yield strength](Geophysics-and-Tectonics.md)
+
+The read-only research tools also expose `run_garnet_diffusion_geospeedometry`, `run_epma_thermobarometry`, `run_magma_decompression`, `run_easy_ro_history`, `run_basin_backstripping`, `run_okada_dislocation`, `fit_modified_gaussian_spectrum` and `run_gibbs_emulator`. Each accepts a `request` matching the CLI model input. Pack-bound calculations resolve the same manifest and layer pins as the CLI. A failed coverage gate routes the Gibbs request to the exact evaluator and records the reason. Changed weight bytes produce a digest error. [Optional emulator](Methods.md#optional-gibbs-emulator)
+
 | Tool | Result |
 | --- | --- |
 | `list_sources` | Machine-readable source links and bundle scope |
-| `list_atlas_packs` | Records and provenance for registered offline source packs |
+| `list_atlas_packs` | Declared layers and provenance for registered offline source packs |
+| `verify_atlas_pack` | Verify all layers and report feature or sample counts for a registered pack ID and version, matching `atlas verify` |
+| `read_terrain_profile` | The same geodesic terrain samples and source-pinned CSV as `atlas profile` |
 | `list_atlas_catalog` | Curated offline atlas packs with source, scale, coverage and acquisition links |
 | `list_geology_sources` | Public geological and planetary archives with available record levels, coverage, metadata and import options |
 | `researcher_inventory` | Search the 500 ranked researchers and return paper citations and DOI links to related datasets |
@@ -19,9 +29,14 @@ Palikoi provides a local MCP server over stdio. The server reads newline-delimit
 | `read_plate_topology` | Whole-Ma topology statistics and optional resolved Earth boundary and network geometry with source IDs and links |
 | `read_subsurface_section` | Borehole columns from an installed pack version, measured core recovery and interpreted seismic boundary rows with digests |
 | `read_study_observations` | Pin installed source layers and inspect per-record identity, units, uncertainty and map relations at a location |
-| `preview_study_run` | Prepare the exact bound assay, model assumptions, planned water change and approval digest |
+| `preview_study_run` | Prepare the bound assay, selected sensitivity parameter, proposed value, units and approval digest |
 | `execute_study_run` | Recheck the user-approved plan and run a separate, cited sensitivity |
 | `replay_study_run` | Rebuild a study observation report or the verified model comparison from a saved receipt |
+| `analyze_study_observations` | Recheck pinned study evidence and calculate a Dorset correlation or Balfour conductive profile |
+| `list_project_assays` | The assay list from `project assays` under `assays` |
+| `open_project` | Offline verification and calculation for a supplied project, matching `project open` |
+| `migrate_project` | Verified pack-pinned copy of a supplied project, matching `project migrate` |
+| `export_project_transect` | Replayed trajectory, phase or component CSV for a supplied coupled project |
 | `read_paper_evidence` | Replay a saved project and return the content-pinned project, citations, equations, CSV tables and installed observations within `radius_km` of the study site |
 | `inspect_atlas_packs` | Exact source polygon records and available grid or nearby-feature results at a coordinate |
 | `read_atlas_feature` | Original attributes for one vector feature by `pack_id`, `version`, `layer` and numeric `feature_id`, matching `palikoi atlas feature` |
@@ -41,12 +56,18 @@ Palikoi provides a local MCP server over stdio. The server reads newline-delimit
 | `run_whole_rock_path` | Coexisting phases, phase amounts, oxide balance and flagged transition regions for that bulk |
 | `reference_metapelite_path` | Editable whole-rock assay, water and ferric-iron inputs, and P–T knots |
 | `run_metapelite_path` | Offline Gibbs minimization for the supplied assay and path, with modes, compositions and oxide balances. The optional `equilibrium_model` selects the archived v1 or portable v2 solver. |
+| `sample_phase_diagram` | P–T sections with water and ferric iron sensitivities, using the rectangular grid by default or the adaptive quadtree when `adaptive` is true |
+| `run_coupled_transect` | The same calculation as `palikoi experiment` for a bound coupled request, with optional v3 heat and garnet-core ledgers |
+| `reference_metabasite_path` | Editable path for a pinned amphibolite benchmark |
+| `run_metabasite_path` | Evaluate a pinned or locally prepared amphibolite equilibrium grid with phases, compositions and coverage limits. [Metabasite workflow](Metabasite.md) |
 | `simulate_calcite` | A deterministic 81-frame run with model ID, inputs, dissolved species and residual |
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
 
-The server responds to MCP initialization, notifications and tool calls. Current releases negotiate protocol versions 2025-03-26, 2025-06-18 and 2025-11-25 for the implemented subset. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+The server negotiates protocol versions 2025-03-26, 2025-06-18 and 2025-11-25. On all three versions, successful tool calls return the complete result in `structuredContent` and as serialized JSON in `content[0].text`, even for large results. The June and November versions advertise an object `outputSchema` for each tool. Versioned scientific documents carry their own format and model identifiers inside that object. Failed tool calls return diagnostic text and set `isError`. The server caps each request at 64 MiB and resumes at the next line after a malformed or oversized message. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 
-The pack tools use the same saved configuration as the app, or the paths explicitly provided in `PALIKOI_ATLAS_PACKS`. Restart the server after changing those paths. The plate and subsurface tools require the installed pack ID and version. Paper evidence requires the packs named by the saved project. [Offline Atlas Packs](Atlas-Packs.md) · [Plate reconstruction](Plate-Reconstruction.md) · [Paper evidence](Research-Papers.md)
+Use `resources/list` to discover `palikoi://sources`, `palikoi://packs` and the editable JSON cases under `palikoi://examples/`. Tool annotations identify offline inspection and calculation. The Study execution tool checks the explicit approval digest. [MCP resources](https://modelcontextprotocol.io/specification/2025-11-25/server/resources) · [Study approvals](Study-Workspace.md)
+
+The pack tools read the app's saved configuration or the explicit `PALIKOI_ATLAS_PACKS` override. Connected sessions pick up saved registrations and changed files. Use `verify_atlas_pack` for payload validation. An environment override is inherited when a process starts, so launch a new session to change that override. Pack-specific tools require the installed pack ID and version. Project tools use the packs pinned by the supplied document. [Offline Atlas Packs](Atlas-Packs.md) · [Plate reconstruction](Plate-Reconstruction.md) · [Paper evidence](Research-Papers.md)
 
 For AI-assisted modelling, ask the harness to retrieve `reference_experiment`, inspect the site with `inspect_atlas_packs`, and propose explicit values before calling `run_calcite_experiment`. The tool takes an `experiment` object. Compare each case's process, inventory residual and input provenance. Save the same request for manual replay in the app or CLI. [Experiment fields and examples](Scenario-Experiments.md)
 
@@ -55,6 +76,8 @@ For a metamorphic path, pass the object from `reference_metamorphic_path` as `ex
 Use `reference_whole_rock_path` and `run_whole_rock_path` to compare Glen Roy assemblages across burial or temperature histories. The reference identifies one measured bulk and its calculation grid. Each result indicates its supporting equilibrium points and any ambiguous boundary frames. [Whole-rock path](Scenario-Experiments.md#glen-roy-whole-rock-assemblages)
 
 Call `reference_metapelite_path` for an editable request and pass it as `experiment` to `run_metapelite_path`. Supply the original assay citation and water and iron provenance. Save the result's embedded `request` to replay the calculation in the app or CLI. [Imported-assay workflow](Scenario-Experiments.md#calculate-equilibrium-for-your-own-whole-rock-assay)
+
+The same metapelite request works as `experiment` in `sample_phase_diagram`. For a coupled transect, start from `simulation.request` in a saved project. Pass that complete request as `experiment` to `run_coupled_transect`. Select the applicable inputs before running it. [Phase diagram methods](Methods.md#sampled-pressuretemperature-diagrams) · [Coupled heat and fractionation inputs](Coupled-Transect.md#optional-heat-exchange-and-garnet-fractionation)
 
 ## Codex and Claude Code
 

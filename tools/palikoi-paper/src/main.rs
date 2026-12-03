@@ -20,7 +20,8 @@ use std::path::{Path, PathBuf};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const CRAFT_REVISION: &str = "58cc5b81edbfaaea017e72936f219cb3be603657";
-const EVIDENCE_FORMAT: &str = "mantlume-paper-evidence/1";
+const EVIDENCE_FORMAT: &str = "palikoi-paper-evidence/1";
+const LEGACY_EVIDENCE_FORMAT: &str = "mantlume-paper-evidence/1";
 const LIMIT: u64 = 80_000_000;
 const USAGE: &str = "palikoi-paper template EVIDENCE.json [--title TITLE] [--author AUTHORS] [--question TEXT]\npalikoi-paper EVIDENCE.json NEW_FOLDER [--manuscript MANUSCRIPT.json] [--format docx|pdf|both] [--title TITLE] [--author AUTHORS] [--question TEXT] [--ai-endpoint http://127.0.0.1:PORT/v1 --model ID]\npalikoi-paper extract-workbook WORKBOOK.xlsx SHEET FIRST_ROW LAST_ROW\npalikoi-paper ask-study http://127.0.0.1:PORT/v1 MODEL < CONTEXT.json";
 
@@ -65,12 +66,16 @@ impl<'a> Evidence<'a> {
             project: &'a RawValue,
             #[serde(borrow, default)]
             study_area: Option<&'a RawValue>,
+            #[serde(borrow, default)]
+            hypothesis_comparison: Option<&'a RawValue>,
         }
         let project: Project = serde_json::from_slice(bytes)?;
         let project_bytes = project.project.get();
         let json: Value = serde_json::from_slice(bytes)?;
-        if text(&json, "/format")? != EVIDENCE_FORMAT
-            || text(&json, "/project/format")? != "mantlume-project/2"
+        if !matches!(
+            text(&json, "/format")?,
+            EVIDENCE_FORMAT | LEGACY_EVIDENCE_FORMAT
+        ) || text(&json, "/project/format")? != "mantlume-project/2"
             || text(&json, "/pinned_project_canonical_sha256")? != digest(project_bytes.as_bytes())
             || !json["project"]["pack_pins"].is_array()
         {
@@ -83,6 +88,13 @@ impl<'a> Evidence<'a> {
             && text(&json, "/study_area_sha256")? != digest(area.get().as_bytes())
         {
             return Err("The study-area evidence does not match its original digest.".into());
+        }
+        if let Some(comparison) = project.hypothesis_comparison
+            && (text(&json, "/hypothesis_comparison/format")? != "palikoi-hypothesis-comparison/1"
+                || text(&json, "/hypothesis_comparison_sha256")?
+                    != digest(comparison.get().as_bytes()))
+        {
+            return Err("The hypothesis comparison differs from its evidence digest.".into());
         }
         Ok(Self {
             json,
@@ -148,11 +160,10 @@ impl Bundle {
 
     fn finish(mut self, evidence: &Value, ai: Option<Value>) -> Result<()> {
         let manifest = json!({
-            "format": "mantlume-paper-bundle/1",
+            "format": "palikoi-paper-bundle/1",
             "exporter": format!("palikoi-paper {}", env!("CARGO_PKG_VERSION")),
             "craft_libs_revision": CRAFT_REVISION,
             "palikoi": evidence["generator"],
-            "mantlume": evidence["generator"],
             "source_project_canonical_sha256": evidence["source_project_canonical_sha256"],
             "pinned_project_canonical_sha256": evidence["pinned_project_canonical_sha256"],
             "study_area_sha256": evidence["study_area_sha256"],
@@ -181,9 +192,9 @@ impl Drop for Bundle {
 
 fn options(arguments: &[OsString]) -> Result<Options> {
     let mut settings = Options::default();
-    let mut pairs = arguments.chunks_exact(2);
+    let (pairs, remainder) = arguments.as_chunks::<2>();
     let mut explicit_format = false;
-    for pair in &mut pairs {
+    for pair in pairs {
         if pair[0] == "--manuscript" {
             if settings
                 .manuscript
@@ -226,7 +237,7 @@ fn options(arguments: &[OsString]) -> Result<Options> {
             return Err("Each option may be specified once.".into());
         }
     }
-    if !pairs.remainder().is_empty() || settings.ai_endpoint.is_some() != settings.model.is_some() {
+    if !remainder.is_empty() || settings.ai_endpoint.is_some() != settings.model.is_some() {
         return Err(USAGE.into());
     }
     Ok(settings)
@@ -318,6 +329,7 @@ fn run() -> Result<()> {
         layout::template(&evidence.json, &options)?.manuscript
     };
     layout.validate(&evidence.json)?;
+    layout.format = layout::FORMAT.into();
     let mut bundle = Bundle::new(Path::new(destination).to_owned())?;
     bundle.write("evidence.json", &bytes)?;
     let mut project = evidence.project_bytes.as_bytes().to_vec();
@@ -374,5 +386,24 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("Palikoi Paper: {error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_evidence_labels_require_the_original_project_digest() {
+        let project = r#"{"format":"mantlume-project/2","pack_pins":[]}"#;
+        let hash = digest(project.as_bytes());
+        for format in [EVIDENCE_FORMAT, LEGACY_EVIDENCE_FORMAT] {
+            let evidence = format!(
+                r#"{{"format":"{format}","project":{project},"pinned_project_canonical_sha256":"{hash}"}}"#
+            );
+            assert!(Evidence::read(evidence.as_bytes()).is_ok());
+            let edited = evidence.replace(r#""pack_pins":[]"#, r#""pack_pins":[{}]"#);
+            assert!(Evidence::read(edited.as_bytes()).is_err());
+        }
     }
 }

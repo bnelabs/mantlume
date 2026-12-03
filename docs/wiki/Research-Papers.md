@@ -20,6 +20,8 @@ The draft includes the research question, study area, methods, inputs and units,
 
 Modeled pressure–temperature paths get a GIF with the saved step and elapsed time. Word uses editable native equations and tables. PDF uses the same block order and Harvard citations, with typeset equations, figures and page numbers.
 
+For an energetic coupled project, the manuscript includes the garnet-core mass balance, phase enthalpy equation and interval energy budget. The supplement includes the heat and core columns from the verified v3 replay. [Coupled model inputs and accounting](Coupled-Transect.md#optional-heat-exchange-and-garnet-fractionation)
+
 ## Command line
 
 Register the required atlas packs before requesting evidence. The core replays the original calculation and binds a version-two content pin to the exported copy. The companion verifies the serialized project and study-area digests before rendering.
@@ -33,6 +35,14 @@ palikoi-paper EVIDENCE.json ANOTHER_PAPER_FOLDER --format pdf --manuscript manus
 
 The template response contains a `manuscript` object and a list of available model and evidence blocks. Pass the edited `manuscript` object as a standalone JSON file. The bundle stores it as `manuscript.json`. A relative attachment path resolves against the layout's folder. Preserve the project, its installed pack editions and source terms with the export.
 
+New exports use `palikoi-paper-evidence/1`, `palikoi-manuscript/1` and `palikoi-paper-bundle/1`. Palikoi Paper reads saved evidence and layouts with the original `mantlume-*/1` labels and checks the same project and study-area digests. A layout saved from the current editor uses the Palikoi identifier. Use matching core and Paper builds when exporting new evidence.
+
+## Hypothesis comparisons
+
+`palikoi study export-paper COMPARISON.json EVIDENCE.json` replays a hypothesis comparison against its pinned inputs and prepares the manuscript evidence. Palikoi Paper checks the comparison digest and adds a table of the reserved-data scores to its default draft. The supplement retains the approved plan, hypotheses, observational sources and individual residuals. [Study approval and replay](Study-Workspace.md#competing-hypotheses)
+
+When a suite includes a Bayesian run, the default Word and PDF drafts add fit WAIC, the largest split R-hat, the smallest effective sample size and any held-out log predictive density. The supplement preserves the full numerical precision and the individual calibration and validation records. The West Buchan draft shows the equal WAIC values alongside the poor mixing diagnostics. [West Buchan comparison](Study-Workspace.md#competing-hypotheses)
+
 ## Optional local AI draft
 
 The companion saves the manuscript's evidence summary and citations in `ai-prompt.txt`. An opt-in request can send that prompt to an existing loopback API and save a separate `ai-draft.txt` for author review. The manifest records the prompt digest, endpoint, model and request outcome. Replay and document rendering work offline. [CraftLibs AI interface](https://github.com/storytold/craft-libs/tree/58cc5b81edbfaaea017e72936f219cb3be603657/crates/ai)
@@ -40,6 +50,8 @@ The companion saves the manuscript's evidence summary and citations in `ai-promp
 ```sh
 palikoi-paper EVIDENCE.json NEW_PAPER_FOLDER --ai-endpoint http://127.0.0.1:11434/v1 --model YOUR_MODEL_ID
 ```
+
+The companion's `ask-study` command reads `palikoi-local-assistant-context/1` and the original `mantlume-local-assistant-context/1`. It returns `palikoi-local-study-advice/1` for review. The Study workspace also recognizes advice labeled `mantlume-local-study-advice/1`.
 
 ## Build and verify
 

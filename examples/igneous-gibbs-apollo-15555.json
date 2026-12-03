@@ -1,0 +1,33 @@
+{
+  "format": "palikoi-igneous-gibbs/1",
+  "source": "NASA Lunar Sample Compendium 15555, Table 1a, Chappell (1972) column, https://curator.jsc.nasa.gov/lunar/lsc/15555.pdf, SHA-256 3048c3dc4869facaf0e82e90bbcc6282b3cdbb732802781c80dff9598288f16d. Cr2O3 calculated from 4036 ppm Cr; modeled dry, all iron was assigned as FeO. Omit P, Mn and S outside the model basis; the P–T path is prescribed.",
+  "calibration": "holland-2018-ds634",
+  "calibration_sha256": "d757b08e6ff1e2225cc8ff8a633619588cbf9e61b7aab86daf90af482f9e4c44",
+  "bulk_wt_percent": {
+    "SiO2": 43.82,
+    "TiO2": 2.63,
+    "Al2O3": 7.45,
+    "FeO": 24.58,
+    "MgO": 10.96,
+    "CaO": 9.22,
+    "Na2O": 0.24,
+    "K2O": 0.04,
+    "Cr2O3": 0.5898839089854816,
+    "O": 0,
+    "H2O": 0
+  },
+  "waypoints": [
+    {
+      "pressure_gpa": 0.15,
+      "temperature_c": 1100
+    },
+    {
+      "pressure_gpa": 0.15,
+      "temperature_c": 1175
+    },
+    {
+      "pressure_gpa": 0.15,
+      "temperature_c": 1250
+    }
+  ]
+}

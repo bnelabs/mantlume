@@ -116,7 +116,7 @@ pub(super) fn read(
                 let (lon, lat) = vector
                     .coordinates(point)
                     .next()
-                    .expect("one specimen point");
+                    .ok_or("The specimen point has no coordinates.")?;
                 let record = vector.properties(feature);
                 sample(
                     feature.id,

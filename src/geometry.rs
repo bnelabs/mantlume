@@ -58,13 +58,15 @@ impl Div<f64> for Vec3 {
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Camera {
+pub(crate) struct Camera {
     pub latitude: f64,
     pub longitude: f64,
     pub zoom: f64,
 }
 
+#[cfg(any(target_os = "macos", test))]
 impl Default for Camera {
     fn default() -> Self {
         Self {
@@ -75,13 +77,16 @@ impl Default for Camera {
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
 impl Camera {
-    pub fn rotate(&mut self, dx: f64, dy: f64, radius: f64) {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn rotate(&mut self, dx: f64, dy: f64, radius: f64) {
         self.longitude = (self.longitude - dx * 46.0 / radius + 180.0).rem_euclid(360.0) - 180.0;
         self.latitude = (self.latitude + dy * 46.0 / radius).clamp(-90.0, 90.0);
     }
 
-    pub fn zoom(&mut self, factor: f64) {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn zoom(&mut self, factor: f64) {
         self.zoom = (self.zoom * factor).clamp(0.72, 2500.0);
     }
 
@@ -112,7 +117,8 @@ impl Camera {
     }
 }
 
-pub fn slerp(a: Vec3, b: Vec3, fraction: f64) -> Vec3 {
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn slerp(a: Vec3, b: Vec3, fraction: f64) -> Vec3 {
     let angle = a.dot(b).clamp(-1.0, 1.0).acos();
     if angle.abs() <= 1e-10 {
         return a;

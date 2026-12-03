@@ -2,10 +2,9 @@ use super::ffi::{
     Color, NIL, Obj, Painter, Point, Pool, Rect, Sel, allocation, class, register, release,
     rust_string, selector, send, string,
 };
-use super::{Selection, alert, choose, panel_path, with_state};
+use super::{Selection, alert, choose, modal, panel_path, with_modal, with_state};
 use crate::experiment::Coordinate;
 use crate::packs::profile::{Profile, elevation_grid};
-use std::cell::RefCell;
 use std::io::Write;
 
 const WIDTH: f64 = 600.0;
@@ -16,19 +15,14 @@ const MEASURED: Color = Color::rgb(91, 197, 180);
 const NODATA: Color = Color::rgb(226, 157, 120);
 const OUTSIDE: Color = Color::rgb(86, 105, 123);
 
-thread_local! {
-    static PROFILE: RefCell<Option<Profile>> = const { RefCell::new(None) };
-}
-
 fn draw_profile(p: &Painter, profile: &Profile) {
     let background = Color::rgb(24, 33, 43);
     p.rounded(Rect::new(0.0, 0.0, WIDTH, HEIGHT), 8.0, background, None);
     let graph = Rect::new(69.0, 37.0, WIDTH - 92.0, 134.0);
-    let length = profile
-        .samples
-        .last()
-        .expect("profile endpoints")
-        .distance_m;
+    let Some(last) = profile.samples.last() else {
+        return;
+    };
+    let length = last.distance_m;
     let x = |distance: f64| graph.x() + graph.w() * distance / length;
     p.title("Elevation (m)", 17.0, 10.0, 12.0, 0.43, INK);
     let mut elevations = profile.samples.iter().filter_map(|row| row.elevation_m());
@@ -132,27 +126,15 @@ fn draw_profile(p: &Painter, profile: &Profile) {
 }
 
 extern "C" fn draw(_: Obj, _: Sel, _: Rect) {
-    PROFILE.with_borrow(|profile| {
-        if let Some(profile) = profile {
-            draw_profile(&Painter::current(), profile);
-        }
+    with_modal(|views| {
+        views
+            .terrain
+            .read(|profile| draw_profile(&Painter::current(), profile))
     });
 }
 
-fn end(code: isize) {
-    unsafe {
-        let app = send!(class(c"NSApplication"), "sharedApplication" => Obj);
-        send!(app, "stopModalWithCode:" => (), code => isize);
-    }
-}
-
 extern "C" fn button(_: Obj, _: Sel, sender: Obj) {
-    end(unsafe { send!(sender, "tag" => isize) });
-}
-
-extern "C" fn close(_: Obj, _: Sel, _: Obj) -> bool {
-    end(0);
-    false
+    modal::stop(unsafe { send!(sender, "tag" => isize) });
 }
 
 fn endpoints(start: Coordinate) -> Result<Option<(Coordinate, Coordinate, usize)>, String> {
@@ -266,7 +248,7 @@ fn show(profile: Profile) -> Result<(), String> {
                 ),
                 (
                     selector("windowShouldClose:\0"),
-                    close as *const (),
+                    modal::close as *const (),
                     c"B@:@",
                 ),
             ],
@@ -277,8 +259,7 @@ fn show(profile: Profile) -> Result<(), String> {
         "{} · {}\nVertical datum · {}\n{observed} observed · {missing} missing in grid · {outside} outside grid",
         profile.title, profile.scale, profile.datum
     );
-    PROFILE.with_borrow_mut(|state| *state = Some(profile));
-    let save = unsafe {
+    let (response, profile) = unsafe {
         let app = send!(class(c"NSApplication"), "sharedApplication" => Obj);
         let parent = send!(app, "mainWindow" => Obj);
         let window = send!(allocation(class(c"NSWindow")), "initWithContentRect:styleMask:backing:defer:" => Obj,
@@ -302,9 +283,13 @@ fn show(profile: Profile) -> Result<(), String> {
         }
         send!(container, "addSubview:" => (), label => Obj);
         send!(container, "addSubview:" => (), chart => Obj);
-        send!(window, "center" => ());
-        send!(window, "makeKeyAndOrderFront:" => (), NIL => Obj);
-        let response = send!(app, "runModalForWindow:" => isize, window => Obj);
+        let outcome = with_modal(|views| {
+            views.terrain.present(profile, || {
+                send!(window, "center" => ());
+                send!(window, "makeKeyAndOrderFront:" => (), NIL => Obj);
+                send!(app, "runModalForWindow:" => isize, window => Obj)
+            })
+        });
         send!(window, "orderOut:" => (), NIL => Obj);
         send!(window, "setDelegate:" => (), NIL => Obj);
         if !parent.is_null() {
@@ -312,12 +297,9 @@ fn show(profile: Profile) -> Result<(), String> {
         }
         release(chart);
         release(window);
-        response == 1
+        outcome?
     };
-    let profile = PROFILE
-        .with_borrow_mut(Option::take)
-        .expect("shown terrain profile");
-    if save {
+    if response == 1 {
         let panel = unsafe {
             let panel = send!(class(c"NSSavePanel"), "savePanel" => Obj);
             send!(panel, "setNameFieldStringValue:" => (), string("terrain-section.csv") => Obj);
@@ -356,14 +338,14 @@ pub(super) fn from_atlas() -> Result<(), String> {
             .filter(|(_, item)| item.pack.body == state.body)
         {
             for (l, layer) in installed.pack.layers.iter().enumerate() {
-                if elevation_grid(&installed.pack, layer).is_some() {
+                if elevation_grid(&installed.pack, layer)?.is_some() {
                     layers.push((p, l));
                     names.push(format!("{} · {}", layer.title, layer.scale));
                 }
             }
         }
-        (Coordinate { lat, lon }, layers, names)
-    });
+        Ok::<_, String>((Coordinate { lat, lon }, layers, names))
+    })?;
     if options.is_empty() {
         return Err("Add a numerical elevation pack for this body through Data sources. The catalog includes Earth, Apollo 15 and Gale terrain packs.".into());
     }

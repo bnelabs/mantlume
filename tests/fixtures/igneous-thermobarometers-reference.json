@@ -1,0 +1,86 @@
+{
+  "source": "Waters and Lange (2015) MLV-36 supplement row 3, DOI 10.2138/am-2015-5232. Workbook SHA-256 c4bc4ed920f858f61adfefb4736f23c251f74cbcb9b52e72e3a2c65c6a741837. Thermobar published test analyses for Putirka equations. Putirka software comparison: https://github.com/PennyWieser/Thermobar/tree/main/Unit_tests.",
+  "analyses": [],
+  "clinopyroxene": {
+    "clinopyroxene_wt_percent": {
+      "SiO2": 49,
+      "TiO2": 0.3,
+      "Al2O3": 4.89,
+      "FeO": 5.71,
+      "MnO": 0.165,
+      "MgO": 16.89,
+      "CaO": 20.319,
+      "Na2O": 0.319,
+      "K2O": 0.1,
+      "Cr2O3": 0.11
+    },
+    "temperature_c": 1026.85,
+    "liquid": {
+      "dry_wt_percent": {
+        "SiO2": 51,
+        "TiO2": 0.48,
+        "Al2O3": 19,
+        "FeO": 5.3,
+        "MnO": 0.1,
+        "MgO": 4.5,
+        "CaO": 9,
+        "Na2O": 4.2,
+        "K2O": 0.1,
+        "Cr2O3": 0.11,
+        "P2O5": 0.11
+      },
+      "pressure_gpa": 0.5,
+      "h2o_wt_percent": 5,
+      "fe3_fraction": 0.1
+    }
+  },
+  "plagioclase_liquid": {
+    "plagioclase_wt_percent": {
+      "SiO2": 57.3,
+      "TiO2": 0.09,
+      "Al2O3": 26.6,
+      "FeO": 0.43,
+      "MnO": 0,
+      "MgO": 0.03,
+      "CaO": 8.83,
+      "Na2O": 6.11,
+      "K2O": 0.49,
+      "Cr2O3": 0
+    },
+    "liquid_dry_wt_percent": {
+      "SiO2": 51,
+      "TiO2": 0.48,
+      "Al2O3": 19,
+      "FeO": 5.3,
+      "MnO": 0.1,
+      "MgO": 4.5,
+      "CaO": 9,
+      "Na2O": 4.2,
+      "K2O": 0.1,
+      "Cr2O3": 0.11,
+      "P2O5": 0.11
+    },
+    "pressure_gpa": 0.5,
+    "liquid_h2o_wt_percent": 5
+  },
+  "plagioclase_hygrometry": {
+    "plagioclase_wt_percent": {
+      "SiO2": 54.82494947748862,
+      "Al2O3": 28.81489757691174,
+      "CaO": 10.979536838254589,
+      "Na2O": 5.380616107345059
+    },
+    "liquid_dry_wt_percent": {
+      "SiO2": 73.8,
+      "TiO2": 0.27,
+      "Al2O3": 13.2,
+      "FeO": 2.08,
+      "MgO": 0.27,
+      "CaO": 1.23,
+      "Na2O": 3.99,
+      "K2O": 4.18
+    },
+    "pressure_gpa": 0.1,
+    "temperature_c": 852
+  }
+}

@@ -23,7 +23,7 @@ from validate_terrain_sections import profile_cases, validate as validate_profil
 
 ROOT = Path(__file__).resolve().parents[1]
 PROTOCOLS = ("2025-03-26", "2025-06-18", "2025-11-25")
-NATIVE_ONLY = {"assets/earthquakes.csv", "assets/plate-boundaries.txt", "assets/plate-history.csv",
+NATIVE_ONLY = {"assets/plate-boundaries.txt", "assets/plate-history.csv",
                "assets/moon-structures.txt"}
 
 
@@ -275,6 +275,8 @@ def verify_mcp(binary, pack, fixture, points, frame, capsule, request, subsurfac
         for response, (name, _, expected) in zip(responses[2:-1], commands, strict=True):
             require(response["result"].get("structuredContent") == expected,
                     f"MCP {protocol} {name} differs from the CLI.")
+            require(json.loads(response["result"]["content"][0]["text"]) == expected,
+                    f"Text result for MCP {protocol} {name} differs from the CLI.")
         require(responses[-1]["result"].get("isError") is True,
                 f"MCP {protocol} accepted a fractional topology snapshot age.")
     return {"protocol_versions": list(PROTOCOLS), "matched_cli_tools": [name for name, _, _ in commands]}

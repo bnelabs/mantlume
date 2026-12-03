@@ -9,7 +9,38 @@ reuse terms are recorded in docs/release-data-sources.json and in the
 manifests of optional atlas packs. The macOS bundle includes the source
 inventory as Contents/Resources/ReleaseData.json.
 
+The 16LZWX2 capsule observations adapt Tables 1–4 by Wang, Zhang,
+Rushmer, Adam, Turner and Xu (2019), DOI 10.6084/m9.figshare.10381931.v1,
+licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Palikoi transcribes the selected records and their units and uncertainties.
+
 Palikoi Paper uses CraftLibs by the ArtCraft Team and CraftLibs
 contributors under MIT or Apache-2.0. The macOS bundle that includes
 Palikoi Paper carries the pinned upstream license and attribution files
 under Contents/Resources/CraftLibs.
+
+The bundled neutral-atom scattering factors select rows from the
+DABAX f0_WaasKirf.dat archive, based on Waasmaier and Kirfel (1995),
+DOI 10.1107/S0108767394013292. The archived DABAX notice follows.
+
+MIT License
+
+Copyright (c) 2022 Manuel Sanchez Del Rio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,20 +1,41 @@
 //! Sampled pressure–temperature sections at fixed water and oxidation.
 
-use super::{Bulk, Point, RESULT_FORMAT, model, parse_model, solve_points};
+mod adaptive;
+
+use super::{Bulk, Calibration, Point, RESULT_FORMAT, model, parse_model, solve_points};
 use crate::experiment::{field, label, number};
 use crate::json::Value;
+use crate::packs::Pack;
 use crate::scalar_math::ScalarMath;
 
 const METHOD: &str = "metapelite-rectangular-sampling/v1";
+const ADAPTIVE_METHOD: &str = "metapelite-adaptive-quadtree/v1";
 pub(crate) const PRESSURE_NODES: usize = 11;
 pub(crate) const TEMPERATURE_NODES: usize = 17;
 pub(crate) const PRESENCE_WT_PERCENT: f64 = 0.10;
 const THRESHOLD_MARGIN_WT_PERCENT: f64 = 0.02;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sampling {
+    Rectangular,
+    Adaptive,
+}
+
+impl From<bool> for Sampling {
+    fn from(adaptive: bool) -> Self {
+        if adaptive {
+            Self::Adaptive
+        } else {
+            Self::Rectangular
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Diagram {
     request: Value,
     math: ScalarMath,
+    #[cfg(target_os = "macos")]
     pub(crate) assay_id: String,
     pub(crate) pressure_gpa: [f64; PRESSURE_NODES],
     pub(crate) temperature_c: [f64; TEMPERATURE_NODES],
@@ -36,6 +57,7 @@ mod tests {
                     error: None,
                 })
                 .collect(),
+            adaptive: None,
         };
         assert!(section.cell_status(0, 0) == CellStatus::SampledAgreement);
         section.nodes[1].phases.push(("g".into(), 0.09));
@@ -66,7 +88,8 @@ pub(crate) struct Conditions {
 }
 
 pub(crate) struct Section {
-    pub(crate) nodes: Vec<Node>,
+    nodes: Vec<Node>,
+    adaptive: Option<adaptive::Mesh>,
 }
 
 pub(crate) struct Node {
@@ -135,52 +158,108 @@ impl CellStatus {
     }
 }
 
+fn cell_status(corners: [&Node; 4]) -> CellStatus {
+    if corners.iter().any(|node| node.error.is_some()) {
+        CellStatus::Unavailable
+    } else if corners.iter().any(|node| node.search_limit) {
+        CellStatus::SearchLimit
+    } else {
+        let first = corners[0].assemblage();
+        if corners
+            .iter()
+            .any(|node| node.near_threshold() || node.assemblage() != first)
+        {
+            CellStatus::PhaseChangeBracket
+        } else {
+            CellStatus::SampledAgreement
+        }
+    }
+}
+
+fn rectangular_corners(column: usize, row: usize) -> [usize; 4] {
+    let first = row * TEMPERATURE_NODES + column;
+    [
+        first,
+        first + 1,
+        first + TEMPERATURE_NODES,
+        first + TEMPERATURE_NODES + 1,
+    ]
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) struct Cell<'a> {
+    pub(crate) pressure_gpa: [f64; 2],
+    pub(crate) temperature_c: [f64; 2],
+    pub(crate) corners: [&'a Node; 4],
+}
+
+#[cfg(target_os = "macos")]
+impl Cell<'_> {
+    pub(crate) fn status(&self) -> CellStatus {
+        cell_status(self.corners)
+    }
+}
+
 impl Section {
-    pub(crate) fn corners(&self, column: usize, row: usize) -> [&Node; 4] {
-        let first = row * TEMPERATURE_NODES + column;
-        [
-            first,
-            first + 1,
-            first + TEMPERATURE_NODES,
-            first + TEMPERATURE_NODES + 1,
-        ]
-        .map(|index| &self.nodes[index])
+    fn cell_status(&self, column: usize, row: usize) -> CellStatus {
+        cell_status(rectangular_corners(column, row).map(|index| &self.nodes[index]))
     }
 
-    pub(crate) fn cell_status(&self, column: usize, row: usize) -> CellStatus {
-        let corners = self.corners(column, row);
-        if corners.iter().any(|node| node.error.is_some()) {
-            CellStatus::Unavailable
-        } else if corners.iter().any(|node| node.search_limit) {
-            CellStatus::SearchLimit
-        } else {
-            let first = corners[0].assemblage();
-            if corners
-                .iter()
-                .any(|node| node.near_threshold() || node.assemblage() != first)
-            {
-                CellStatus::PhaseChangeBracket
-            } else {
-                CellStatus::SampledAgreement
+    #[cfg(target_os = "macos")]
+    pub(crate) fn cells<'a>(&'a self, diagram: &'a Diagram) -> impl Iterator<Item = Cell<'a>> {
+        let count = self
+            .adaptive
+            .as_ref()
+            .map_or((PRESSURE_NODES - 1) * (TEMPERATURE_NODES - 1), |mesh| {
+                mesh.leaves.len()
+            });
+        (0..count).map(|index| match &self.adaptive {
+            Some(mesh) => {
+                let corners = mesh.leaves[index].corners;
+                let [low, high] = [mesh.points[corners[0]], mesh.points[corners[3]]];
+                Cell {
+                    pressure_gpa: [low.pressure_gpa, high.pressure_gpa],
+                    temperature_c: [low.temperature_c, high.temperature_c],
+                    corners: corners.map(|index| &self.nodes[index]),
+                }
             }
-        }
+            None => {
+                let row = index / (TEMPERATURE_NODES - 1);
+                let column = index % (TEMPERATURE_NODES - 1);
+                Cell {
+                    pressure_gpa: [diagram.pressure_gpa[row], diagram.pressure_gpa[row + 1]],
+                    temperature_c: [
+                        diagram.temperature_c[column],
+                        diagram.temperature_c[column + 1],
+                    ],
+                    corners: rectangular_corners(column, row).map(|index| &self.nodes[index]),
+                }
+            }
+        })
     }
 
     fn report(&self, conditions: &Conditions) -> Value {
-        let cells = (0..PRESSURE_NODES - 1).flat_map(|row| {
-            (0..TEMPERATURE_NODES - 1)
-                .map(move |column| self.cell_status(column, row).name().into())
-        });
-        Value::object([
+        let mut fields = vec![
             ("label", conditions.label.into()),
             ("h2o_g_per_100g_dry", conditions.water.into()),
             ("fe3_fraction", conditions.ferric.into()),
-            (
-                "nodes",
-                Value::Array(self.nodes.iter().map(Node::report).collect()),
-            ),
-            ("cell_status", Value::Array(cells.collect())),
-        ])
+        ];
+        if let Some(mesh) = &self.adaptive {
+            fields.extend(mesh.fields(&self.nodes));
+        } else {
+            let cells = (0..PRESSURE_NODES - 1).flat_map(|row| {
+                (0..TEMPERATURE_NODES - 1)
+                    .map(move |column| self.cell_status(column, row).name().into())
+            });
+            fields.extend([
+                (
+                    "nodes",
+                    Value::Array(self.nodes.iter().map(Node::report).collect()),
+                ),
+                ("cell_status", Value::Array(cells.collect())),
+            ]);
+        }
+        Value::object(fields)
     }
 }
 
@@ -269,10 +348,12 @@ impl Diagram {
                 });
             }
         }
+        let _assay_id = label(field(result, "bulk")?, "id")?;
         Ok(Self {
             request: field(result, "request")?.clone(),
             math: parse_model(label(result, "model")?)?,
-            assay_id: label(field(result, "bulk")?, "id")?.to_owned(),
+            #[cfg(target_os = "macos")]
+            assay_id: _assay_id.to_owned(),
             pressure_gpa,
             temperature_c,
             path,
@@ -280,7 +361,11 @@ impl Diagram {
         })
     }
 
-    pub(crate) fn calculate(&self, conditions: Conditions) -> Result<Section, String> {
+    pub(crate) fn calculate(
+        &self,
+        conditions: Conditions,
+        sampling: Sampling,
+    ) -> Result<Section, String> {
         let bulk = Bulk::read(
             field(&self.request, "bulk")?,
             &Value::object([
@@ -292,6 +377,29 @@ impl Diagram {
                 ("fe3_fraction", conditions.ferric.into()),
             ]),
         )?;
+        let calibration = Calibration::get()?;
+        let evaluate = |points: &[Point]| {
+            Ok(
+                solve_points(calibration, &bulk.fractions, points, self.math)?
+                    .into_iter()
+                    .map(Node::from)
+                    .collect(),
+            )
+        };
+        if sampling == Sampling::Adaptive {
+            let (mesh, nodes) = adaptive::Mesh::sample(
+                [self.pressure_gpa[0], self.pressure_gpa[PRESSURE_NODES - 1]],
+                [
+                    self.temperature_c[0],
+                    self.temperature_c[TEMPERATURE_NODES - 1],
+                ],
+                evaluate,
+            )?;
+            return Ok(Section {
+                nodes,
+                adaptive: Some(mesh),
+            });
+        }
         let points: Vec<_> = self
             .pressure_gpa
             .iter()
@@ -302,41 +410,18 @@ impl Diagram {
                 })
             })
             .collect();
-        let nodes = solve_points(
-            super::Calibration::get()?,
-            &bulk.fractions,
-            &points,
-            self.math,
-        )?
-        .into_iter()
-        .map(|result| match result {
-            Ok(solution) => Node {
-                phases: solution
-                    .phases
-                    .into_iter()
-                    .map(|phase| (phase.code, phase.fraction * 100.0))
-                    .collect(),
-                search_limit: solution.refinement_limit,
-                error: None,
-            },
-            Err(error) => Node {
-                phases: vec![],
-                search_limit: false,
-                error: Some(error),
-            },
+        Ok(Section {
+            nodes: evaluate(&points)?,
+            adaptive: None,
         })
-        .collect();
-        Ok(Section { nodes })
     }
 
     pub(crate) fn report(&self, sections: &[Section]) -> Result<Value, String> {
         if sections.len() != self.sections.len() {
             return Err("Wait for all diagram sections to finish before saving.".into());
         }
-        let calibration = super::Calibration::get()?;
-        Ok(Value::object([
-            ("format", "mantlume-metapelite-diagram-result/1".into()),
-            ("method", METHOD.into()),
+        let calibration = Calibration::get()?;
+        let mut fields = vec![
             ("model", model(self.math).into()),
             ("app_version", env!("CARGO_PKG_VERSION").into()),
             ("thermodynamics", calibration.provenance.clone()),
@@ -345,15 +430,6 @@ impl Diagram {
             (
                 "phase_threshold_margin_wt_percent",
                 THRESHOLD_MARGIN_WT_PERCENT.into(),
-            ),
-            ("order", "pressure then temperature, both increasing".into()),
-            (
-                "pressure_gpa",
-                Value::Array(self.pressure_gpa.into_iter().map(Value::from).collect()),
-            ),
-            (
-                "temperature_c",
-                Value::Array(self.temperature_c.into_iter().map(Value::from).collect()),
             ),
             (
                 "path",
@@ -384,6 +460,87 @@ impl Diagram {
                         .collect(),
                 ),
             ),
-        ]))
+        ];
+        if sections
+            .first()
+            .is_some_and(|section| section.adaptive.is_some())
+        {
+            fields.extend([
+                ("format", "palikoi-metapelite-adaptive-diagram/1".into()),
+                ("method", ADAPTIVE_METHOD.into()),
+                ("calibration_sha256", calibration.sha256.as_str().into()),
+                (
+                    "coarse_pressure_nodes",
+                    f64::from(adaptive::PRESSURE_NODES).into(),
+                ),
+                (
+                    "coarse_temperature_nodes",
+                    f64::from(adaptive::TEMPERATURE_NODES).into(),
+                ),
+                ("maximum_depth", f64::from(adaptive::MAX_DEPTH).into()),
+                (
+                    "node_budget_per_section",
+                    (adaptive::NODE_BUDGET as f64).into(),
+                ),
+                (
+                    "corner_order",
+                    "low P low T, low P high T, high P low T, high P high T".into(),
+                ),
+            ]);
+        } else {
+            fields.extend([
+                ("format", "mantlume-metapelite-diagram-result/1".into()),
+                ("method", METHOD.into()),
+                ("order", "pressure then temperature, both increasing".into()),
+                (
+                    "pressure_gpa",
+                    Value::Array(self.pressure_gpa.into_iter().map(Value::from).collect()),
+                ),
+                (
+                    "temperature_c",
+                    Value::Array(self.temperature_c.into_iter().map(Value::from).collect()),
+                ),
+            ]);
+        }
+        Ok(Value::object(fields))
     }
+}
+
+impl From<Result<super::solver::Solution, String>> for Node {
+    fn from(result: Result<super::solver::Solution, String>) -> Self {
+        match result {
+            Ok(solution) => Self {
+                phases: solution
+                    .phases
+                    .into_iter()
+                    .map(|phase| (phase.code, phase.fraction * 100.0))
+                    .collect(),
+                search_limit: solution.refinement_limit,
+                error: None,
+            },
+            Err(error) => Self {
+                phases: vec![],
+                search_limit: false,
+                error: Some(error),
+            },
+        }
+    }
+}
+
+pub(crate) fn run(
+    request: &Value,
+    installed: &[&Pack],
+    sampling: Sampling,
+) -> Result<Value, String> {
+    if label(request, "format")? != super::FORMAT {
+        return Err(format!("Use a {} input.", super::FORMAT));
+    }
+    let path = super::run(request, installed)?;
+    let diagram = Diagram::from_path(&path)?;
+    let sections = diagram
+        .sections
+        .iter()
+        .map(|&section| diagram.calculate(section, sampling))
+        .collect::<Result<Vec<_>, _>>()?;
+    diagram.report(&sections)
 }

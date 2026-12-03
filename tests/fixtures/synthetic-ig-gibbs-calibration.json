@@ -1,0 +1,202 @@
+{
+  "format": "palikoi-gibbs-calibration/1",
+  "reference": "Palikoi analytical test fixture, authored for numerical verification",
+  "reference_release": "synthetic/1",
+  "reference_revision": "1",
+  "endmembers": [
+    "SiO2",
+    "Al2O3",
+    "H2O"
+  ],
+  "solutions": [
+    "mx"
+  ],
+  "standard_state_check_max_kj_mol": 0,
+  "pressure_breaks_kbar": [
+    2,
+    10
+  ],
+  "temperature_breaks_c": [
+    420,
+    720
+  ],
+  "chebyshev_order": [
+    3,
+    3
+  ],
+  "phases": {
+    "q": {
+      "codes": [
+        "silica"
+      ],
+      "formulas": [
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "volumes": [
+        1
+      ],
+      "constraints": [
+        [
+          1
+        ]
+      ],
+      "vertices": [
+        [
+          1
+        ]
+      ],
+      "sites": [],
+      "log_reference": [
+        0
+      ],
+      "interaction_kj": [],
+      "gibbs_kj": [
+        [
+          [
+            -12,
+            0,
+            0,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    "cor": {
+      "codes": [
+        "alumina"
+      ],
+      "formulas": [
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "volumes": [
+        1
+      ],
+      "constraints": [
+        [
+          1
+        ]
+      ],
+      "vertices": [
+        [
+          1
+        ]
+      ],
+      "sites": [],
+      "log_reference": [
+        0
+      ],
+      "interaction_kj": [],
+      "gibbs_kj": [
+        [
+          [
+            -25,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    "H2O": {
+      "codes": [
+        "fluid"
+      ],
+      "formulas": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "volumes": [
+        1
+      ],
+      "constraints": [
+        [
+          1
+        ]
+      ],
+      "vertices": [
+        [
+          1
+        ]
+      ],
+      "sites": [],
+      "log_reference": [
+        0
+      ],
+      "interaction_kj": [],
+      "gibbs_kj": [
+        [
+          [
+            -5,
+            0,
+            -0.25,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  },
+  "system": "ig",
+  "oxide_order": [
+    "SiO2",
+    "Al2O3",
+    "CaO",
+    "MgO",
+    "FeO",
+    "K2O",
+    "Na2O",
+    "TiO2",
+    "O",
+    "Cr2O3",
+    "H2O"
+  ]
+}

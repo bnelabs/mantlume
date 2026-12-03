@@ -247,7 +247,7 @@ pub(crate) fn keskin_report(id: Option<&str>) -> Result<Value, String> {
     let age = record
         .get("age_ma")
         .and_then(Value::number)
-        .expect("bundled specimen age");
+        .ok_or_else(|| format!("The Keskin record {id} has no numerical age."))?;
     Ok(Value::object([
         ("source", source),
         ("record", record.clone()),

@@ -11,6 +11,7 @@ import platform
 import subprocess
 
 PROTOCOLS = ("2025-03-26", "2025-06-18", "2025-11-25")
+SCHEMA_TYPES = {"array": list, "object": dict, "string": str}
 
 
 def digest(path):
@@ -21,10 +22,10 @@ def digest(path):
 def smoke(binary, version, build_info):
     env = {**os.environ, "PALIKOI_ATLAS_PACKS": "", "PALIKOI_REFERENCE_DATA": ""}
 
-    def run(*args, data=None, executable=binary):
+    def run(*args, data=None, executable=binary, cwd=None):
         return subprocess.run(
             [executable, *args], input=data, text=True, encoding="utf-8",
-            capture_output=True, check=True, timeout=120, env=env,
+            capture_output=True, check=True, timeout=120, env=env, cwd=cwd,
         ).stdout
 
     expected = f"Palikoi {version}"
@@ -37,8 +38,15 @@ def smoke(binary, version, build_info):
     if build_info is not None:
         metadata = json.loads(build_info.read_text(encoding="utf-8"))
         assert binary_hash == metadata["standalone_binary_sha256"]
-        assert digest(alias) == binary_hash
-        assert run("--version", executable=alias).strip() == expected
+        wrapper = alias.with_suffix(".cmd")
+        if binary.suffix == ".exe" and wrapper.is_file():
+            assert not alias.exists()
+            command = ("/d", "/c", f".\\{wrapper.name}")
+            assert run(*command, "--version", executable="cmd.exe", cwd=wrapper.parent).strip() == expected
+            assert json.loads(run(*command, "simulate", "--frames", "81", executable="cmd.exe", cwd=wrapper.parent)) == simulation
+        else:
+            assert digest(alias) == binary_hash
+            assert run("--version", executable=alias).strip() == expected
     for protocol in PROTOCOLS:
         messages = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": protocol}},
@@ -51,9 +59,21 @@ def smoke(binary, version, build_info):
         init, tools, packs, calcite = map(json.loads, run("mcp", data=requests).splitlines())
         assert init["result"]["protocolVersion"] == protocol
         assert init["result"]["serverInfo"] == {"name": "palikoi", "version": version}
-        assert "read_study_observations" in {tool["name"] for tool in tools["result"]["tools"]}
+        descriptors = {tool["name"]: tool for tool in tools["result"]["tools"]}
+        assert "read_study_observations" in descriptors
         assert packs["result"]["structuredContent"] == {"packs": []}
         assert calcite["result"]["structuredContent"] == simulation
+        for name, reply in (("list_atlas_packs", packs), ("simulate_calcite", calcite)):
+            result = reply["result"]
+            assert json.loads(result["content"][0]["text"]) == result["structuredContent"]
+            if protocol == PROTOCOLS[0]:
+                assert "outputSchema" not in descriptors[name]
+            else:
+                schema = descriptors[name]["outputSchema"]
+                assert schema["type"] == "object"
+                for field in schema["required"]:
+                    kind = SCHEMA_TYPES[schema["properties"][field]["type"]]
+                    assert isinstance(result["structuredContent"][field], kind)
     print(json.dumps({
         "format": "palikoi-package-smoke/1",
         "timestamp": datetime.now(timezone.utc).isoformat(),

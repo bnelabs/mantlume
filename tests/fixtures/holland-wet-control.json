@@ -1,0 +1,25 @@
+{
+  "format": "palikoi-igneous-gibbs/1",
+  "source": "Synthetic positive-component bulk used to check the archived Holland ds634 activity models. The listed water and excess oxygen are modeled inputs.",
+  "calibration": "holland-2018-ds634-hb-corrected",
+  "calibration_sha256": "36c59304f10ee0dcd0f28f85e742b7effd2416aa1a925848a8a86ee647722fdd",
+  "bulk_wt_percent": {
+    "SiO2": 49,
+    "Al2O3": 16,
+    "CaO": 10,
+    "MgO": 6,
+    "FeO": 11,
+    "K2O": 0.7,
+    "Na2O": 3,
+    "TiO2": 1.5,
+    "O": 0.25,
+    "Cr2O3": 0.05,
+    "H2O": 2
+  },
+  "waypoints": [
+    {"pressure_gpa": 0.30, "temperature_c": 1060},
+    {"pressure_gpa": 0.40, "temperature_c": 1120},
+    {"pressure_gpa": 0.60, "temperature_c": 1140},
+    {"pressure_gpa": 0.45, "temperature_c": 1190}
+  ]
+}

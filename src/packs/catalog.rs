@@ -24,8 +24,13 @@ pub(crate) struct Preset {
 impl Preset {
     pub(crate) fn open(&self, path: &Path) -> Result<Pack, String> {
         let pack = Pack::open(path)?;
+        self.check(&pack)?;
+        Ok(pack)
+    }
+
+    pub(crate) fn check(&self, pack: &Pack) -> Result<(), String> {
         if pack.id == self.id && pack.body == self.body {
-            Ok(pack)
+            Ok(())
         } else {
             Err(format!(
                 "Choose the {} pack ({}). The selected pack is {}.",
@@ -58,6 +63,13 @@ impl Preset {
             ),
         ])
     }
+}
+
+pub(crate) fn preset(id: &str) -> Result<&'static Preset, String> {
+    PRESETS
+        .iter()
+        .find(|preset| preset.id == id)
+        .ok_or_else(|| format!("Unknown atlas catalog pack {id}. Run palikoi atlas catalog."))
 }
 
 pub(crate) const PRESETS: &[Preset] = &[
@@ -620,7 +632,6 @@ pub(crate) fn database_metadata() -> Value {
                     ("direct_products", Value::Array(products)),
                     ("pinned_files", if source.id == "georoc" { super::georoc::metadata() } else { Value::Array(vec![]) }),
                     ("palikoi_import", import.into()),
-                    ("mantlume_import", import.into()),
                 ])
             })
             .collect(),

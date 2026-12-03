@@ -68,6 +68,24 @@ impl Rotation {
             unit_point + perpendicular * self.w + self.axis.cross(perpendicular);
         Vec3(x, north, east)
     }
+
+    pub(super) fn stage_to(self, younger: Self) -> Option<(f64, f64, f64)> {
+        let inverse = Self {
+            w: self.w,
+            axis: self.axis * -1.0,
+        };
+        let mut stage = younger.compose(inverse);
+        if stage.w < 0.0 {
+            stage = stage * -1.0;
+        }
+        let amount = stage.axis.norm();
+        if amount <= 1e-14 {
+            return None;
+        }
+        let Vec3(x, east, north) = stage.axis / amount;
+        let (lat, lon) = Vec3(x, north, east).geo();
+        Some((lat, lon, (2.0 * amount.atan2(stage.w)).to_degrees()))
+    }
 }
 
 impl std::ops::Add for Rotation {

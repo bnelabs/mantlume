@@ -1,0 +1,25 @@
+{
+  "source": "Hole 313-M0027A, Browning et al. (2013) Table 2 composite depths and sequence ages, https://doi.org/10.1130/GES00857.1. These revisions use the interpretation published after the IODP pack boundary table. The initial age range at 135 m is an illustrative prior because the table has no date there.",
+  "depth_knots_m": [135, 209, 218.39, 225.45, 236.15, 256.19],
+  "horizons": [
+    {"id":"m4.5-top","depth_m":209,"age_ma":13.2,"sigma_ma":0.25,"source":"Browning et al. (2013) Table 2, older side of the boundary. Gaussian width is a modeling assumption."},
+    {"id":"m4.5-base","depth_m":218.39,"age_ma":13.6,"sigma_ma":0.25,"source":"Browning et al. (2013) Table 2, older side of the boundary. Gaussian width is a modeling assumption."},
+    {"id":"m5-base","depth_m":225.45,"age_ma":14.8,"sigma_ma":0.25,"source":"Browning et al. (2013) Table 2, older side of the boundary. Gaussian width is a modeling assumption."},
+    {"id":"m5.2-base","depth_m":236.15,"age_ma":15.6,"sigma_ma":0.25,"source":"Browning et al. (2013) Table 2, older side of the boundary. Gaussian width is a modeling assumption."},
+    {"id":"m5.3-base","depth_m":256.19,"age_ma":15.8,"sigma_ma":0.25,"source":"Browning et al. (2013) Table 2, interpreted age of the interval at the final knot. Gaussian width is a modeling assumption."}
+  ],
+  "hiatuses": [
+    {"depth_m":218.39,"duration_myr":0.1,"source":"Difference between 13.5 and 13.6 Ma in Browning et al. (2013) Table 2."},
+    {"depth_m":225.45,"duration_myr":1.1,"source":"Difference between 13.7 and 14.8 Ma in Browning et al. (2013) Table 2."},
+    {"depth_m":236.15,"duration_myr":0.6,"source":"Difference between 15.0 and 15.6 Ma in Browning et al. (2013) Table 2."}
+  ],
+  "top_age_min_ma": 12.1,
+  "top_age_max_ma": 13.3,
+  "mean_myr_per_m": 0.018,
+  "gamma_shape": 2.5,
+  "memory": 0.15,
+  "walkers": 24,
+  "steps": 2600,
+  "burn_in": 600,
+  "seed": 31327
+}

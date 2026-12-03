@@ -4,19 +4,32 @@
 import argparse
 from pathlib import Path
 
-from package_cli import VERSION, digest
+from package_cli import VERSION, asset_name, digest
+
+
+def arch_version(version):
+    stable, separator, prerelease = version.partition("-")
+    if not separator:
+        return stable
+    suffix = prerelease.replace("-", "_")
+    if not suffix[0].isalpha():
+        suffix = f"pre.{suffix}"
+    return stable + suffix
 
 
 def generate(version, x86, arm, output):
     if VERSION.fullmatch(version) is None:
         raise ValueError("Supply the exact SemVer version without its v prefix.")
-    pkgver = version.replace("-", ".", 1)
+    # The published alpha.8 recipe sorted above stable 0.9.0. Keep the epoch
+    # for all releases so that existing installations can upgrade.
+    epoch = 1
+    pkgver = arch_version(version)
     url = f"https://github.com/bnelabs/palikoi/releases/download/v{version}"
     entries = []
     for name, archive in [("x86_64", x86), ("aarch64", arm)]:
         if archive is None:
             continue
-        expected = f"palikoi-{version}-linux-{name}.tar.gz"
+        expected = asset_name(version, f"{name}-unknown-linux-gnu", "archive")
         if archive.name != expected:
             raise ValueError(f"Expected {expected}.")
         entries.append((name, f"{url}/{expected}", digest(archive)))
@@ -28,6 +41,7 @@ def generate(version, x86, arm, output):
     pkgbuild = f"""pkgname=palikoi-bin
 pkgver={pkgver}
 pkgrel=1
+epoch={epoch}
 pkgdesc='Offline geoscience workbench CLI and local MCP tools'
 arch=({architectures})
 url='https://github.com/bnelabs/palikoi'
@@ -50,7 +64,7 @@ package() {{
     info = [
         "pkgbase = palikoi-bin",
         "\tpkgdesc = Offline geoscience workbench CLI and local MCP tools",
-        f"\tpkgver = {pkgver}", "\tpkgrel = 1",
+        f"\tpkgver = {pkgver}", "\tpkgrel = 1", f"\tepoch = {epoch}",
         "\turl = https://github.com/bnelabs/palikoi",
         *(f"\tarch = {arch}" for arch, *_ in entries),
         "\tlicense = Apache-2.0", "\tdepends = glibc", "\tdepends = gcc-libs",

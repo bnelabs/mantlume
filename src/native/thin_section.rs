@@ -2,7 +2,6 @@ use super::ffi::{Obj, Pool, Rect, allocation, class, release, send, string};
 use super::http::Session;
 use super::{alert, choose, experiment_notice, open_source, with_state};
 use crate::packs::{public_data::KINNAIRDY_SECTION, sha256_hex};
-use std::cell::RefCell;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 const CREDIT: &str =
@@ -27,14 +26,10 @@ const IMAGES: [Image; 2] = [
     },
 ];
 
-struct Pending {
+pub(super) struct Pending {
     image: &'static Image,
     result: Receiver<Result<Vec<u8>, String>>,
     _session: Session,
-}
-
-thread_local! {
-    static PENDING: RefCell<Option<Pending>> = const { RefCell::new(None) };
 }
 
 pub(super) const STUDY_NAME: &str = "West Buchan";
@@ -57,7 +52,7 @@ pub(super) fn browse() {
 }
 
 fn fetch(image: &'static Image) {
-    if PENDING.with_borrow(Option::is_some) {
+    if with_state(|state| state.thin_section_request.is_some()) {
         experiment_notice("BGS thin sections", "An image request is in progress.");
         return;
     }
@@ -72,21 +67,21 @@ fn fetch(image: &'static Image) {
             let _ = send.send(data);
         },
     ) {
-        PENDING.with_borrow_mut(|slot| {
-            *slot = Some(Pending {
+        with_state(|state| {
+            state.thin_section_request = Some(Pending {
                 image,
                 result,
                 _session: session,
-            })
+            });
+            state.status = format!("Loading S93839 · {}…", image.name);
         });
-        with_state(|state| state.status = format!("Loading S93839 · {}…", image.name));
     } else {
         experiment_notice("BGS thin sections", "The image request could not start.");
     }
 }
 
 pub(super) fn poll() -> bool {
-    if !PENDING.with_borrow(Option::is_some) {
+    if !with_state(|state| state.thin_section_request.is_some()) {
         return false;
     }
     let _pool = Pool::new();
@@ -97,18 +92,20 @@ pub(super) fn poll() -> bool {
     if !modal.is_null() {
         return false;
     }
-    let ready = PENDING.with_borrow_mut(|slot| {
-        let result = match slot.as_ref()?.result.try_recv() {
+    let ready = with_state(|state| {
+        let result = match state.thin_section_request.as_ref()?.result.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Disconnected) => Err("The image request ended early.".into()),
             Err(TryRecvError::Empty) => return None,
         };
-        Some((slot.take()?.image, result))
+        let pending = state.thin_section_request.take()?;
+        state.status.clear();
+        Some((pending, result))
     });
-    let Some((image, result)) = ready else {
+    let Some((pending, result)) = ready else {
         return false;
     };
-    with_state(|state| state.status.clear());
+    let image = pending.image;
     match result {
         Ok(bytes) if sha256_hex(&bytes) == image.digest => preview(image, &bytes),
         Ok(_) => experiment_notice(

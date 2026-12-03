@@ -158,6 +158,69 @@ pub(crate) fn tables(evidence: &Value) -> Result<BTreeMap<&'static str, Rows>> {
     let request = &result["request"];
     let format = text(result, "/format")?;
     let mut tables = BTreeMap::from([("assay", measured(evidence)?)]);
+    if let Some(hypotheses) = evidence
+        .pointer("/hypothesis_comparison/hypotheses")
+        .and_then(Value::as_array)
+    {
+        let mut comparison = vec![row(&[
+            "Hypothesis",
+            "Phase F1",
+            "Mode RMSE (wt%)",
+            "Mode RMSE (vol%)",
+            "EPMA χ²",
+            "Age χ²",
+        ])];
+        for hypothesis in hypotheses {
+            let metrics = &hypothesis["metrics"];
+            comparison.push(vec![
+                format!(
+                    "{} · {}",
+                    text(hypothesis, "/id")?,
+                    text(hypothesis, "/statement")?
+                ),
+                quantity(&metrics["phase_presence_f1"]),
+                quantity(&metrics["phase_mode_rmse_wt_percent"]),
+                quantity(&metrics["phase_mode_rmse_solid_vol_percent"]),
+                quantity(&metrics["epma_chi_square"]),
+                quantity(&metrics["cooling_age_chi_square"]),
+            ]);
+        }
+        tables.insert("hypothesis-comparison", comparison);
+        let mut inference = vec![row(&[
+            "Hypothesis",
+            "Fit WAIC",
+            "Largest split R̂",
+            "Smallest ESS",
+            "Held-out log predictive density",
+        ])];
+        let diagnostic =
+            |value: Option<f64>| value.map_or_else(|| "—".into(), |number| format!("{number:.3}"));
+        for hypothesis in hypotheses {
+            let Some(fit) = hypothesis.pointer("/bayesian/inference") else {
+                continue;
+            };
+            let extreme = |key: &str, largest: bool| {
+                diagnostic(
+                    fit.pointer("/sampler/parameters")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|row| row[key].as_f64())
+                        .reduce(if largest { f64::max } else { f64::min }),
+                )
+            };
+            inference.push(vec![
+                text(hypothesis, "/id")?.into(),
+                diagnostic(fit["fit_waic"].as_f64()),
+                extreme("split_r_hat", true),
+                extreme("autocorrelation_ess", false),
+                diagnostic(fit["held_out_log_predictive_density"].as_f64()),
+            ]);
+        }
+        if inference.len() > 1 {
+            tables.insert("hypothesis-inference", inference);
+        }
+    }
     let mut region = vec![row(&[
         "Installed source and layer",
         "Native scale",

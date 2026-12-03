@@ -397,14 +397,16 @@ impl Tile {
             Provider::Planetary(source) if source.layer == MARS.layer => format!(
                 "https://astro.arcgis.com/arcgis/rest/services/OnMars/CTX/MapServer/tile/{z}/{y}/{x}"
             ),
-            Provider::Planetary(source) if source.wms_srs.is_some() => {
+            Provider::Planetary(Mosaic {
+                layer,
+                wms_srs: Some(srs),
+                ..
+            }) => {
                 let degrees = 180.0 / f64::from(1 << z);
                 let west = -180.0 + f64::from(x) * degrees;
                 let north = 90.0 - f64::from(y) * degrees;
                 let east = west + degrees;
                 let south = north - degrees;
-                let layer = source.layer;
-                let srs = source.wms_srs.unwrap();
                 let pixels = provider.tile_pixels();
                 format!(
                     "https://wms.im-ldi.com/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS={layer}&STYLES=&SRS={srs}&BBOX={west},{south},{east},{north}&WIDTH={pixels}&HEIGHT={pixels}&FORMAT=image/png&TRANSPARENT=TRUE"
@@ -818,7 +820,9 @@ impl OnlineImagery {
             else {
                 break;
             };
-            cache_bytes -= self.cache.remove(&oldest).unwrap().raster.rgba.len();
+            if let Some(tile) = self.cache.remove(&oldest) {
+                cache_bytes -= tile.raster.rgba.len();
+            }
         }
         refined || self.loading() != was_loading
     }

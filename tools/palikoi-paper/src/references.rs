@@ -380,3 +380,56 @@ impl<'a> Harvard<'a> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn author_year_suffixes_follow_bibliography_order_and_keep_source_links() {
+        let reference = |id: &str, title: &str| Reference {
+            id: id.into(),
+            authors: "Green, E.".into(),
+            year: "2016".into(),
+            title: title.into(),
+            kind: "journal".into(),
+            publication: "Example Journal".into(),
+            url: format!("https://example.invalid/{id}"),
+            ..Reference::default()
+        };
+        let entries = [
+            reference("later", "Zoned sites"),
+            reference("first", "Amphibolite"),
+            reference("unused", "Another article"),
+        ];
+        let input = "[[later|p. 5]] and [[!first]]";
+        let harvard = Harvard::new(&entries, [input]).unwrap();
+        let runs = harvard.inlines(input).unwrap();
+        assert_eq!(
+            runs.iter().map(|run| run.text.as_str()).collect::<String>(),
+            "(Green, 2016b, p. 5) and Green (2016a)"
+        );
+        assert_eq!(
+            runs.iter()
+                .filter_map(|run| run.link.as_deref())
+                .collect::<Vec<_>>(),
+            [
+                "https://example.invalid/later",
+                "https://example.invalid/first"
+            ],
+        );
+        let bibliography = harvard.bibliography();
+        assert_eq!(bibliography.len(), 2);
+        assert!(
+            bibliography[0]
+                .iter()
+                .any(|run| run.text == "‘Amphibolite’")
+        );
+        assert!(
+            bibliography[0]
+                .iter()
+                .any(|run| run.italic && run.text == "Example Journal")
+        );
+        assert!(Harvard::new(&entries, ["[[missing]]"]).is_err());
+    }
+}

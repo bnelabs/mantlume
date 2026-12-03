@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import subprocess
 import xml.etree.ElementTree as ET
@@ -30,6 +31,8 @@ def validate(core, paper, controls, output):
         subprocess.run([paper, evidence, target], check=True)
         receipt = read_json(target / "manifest.json")
         data = read_json(evidence)
+        assert data["format"] in {"palikoi-paper-evidence/1", "mantlume-paper-evidence/1"}
+        assert receipt["format"] in {"palikoi-paper-bundle/1", "mantlume-paper-bundle/1"}
         assert receipt["ai_draft"] is None and receipt["pack_pins"] == data["project"]["pack_pins"]
         assert receipt["pinned_project_canonical_sha256"] == data["pinned_project_canonical_sha256"]
         for path, digest in receipt["files_sha256"].items():
@@ -38,6 +41,7 @@ def validate(core, paper, controls, output):
         assert read_json(target / "references.json") == data["references"]
         draft = read_json(target / "manuscript.json")
         area = read_json(target / "study-area.json")
+        assert draft["format"] in {"palikoi-manuscript/1", "mantlume-manuscript/1"}
         assert draft["project_sha256"] == data["pinned_project_canonical_sha256"]
         assert draft["study_area_sha256"] == data["study_area_sha256"]
         assert area == data["study_area"] and area["radius_km"] == 25
@@ -69,9 +73,10 @@ def validate(core, paper, controls, output):
         for equation in data["equations"]:
             assert f'\\[{equation["latex"]}\\]' in tex
         svgs = sorted(target.glob("figure-*.svg"))
-        assert len(svgs) == len(media) >= 2 and "MANTLUMEMATHEQUATION" not in tex
+        assert len(svgs) == len(media) >= 2
         tex_figures = tex.split(r"\begin{minipage}{\linewidth}")[1:]
-        assert len(tex_figures) == len(svgs) and "MANTLUMEGRAPHICFIGURE" not in tex
+        assert len(tex_figures) == len(svgs)
+        assert not re.search(r"(?:PALIKOI|MANTLUME)(?:GRAPHIC\d+(?:BEGIN|END)|MATH\d+END)", tex)
         for index, figure in enumerate(tex_figures, 1):
             assert f"Figure {index}." in figure.split(r"\end{minipage}", 1)[0]
         for svg in svgs:

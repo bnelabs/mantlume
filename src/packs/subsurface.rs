@@ -33,7 +33,8 @@ const CORE_FIELDS: [&str; 8] = [
 ];
 const PICKS_FIELD: &str = "Depth comm (Actual depth (mbsf))";
 const BOUNDARY_FIELD: &str = "Bound descr (Seismic sequence boundaries)";
-const SNAPSHOT: [((u32, &str), (u32, &str)); 3] = [
+type PublisherTable = (u32, &'static str);
+const SNAPSHOT: [(PublisherTable, PublisherTable); 3] = [
     (
         (753971, include_str!("../../assets/iodp313/753971.tab")),
         (761245, include_str!("../../assets/iodp313/761245.tab")),
@@ -97,6 +98,7 @@ impl Table {
             .expect("validated table provenance")
     }
 
+    #[cfg(target_os = "macos")]
     fn describe(&self, index: usize) -> String {
         let mut out = format!("{} · data row {}\n", self.text("url"), index + 1);
         for (header, cell) in self.headers.iter().zip(&self.rows[index]) {
@@ -108,7 +110,12 @@ impl Table {
     }
 
     fn observation(&self, index: usize) -> Value {
-        array(self.value.get("rows").unwrap()).unwrap()[index].clone()
+        Value::Array(
+            self.rows[index]
+                .iter()
+                .map(|cell| cell.as_str().into())
+                .collect(),
+        )
     }
 }
 
@@ -246,6 +253,7 @@ pub(crate) struct CoreRun {
 }
 
 impl CoreRun {
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn at(&self, depth_m: f64) -> bool {
         self.top_m <= depth_m
             && (depth_m < self.bottom_m || self.top_m == self.bottom_m && depth_m == self.top_m)
@@ -429,6 +437,7 @@ impl Borehole {
         }
     }
 
+    #[cfg(target_os = "macos")]
     pub(crate) fn run_details(&self, index: usize) -> String {
         match &self.records {
             Records::Iodp { cores, .. } => cores.describe(index),
@@ -436,6 +445,7 @@ impl Borehole {
         }
     }
 
+    #[cfg(target_os = "macos")]
     pub(crate) fn pick_details(&self, index: usize) -> String {
         match &self.records {
             Records::Iodp { boundaries, .. } => boundaries.describe(index),
@@ -443,6 +453,7 @@ impl Borehole {
         }
     }
 
+    #[cfg(target_os = "macos")]
     pub(crate) fn extent_m(&self) -> f64 {
         self.runs
             .iter()
@@ -517,6 +528,7 @@ pub(crate) struct Column {
 pub(crate) struct Section {
     pub(crate) columns: Vec<Column>,
     pub(crate) distance_m: f64,
+    #[cfg(target_os = "macos")]
     pub(crate) title: String,
     #[cfg(target_os = "macos")]
     pub(crate) is_index: bool,
@@ -590,11 +602,7 @@ impl Projection {
 
 impl Section {
     pub(crate) fn read(pack: &Pack, layer_id: &str, request: &Value) -> Result<Self, String> {
-        let layer = pack
-            .layers
-            .iter()
-            .find(|layer| layer.id == layer_id)
-            .ok_or_else(|| format!("Pack {} has no layer {layer_id}.", pack.id))?;
+        let layer = pack.layer(layer_id)?;
         let start = Coordinate {
             lat: number(request, "start_latitude")?,
             lon: number(request, "start_longitude")?,
@@ -613,15 +621,15 @@ impl Section {
         end: Coordinate,
         max_offset_m: f64,
     ) -> Result<Self, String> {
-        if layer.boreholes.is_empty() || pack.body != Body::Earth {
+        let boreholes = layer.boreholes()?;
+        if boreholes.is_empty() || pack.body != Body::Earth {
             return Err("Choose an Earth borehole log layer.".into());
         }
         if !(0.0..std::f64::consts::FRAC_PI_2 * profile::EARTH_RADIUS_M).contains(&max_offset_m) {
             return Err("Use a nonnegative cross-track limit shorter than one quarter of Earth's circumference.".into());
         }
         let projection = Projection::new(start, end)?;
-        let mut columns = layer
-            .boreholes
+        let mut columns = boreholes
             .iter()
             .filter_map(|hole| {
                 projection
@@ -638,22 +646,19 @@ impl Section {
                 .total_cmp(&b.distance_m)
                 .then_with(|| a.hole.id.cmp(&b.hole.id))
         });
-        let pin = pack.content_pin();
-        let layer_sha256 = field(field(pin, "layers")?, &layer.id)?
-            .text()
-            .ok_or("Missing borehole layer digest.")?
-            .to_owned();
-        let manifest_sha256 = label(pin, "manifest_sha256")?.to_owned();
+        let layer_sha256 = layer.digest()?.to_owned();
+        let manifest_sha256 = pack.manifest_sha256().to_owned();
         let source = Value::object([
             ("pack_id", pack.id.as_str().into()),
             ("pack_version", pack.version.as_str().into()),
-            ("layer", layer.metadata()),
+            ("layer", layer.metadata()?),
             ("manifest_sha256", manifest_sha256.as_str().into()),
             ("layer_sha256", layer_sha256.as_str().into()),
         ]);
         Ok(Self {
             columns,
             distance_m: projection.arc * profile::EARTH_RADIUS_M,
+            #[cfg(target_os = "macos")]
             title: layer.title.clone(),
             #[cfg(target_os = "macos")]
             is_index: layer.record_schema.as_deref() == Some(INDEX_SCHEMA),

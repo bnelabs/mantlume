@@ -101,11 +101,12 @@ jobs:
         if: matrix.platform == 'linux' && inputs.upgrade_from != ''
         env:
           UPGRADE_FROM: ${{ inputs.upgrade_from }}
-          DEB_ARCH: ${{ matrix.deb_arch }}
         run: |
           set -euo pipefail
-          [[ "$UPGRADE_FROM" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]
+          [[ "$UPGRADE_FROM" == v* ]]
           previous_version=${UPGRADE_FROM#v}
+          deb_asset=$(python -B tools/package_cli.py asset-name "$previous_version" "$TARGET" deb)
+          rpm_asset=$(python -B tools/package_cli.py asset-name "$previous_version" "$TARGET" rpm)
           base_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$UPGRADE_FROM"
           inventory="$RUNNER_TEMP/previous-SHA256SUMS.txt"
           curl --fail --location --retry 3 --output "$inventory" "$base_url/SHA256SUMS.txt"
@@ -121,18 +122,21 @@ jobs:
             printf '%s  %s\n' "$expected" "$destination/$asset" | sha256sum -c
           }
 
-          fetch_package "palikoi-$previous_version-ubuntu-$DEB_ARCH.deb" deb
-          fetch_package "palikoi-$previous_version-fedora-$(uname -m).rpm" fedora
+          fetch_package "$deb_asset" deb
+          fetch_package "$rpm_asset" fedora
           printf 'PREVIOUS_VERSION=%s\n' "$previous_version" >> "$GITHUB_ENV"
       - name: Build the Linux archive and Debian packages
         if: matrix.platform == 'linux'
         run: |
           set -euo pipefail
           binary="$CARGO_TARGET_DIR/$TARGET/release/$PRODUCT"
+          candidate_revision=1
           if [[ -z "${PREVIOUS_VERSION:-}" ]]; then
             python -B tools/package_cli.py "$binary" "$TARGET" "$RUNNER_TEMP/deb-previous" --format deb
+            candidate_revision=2
           fi
-          python -B tools/package_cli.py "$binary" "$TARGET" "$DIST" --format archive --format deb --package-revision 2
+          printf 'CANDIDATE_REVISION=%s\n' "$candidate_revision" >> "$GITHUB_ENV"
+          python -B tools/package_cli.py "$binary" "$TARGET" "$DIST" --format archive --format deb --package-revision "$candidate_revision"
           (cd "$DIST" && sha256sum -c SHA256SUMS.txt)
           tar -xzf "$DIST"/*.tar.gz -C "$RUNNER_TEMP"
           extracted=("$RUNNER_TEMP"/"$PRODUCT"-*-linux-*/"$PRODUCT")
@@ -144,7 +148,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo unshare -n -- env PRODUCT="$PRODUCT" NATIVE_ARCH="$DEB_ARCH" VERSION="$VERSION" PREVIOUS_VERSION="${PREVIOUS_VERSION:-$VERSION}" \
-            bash tools/check_package_lifecycle.sh deb "$RUNNER_TEMP/deb-previous" "$DIST" | tee "$DIST/ubuntu-host.log"
+            bash tools/check_package_lifecycle.sh deb "$RUNNER_TEMP/deb-previous" "$DIST" "$CANDIDATE_REVISION" | tee "$DIST/ubuntu-host.log"
       - name: Test Ubuntu 24.04 and 26.04 package lifecycle offline
         if: matrix.platform == 'linux'
         env:
@@ -158,14 +162,14 @@ jobs:
               -e "PREVIOUS_VERSION=${PREVIOUS_VERSION:-$VERSION}" -e "NATIVE_ARCH=$DEB_ARCH" \
               -v "$RUNNER_TEMP/deb-previous:/first:ro" -v "$DIST:/second:ro" \
               -v "$GITHUB_WORKSPACE/tools/check_package_lifecycle.sh:/check.sh:ro" "ubuntu:$version" \
-              bash /check.sh deb /first /second | tee -a "$DIST/ubuntu-$version.log"
+              bash /check.sh deb /first /second "$CANDIDATE_REVISION" | tee -a "$DIST/ubuntu-$version.log"
           done
       - name: Build Fedora RPM on the native architecture
         if: matrix.platform == 'linux'
         run: |
           set -euo pipefail
           docker pull quay.io/fedora/fedora:44
-          docker run --rm -e "TARGET=$TARGET" -e "PRODUCT=$PRODUCT" -e "PREVIOUS_VERSION=${PREVIOUS_VERSION:-}" \
+          docker run --rm -e "TARGET=$TARGET" -e "PRODUCT=$PRODUCT" -e "PREVIOUS_VERSION=${PREVIOUS_VERSION:-}" -e "CANDIDATE_REVISION=$CANDIDATE_REVISION" \
             -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP:/stage" quay.io/fedora/fedora:44 \
             bash -euc '
               dnf -y install git-core python3 rpm-build binutils
@@ -175,7 +179,7 @@ jobs:
               if [[ -z "$PREVIOUS_VERSION" ]]; then
                 python3 -B tools/package_cli.py "$binary" "$TARGET" /stage/fedora-previous --format rpm
               fi
-              python3 -B tools/package_cli.py "$binary" "$TARGET" /stage/fedora-candidate --format rpm --package-revision 2
+              python3 -B tools/package_cli.py "$binary" "$TARGET" /stage/fedora-candidate --format rpm --package-revision "$CANDIDATE_REVISION"
             '
           (cd "$RUNNER_TEMP/fedora-candidate" && sha256sum -c SHA256SUMS.txt)
           cp "$RUNNER_TEMP"/fedora-candidate/*.rpm "$DIST/"
@@ -191,7 +195,7 @@ jobs:
               -e "PREVIOUS_VERSION=${PREVIOUS_VERSION:-$VERSION}" -e "NATIVE_ARCH=$(uname -m)" \
               -v "$RUNNER_TEMP/fedora-previous:/first:ro" -v "$DIST:/second:ro" \
               -v "$GITHUB_WORKSPACE/tools/check_package_lifecycle.sh:/check.sh:ro" "$image" \
-              bash /check.sh rpm /first /second | tee -a "$DIST/fedora-$version.log"
+              bash /check.sh rpm /first /second "$CANDIDATE_REVISION" | tee -a "$DIST/fedora-$version.log"
           done
           (cd "$DIST" && sha256sum *.tar.gz *.deb *.rpm build-info.json > SHA256SUMS.txt)
       - name: Save the preview and verification report

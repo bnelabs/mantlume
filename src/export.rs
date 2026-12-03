@@ -210,7 +210,8 @@ impl Format {
         }
     }
 
-    pub fn extension(self) -> &'static str {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn extension(self) -> &'static str {
         match self {
             Self::Csv => "csv",
             Self::Xlsx => "xlsx",
@@ -226,7 +227,7 @@ pub fn save(path: &Path, format: Format, run: &Run, crystal: &Crystal) -> io::Re
     atomic_write(path, |out| match format {
         Format::Csv => out.write_all(csv(run).as_bytes()),
         Format::Xlsx => out.write_all(&xlsx(run)),
-        Format::Pdf => out.write_all(&pdf(run)),
+        Format::Pdf => out.write_all(&pdf(run)?),
         Format::Json => {
             out.write_all(run_json(run).encode().as_bytes())?;
             out.write_all(b"\n")
@@ -332,7 +333,7 @@ fn sync_output(file: &File) -> io::Result<()> {
 fn csv(run: &Run) -> String {
     let mut csv = COLUMNS.join(",");
     for (key, _, _) in PARAMETERS {
-        write!(csv, ",input_{key}").unwrap();
+        let _ = write!(csv, ",input_{key}");
     }
     csv.push('\n');
     for p in &run.points {
@@ -341,14 +342,13 @@ fn csv(run: &Run) -> String {
             .si()
             .map(|si| format!("{si:.10}"))
             .unwrap_or_default();
-        write!(
+        let _ = write!(
             csv,
             "{:.10},{:.12},{:.12},{:.12},{:.12},{si},{MODEL}",
             p.hours, p.calcium, p.carbon, p.remaining_calcite, p.dissolved
-        )
-        .unwrap();
+        );
         for (_, _, getter) in PARAMETERS {
-            write!(csv, ",{}", getter(&run.input)).unwrap();
+            let _ = write!(csv, ",{}", getter(&run.input));
         }
         csv.push('\n');
     }
@@ -366,7 +366,7 @@ fn xlsx(run: &Run) -> Vec<u8> {
     sheet.push_str("</row>");
     for (index, p) in run.points.iter().enumerate() {
         let row = index + 2;
-        write!(sheet, "<row r=\"{row}\">").unwrap();
+        let _ = write!(sheet, "<row r=\"{row}\">");
         for (i, value) in [
             Some(p.hours),
             Some(p.calcium),
@@ -390,7 +390,7 @@ fn xlsx(run: &Run) -> Vec<u8> {
     );
     for (index, (key, _, getter)) in PARAMETERS.iter().enumerate() {
         let row = index + 1;
-        write!(settings, "<row r=\"{row}\">").unwrap();
+        let _ = write!(settings, "<row r=\"{row}\">");
         cell(&mut settings, 0, row, Some(key), None);
         cell(&mut settings, 1, row, None, Some(getter(&run.input)));
         settings.push_str("</row>");
@@ -414,13 +414,12 @@ fn cell(sheet: &mut String, column: usize, row: usize, text: Option<&str>, numer
             .replace('&', "&amp;")
             .replace('<', "&lt;")
             .replace('>', "&gt;");
-        write!(
+        let _ = write!(
             sheet,
             "<c r=\"{address}{row}\" t=\"inlineStr\"><is><t>{text}</t></is></c>"
-        )
-        .unwrap();
+        );
     } else if let Some(number) = numeric {
-        write!(sheet, "<c r=\"{address}{row}\"><v>{number}</v></c>").unwrap();
+        let _ = write!(sheet, "<c r=\"{address}{row}\"><v>{number}</v></c>");
     }
 }
 
@@ -491,7 +490,13 @@ fn zip_store(parts: &[(&str, &[u8])]) -> Vec<u8> {
     file
 }
 
-fn pdf(run: &Run) -> Vec<u8> {
+fn pdf(run: &Run) -> io::Result<Vec<u8>> {
+    let final_point = run.points.last().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "A PDF export needs a final calcite frame.",
+        )
+    })?;
     let mut content = String::from("0.05 0.08 0.11 rg 0 700 612 92 re f\n0.94 0.96 1 rg\n");
     pdf_text(&mut content, 48., 744., 25., "Palikoi");
     pdf_text(&mut content, 48., 722., 12., "Buffered calcite reaction");
@@ -532,12 +537,11 @@ fn pdf(run: &Run) -> Vec<u8> {
     for (index, p) in run.points.iter().enumerate() {
         let x = 54. + 501. * p.hours / run.input.hours;
         let y = 190. + 199. * (p.dissolved - minimum) / (maximum - minimum);
-        writeln!(
+        let _ = writeln!(
             content,
             "{x:.2} {y:.2} {}",
             if index == 0 { "m" } else { "l" }
-        )
-        .unwrap();
+        );
     }
     content.push_str("S\n0.08 0.11 0.14 rg\n");
     pdf_text(&mut content, 54., 172., 10., "0 h");
@@ -560,14 +564,13 @@ fn pdf(run: &Run) -> Vec<u8> {
         ),
     );
     pdf_text(&mut content, 48., 111., 10., &{
-        let point = run.points.last().expect("a trajectory has a final time");
-        let index = point
+        let index = final_point
             .species
             .si()
             .map_or_else(|| "undefined".into(), |value| format!("{value:+.4}"));
         format!(
             "Final net extent {:+.4} mmol/kg water   |   Calcite SI {index}",
-            point.dissolved * 1000.
+            final_point.dissolved * 1000.
         )
     });
     pdf_text(
@@ -596,20 +599,19 @@ fn pdf(run: &Run) -> Vec<u8> {
     let mut offsets = Vec::from([0]);
     for (index, object) in objects.iter().enumerate() {
         offsets.push(body.len());
-        writeln!(body, "{} 0 obj\n{object}\nendobj", index + 1).unwrap();
+        let _ = writeln!(body, "{} 0 obj\n{object}\nendobj", index + 1);
     }
     let start = body.len();
-    writeln!(body, "xref\n0 {}\n0000000000 65535 f ", offsets.len()).unwrap();
+    let _ = writeln!(body, "xref\n0 {}\n0000000000 65535 f ", offsets.len());
     for offset in offsets.iter().skip(1) {
-        writeln!(body, "{offset:010} 00000 n ").unwrap();
+        let _ = writeln!(body, "{offset:010} 00000 n ");
     }
-    writeln!(
+    let _ = writeln!(
         body,
         "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF",
         offsets.len()
-    )
-    .unwrap();
-    body.into_bytes()
+    );
+    Ok(body.into_bytes())
 }
 
 fn pdf_text(out: &mut String, x: f64, y: f64, size: f64, message: &str) {
@@ -617,7 +619,7 @@ fn pdf_text(out: &mut String, x: f64, y: f64, size: f64, message: &str) {
         .replace('\\', "\\\\")
         .replace('(', "\\(")
         .replace(')', "\\)");
-    writeln!(out, "BT /F1 {size} Tf {x} {y} Td ({message}) Tj ET").unwrap();
+    let _ = writeln!(out, "BT /F1 {size} Tf {x} {y} Td ({message}) Tj ET");
 }
 
 pub fn trajectory_range(run: &Run) -> (f64, f64) {

@@ -371,7 +371,10 @@ impl Discipline {
         let kind = self
             .kind()
             .ok_or("This record level is metadata. Save the original response as JSON.")?;
-        let data = response.earth.as_ref().expect("validated Earth response");
+        let data = response
+            .earth
+            .as_ref()
+            .ok_or("Use a validated Earth publisher response.")?;
         let records = match selected {
             Some(index) => data
                 .features
@@ -486,7 +489,10 @@ impl Discipline {
         } else {
             ("source_id", "name")
         };
-        let id = row.get(key).and_then(Value::number).unwrap_or_default();
+        let id = row
+            .get(key)
+            .filter(|value| matches!(value, Value::Number(_) | Value::ExactInteger(_)))
+            .map_or_else(|| "0".to_owned(), Value::encode);
         let label = row
             .get(field)
             .and_then(Value::text)
@@ -954,8 +960,8 @@ fn borehole(row: &Value) -> Result<SourceFeature, String> {
         .and_then(Value::number)
         .filter(|n| n.is_finite() && *n > 0.0);
     let length_status = match properties.get("length").and_then(Value::number) {
-        Some(n) if n == -1.0 => "confidential",
-        Some(n) if n == 0.0 => "unreported or unavailable",
+        Some(-1.0) => "confidential",
+        Some(0.0) => "unreported or unavailable",
         _ if length.is_some() => "reported",
         _ => "unspecified",
     };

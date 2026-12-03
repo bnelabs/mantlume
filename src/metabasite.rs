@@ -1,5 +1,7 @@
 //! Closed-system metabasite equilibria and a held-out capsule comparison.
 
+mod custom;
+
 use crate::data::Body;
 use crate::experiment::{field, fields, label, number, observations};
 use crate::json::Value;
@@ -9,12 +11,11 @@ use std::sync::OnceLock;
 
 pub(crate) const FORMAT: &str = "mantlume-metabasite-path/1";
 pub(crate) const RESULT_FORMAT: &str = "mantlume-metabasite-path-result/1";
-use crate::reference_data::{
-    ACEBUCHES_MANIFEST, ACEBUCHES_TABLE, CAPSULE_MANIFEST, CAPSULE_OBSERVATIONS, CAPSULE_TABLE,
-};
+use crate::reference_data::{ACEBUCHES_MANIFEST, ACEBUCHES_TABLE, CAPSULE_MANIFEST, CAPSULE_TABLE};
 
 pub(crate) const EXAMPLE: &str = include_str!("../examples/acebuches-metabasite-path.json");
 pub(crate) const HELD_OUT_EXAMPLE: &str = include_str!("../examples/16lzwx2-metabasite-path.json");
+const CAPSULE_OBSERVATIONS: &str = include_str!("../tests/fixtures/16lzwx2-wang.json");
 pub(crate) const HELD_OUT_ID: &str = "eastern-himalaya-16lzwx2";
 const ACEBUCHES_ID: &str = "acebuches-amphibolite";
 
@@ -37,33 +38,70 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
             "steps_per_segment",
             "site",
             "evidence",
+            "local_equilibrium_grid",
         ],
     )?;
     if label(request, "format")? != FORMAT {
         return Err(format!("Use experiment format {FORMAT}."));
     }
-    static ACEBUCHES: OnceLock<Result<Grid, String>> = OnceLock::new();
-    static HELD_OUT: OnceLock<Result<Grid, String>> = OnceLock::new();
+    static ACEBUCHES: OnceLock<Grid> = OnceLock::new();
+    static HELD_OUT: OnceLock<Grid> = OnceLock::new();
     let bulk = label(request, "bulk_reference")?;
-    reference(Some(bulk))?;
-    let held_out = bulk == HELD_OUT_ID;
-    let (grid, model) = if held_out {
+    let custom_grid = request
+        .get("local_equilibrium_grid")
+        .map(|input| custom::load(bulk, input))
+        .transpose()?;
+    if custom_grid.is_none() {
+        reference(Some(bulk))?;
+    }
+    let held_out = custom_grid.is_none() && bulk == HELD_OUT_ID;
+    let (grid, model) = if let Some(grid) = &custom_grid {
+        (grid, "local-fixed-bulk-magemin-grid/v1")
+    } else if held_out {
         (
-            HELD_OUT.get_or_init(|| Grid::read(&CAPSULE_MANIFEST.text()?, &CAPSULE_TABLE.read()?)),
+            Grid::load_reference(&HELD_OUT, &CAPSULE_MANIFEST, &CAPSULE_TABLE)?,
             "16lzwx2-fixed-bulk-magemin-grid/v1",
         )
     } else {
         (
-            ACEBUCHES
-                .get_or_init(|| Grid::read(&ACEBUCHES_MANIFEST.text()?, &ACEBUCHES_TABLE.read()?)),
+            Grid::load_reference(&ACEBUCHES, &ACEBUCHES_MANIFEST, &ACEBUCHES_TABLE)?,
             "acebuches-fixed-bulk-magemin-grid/v1",
         )
     };
-    let grid = grid.as_ref().map_err(Clone::clone)?;
     let benchmark = held_out
-        .then(|| crate::json::parse(&CAPSULE_OBSERVATIONS.text()?))
+        .then(|| crate::json::parse(CAPSULE_OBSERVATIONS))
         .transpose()?;
-    let capsules = match benchmark.as_ref().and_then(|evidence| evidence.get("runs")) {
+    let (frames, boundary_frames) = path_frames(request, grid, benchmark.as_ref())?;
+    let mut result = Value::object([
+        ("format", RESULT_FORMAT.into()),
+        ("app_version", env!("CARGO_PKG_VERSION").into()),
+        ("model", model.into()),
+        ("bulk", grid.manifest.clone()),
+        ("request", request.clone()),
+        (
+            "observations",
+            observations(request, installed, Body::Earth)?,
+        ),
+        ("phase_boundary_frames", f64::from(boundary_frames).into()),
+        (
+            "temperature_model",
+            "prescribed pressure and temperature knots".into(),
+        ),
+        ("frames", Value::Array(frames)),
+    ]);
+    if let (Some(Value::Object(mut evidence)), Value::Object(fields)) = (benchmark, &mut result) {
+        evidence.remove("runs");
+        fields.insert("experimental_reference".into(), Value::Object(evidence));
+    }
+    Ok(result)
+}
+
+fn path_frames(
+    request: &Value,
+    grid: &Grid,
+    benchmark: Option<&Value>,
+) -> Result<(Vec<Value>, u32), String> {
+    let capsules = match benchmark.and_then(|evidence| evidence.get("runs")) {
         Some(Value::Array(runs)) => runs.as_slice(),
         _ => &[],
     };
@@ -105,7 +143,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
         }) {
             output.insert("experimental_capsule".into(), capsule.clone());
         }
-        if held_out {
+        if benchmark.is_some() {
             let condensed_melt = match output.get("phases") {
                 Some(Value::Array(phases)) => {
                     let mut condensed = 0.0;
@@ -131,33 +169,50 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
         }
         frames.push(frame);
     }
-    let mut result = Value::object([
-        ("format", RESULT_FORMAT.into()),
-        ("app_version", env!("CARGO_PKG_VERSION").into()),
-        ("model", model.into()),
-        ("bulk", grid.manifest.clone()),
-        ("request", request.clone()),
-        (
-            "observations",
-            observations(request, installed, Body::Earth)?,
-        ),
-        ("phase_boundary_frames", f64::from(boundary_frames).into()),
-        (
-            "temperature_model",
-            "prescribed pressure and temperature knots".into(),
-        ),
-        ("frames", Value::Array(frames)),
-    ]);
-    if let (Some(Value::Object(mut evidence)), Value::Object(fields)) = (benchmark, &mut result) {
-        evidence.remove("runs");
-        fields.insert("experimental_reference".into(), Value::Object(evidence));
-    }
-    Ok(result)
+    Ok((frames, boundary_frames))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::whole_rock::fixtures::synthetic_grid;
+
+    #[test]
+    fn synthetic_capsule_path_reports_melt_volume_and_uses_exact_observation_conditions() {
+        let request = crate::json::parse(
+            r#"{
+            "steps_per_segment": 4,
+            "path": {"source":"analytical verification", "knots":[
+                {"name":"first", "elapsed_myr":0, "pressure_gpa":0.65, "temperature_c":800},
+                {"name":"last", "elapsed_myr":1, "pressure_gpa":0.65, "temperature_c":900}
+            ]}
+        }"#,
+        )
+        .unwrap();
+        let evidence = crate::json::parse(
+            r#"{
+            "runs":[{"id":"synthetic-condition", "pressure_gpa":0.65, "temperature_c":825}]
+        }"#,
+        )
+        .unwrap();
+        let (frames, boundaries) =
+            path_frames(&request, &synthetic_grid(true), Some(&evidence)).unwrap();
+        assert_eq!(frames.len(), 5);
+        assert_eq!(boundaries, 1);
+        assert!(frames[0].get("experimental_capsule").is_none());
+        assert_eq!(
+            label(field(&frames[1], "experimental_capsule").unwrap(), "id"),
+            Ok("synthetic-condition")
+        );
+        assert!((number(&frames[1], "melt_vol_percent").unwrap() - 45.0).abs() < 1e-10);
+        assert!((number(&frames[1], "condensed_melt_wt_percent").unwrap() - 31.25).abs() < 1e-10);
+        assert_eq!(frames[3].get("melt_vol_percent"), Some(&Value::Null));
+        assert_eq!(
+            frames[3].get("condensed_melt_wt_percent"),
+            Some(&Value::Null)
+        );
+        assert_eq!(number(&frames[4], "melt_vol_percent"), Ok(0.0));
+    }
 
     #[test]
     #[ignore = "requires local reference inputs"]

@@ -2,6 +2,8 @@
 
 Open **Data sources → Browse public databases** to find publishers and archives by coverage and record level. The catalog includes Earth surveys, NASA PDS and Solar System Treks, ESA's Planetary Science Archive, JAXA DARTS, GEOROC, EarthChem and the global zircon database. The catalog is also available through `palikoi atlas sources` and the local MCP tool `list_geology_sources`.
 
+Catalog responses use `palikoi_import` for the instructions for bringing a source into the workbench. Archived catalog output can carry `mantlume_import` for the same instructions.
+
 ## Collect selected records
 
 - **Geoscience Australia.** Choose interpreted specimen ages, Lu–Hf specimen summaries, or individual Lu–Hf analyses. Select a state or territory, or all of Australia. Review the returned page or a single record, copy metadata, save the unchanged publisher JSON, or add the selected points as an offline layer. Interpreted ages appear in **Dated specimens** and on the ICS timescale. Lu–Hf layers retain isotope ratios, model ages and analytical assumptions at their sample locations. The app draws uncertainty bars only for declared 1σ or 2σ age errors and retains the archive’s stated confidence for other records. Elevations, borehole depths and positional uncertainty use metres. Elevation retains the Australian Height Datum. [Geoscience Australia service and data definitions](https://www.ga.gov.au/scientific-topics/disciplines/geochronology)

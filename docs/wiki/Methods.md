@@ -1,5 +1,39 @@
 # Scientific methods and validation
 
+[Geochronology](Geochronology.md) covers weighted ages, provenance comparison, U–Pb concordia and Lu–Hf evolution.
+
+## Sensitivity and inversion
+
+`palikoi uq derivatives SETUP.json` reports calcite and thermal-column tangents, or calibrated fixed-composition Gibbs derivatives. The calcite tangent differentiates a bounded backward-Euler step after solving its implicit residual. Thermal tangents propagate through the conductive and upwind advective column, including the moving parcel's interpolation. These results have their own replay versions.
+
+`palikoi uq sobol SETUP.json` supports up to 16 independent inputs, two digitally shifted blocks of Joe–Kuo Sobol coordinates and the Saltelli first-order and Jansen total-order estimators. The paired bootstrap intervals are descriptive diagnostics for dependent quasi-random samples. The synthetic Ishigami test checks both types of index. [Direction numbers](https://web.maths.unsw.edu.au/~fkuo/sobol/) · [Saltelli et al. (2010)](https://doi.org/10.1016/j.cpc.2009.09.018)
+
+`palikoi uq invert SETUP.json` uses an affine-invariant split-ensemble stretch sampler. Bounded priors, SplitMix64 seed, burn-in and sampling budget stay in the receipt. Fit and held-out observations have independent roles. The fit provides WAIC, and the held-out score reports RMSE by quantity and a standardized RMSE across quantities. Each observation retains its unit, uncertainty and log predictive density. Classical split R-hat and autocorrelation ESS are diagnostics across walker histories. [Goodman and Weare (2010)](https://doi.org/10.2140/camcos.2010.5.65)
+
+In a nonlinear thermal-column control, an independently stepped dense system generated temperature and heat-flow observations with the basal temperature set to 810 °C, surface heat production to 0.92 µW/m³ and parcel velocity to 0.82 km/Myr. All three inputs fell inside their posterior 5–95% intervals. The largest split R-hat was 1.019, and reusing the seed reproduced the receipt byte for byte.
+
+The `coupled-transect` forward model reopens a saved, pack-pinned project and recalculates its thermal and equilibrium trajectory at each trial. It accepts retained water, ferric fraction, fluid and melt extraction rates, basal temperature and geological timing, and explicit oxide assay factors. Its observables include peak temperature, peak pressure, cumulative extracted melt, phase mass or solid volume fraction at peak temperature, and diffusion cooling ages. The fit can use a temperature constraint while reserving measured mineral modes or ages for comparison. The deterministic budget is limited to 24,000 equilibrium frames per request. [Study inputs and replay](Study-Workspace.md#competing-hypotheses)
+
+## Charge balance and transport
+
+`palikoi aqueous speciate INPUT.json` solves component balances, charge and ionic strength in log activities. Davies uses a maximum ionic strength of 0.1 mol/kg water. Extended Debye–Hückel uses 1 mol/kg water. The carbonate boundary can prescribe DIC, alkalinity plus an adjustable strong ion, or gas partial pressure. Imposed Eh provides the redox condition for iron and sulfur. The 25 °C Pitzer option covers carbonate-free Na–Ca–Mg–Cl–SO₄ brines up to 6 mol/kg water, with calculated solvent activity. `palikoi aqueous eh-ph` reports charge-balanced grid cells and records infeasible cells. [PHREEQC aqueous constants](https://github.com/phreeqc-dev/phreeqc3/blob/v3.8.6/database/phreeqc.dat) · [Pitzer constants](https://github.com/phreeqc-dev/phreeqc3/blob/v3.8.6/database/pitzer.dat)
+
+`palikoi aqueous transport INPUT.json` uses conservative TVD advection, Crank–Nicolson dispersion and the analytical reaction extent for fixed porosity. With porosity feedback, the reaction uses the implicit midpoint pore volume. The effective solubility product assumes a fixed water-chemistry basis. Mass closure includes inlet and outlet fluxes and the solid inventory. The optional `fixed-concentration` inlet also exchanges mass by dispersion. At six control cells the nonreactive concentration differs from the semi-infinite Ogata–Banks solution by less than 0.002 of the inlet concentration. In a nondispersive calcite front, doubling spatial resolution reduces the smooth reacting-profile error by more than threefold, with total closure within 2 × 10⁻¹² mol/m². [Ogata and Banks (1961)](https://pubs.usgs.gov/publication/pp411A)
+
+The PHREEQC 3.8.6 fixture retains the independent input files, database digests, selected results and test tolerances. Freshwater, high-CO₂ water and the concentrated Pitzer brine agree within 0.001 pH unit. The seawater control differs by 0.046 pH unit and about 0.048 in calcite saturation index. All four tests check electroneutrality below 10⁻¹² eq/kg water. [Reference fixture](../../tests/fixtures/aqueous-phreeqc-v3.8.6.json) · [PHREEQC release](https://github.com/phreeqc-dev/phreeqc3/releases/tag/v3.8.6)
+
+An additional Fe–sulfate control at 25 °C and Eh 0.35 V compares log activities and saturation indices with PHREEQC at the same pH and pe. All five selected activities and three saturation indices agree within 0.002 log units. The absolute charge residual was 2.8 × 10⁻¹⁷ eq/kg water. [Pinned independent control](../../tests/fixtures/aqueous-phreeqc-v3.8.6.json)
+
+For separate space and time refinement, prescribe `maximum_time_step_s`, a fixed-concentration inlet, `monotonized-central` reconstruction, and a smooth `inlet_ramp_s`. A 4 m dispersive calcite front with porosity feedback gave finest observed L² spatial orders of 1.93 for dissolved inventory and solid calcite, and temporal orders of 1.97 and 2.00. The largest absolute balance residual across this refinement sequence was 5.4 × 10⁻¹¹ mol/m². A sharp inlet is a useful conservation check and converges more slowly in the front profile.
+
+## Optional Gibbs emulator
+
+`tools/prepare_emulator_sweep.py` calls the exact solver offline. It uses Latin-hypercube pressure and temperature samples and holds out entire specimens. It records the exact executable, calibration and split digests. The optional training pass fits a ReLU MLP, calibrates simultaneous phase-fraction intervals from held-out specimen residuals, and tests a third split. The CLI verifies the weight SHA-256 and records the evaluator, distance score and conformal width on every frame. Each oxide inventory is projected onto a nonnegative simplex that conserves its input mass. Out-of-domain queries, excessive calibrated error and a failed held-out coverage gate route to the exact solver. [Conformal intervals](https://arxiv.org/abs/2107.07511)
+
+The synthetic balance control used 125 distinct oxide compositions, partitioned into 75 training, 25 calibration and 25 test specimens. The surrogate covered 24 of 25 with the tested nominal 90% and 95% intervals. On the three-pure-phase fixture the median warm MCP request took approximately 0.22 ms for exact Gibbs and 0.76 ms for the emulator, including JSON transfer and the weight digest check.
+
+The final natural-assay benchmark covered 43 of 44 GEOROC specimens at nominal 90%, with a phase-fraction half-width of 20.07 weight percentage points. The report gives both earlier failed cohorts, the final independent design, and runtime routing evidence. [GEOROC benchmark](Gibbs-Emulator-Benchmark.md)
+
 ## Buffered calcite at 25 °C
 
 `calcite-buffered-25c/v1` resolves seven aqueous species from fixed pH, prescribed ionic strength and the total dissolved calcium and inorganic carbon. Inputs are mol/kg water. The pH is `−log₁₀(a_H⁺)`. The Davies correction uses `A = 0.509`, neutral species use unit activity coefficients, and the model takes water activity as one.
@@ -91,7 +125,7 @@ At runtime the Rust app evaluates the lithostatic and thermal path and reads the
 
 Direct MAGEMin runs at 73 default-path conditions matched all 59 resolved assemblages. The largest resolved phase-amount difference was 0.0036 weight percentage points. At 128 additional off-grid conditions, all 106 resolved assemblages matched, with a maximum difference of 0.088 weight percentage points. The direct equilibrium was among the reported candidates at all 36 flagged conditions across these checks. A second reference solver configuration returned the same phase sets at the four default waypoints. These are numerical checks for the selected thermodynamic calibration. The local UGR0 and UGR1 petrography records sillimanite with staurolite. The modeled heated waypoint instead has sillimanite and aqueous fluid, with staurolite absent. The measured chemistries and thin sections represent different sampling scales, and the study documents partial equilibration. [Field and thin-section evidence](https://doi.org/10.1111/jmg.12467)
 
-To reproduce the grid in a preparation environment, make the official MAGEMin 2.1.0 library available through the Python `magemin` 0.1.3 wrapper and set its `MAGEMIN_LIB_PATH`. Then run `python tools/prepare_glen_roy_equilibria.py OUTPUT.mtp`. The companion manifest defines the inputs, axes and published table checksum. The app bundles only the numerical equilibrium data. [Reference release](https://github.com/ComputationalThermodynamics/MAGEMin/releases/tag/v2.1.0) · [Glen Roy source manifest](https://github.com/bnelabs/palikoi/blob/main/assets/glen-roy-whole-rock.json)
+To reproduce the grid in a preparation environment, make the official MAGEMin 2.1.0 library available through the Python `magemin` 0.1.3 wrapper and set its `MAGEMIN_LIB_PATH`. Then run `python tools/prepare_glen_roy_equilibria.py OUTPUT.mtp`. The companion manifest defines the inputs, axes and table checksum. The preview loads both files as local reference inputs. [Reference release](https://github.com/ComputationalThermodynamics/MAGEMin/releases/tag/v2.1.0) · [Glen Roy file digests](../release-data-sources.json) · [Local reference data](Release-Data.md)
 
 ## User-supplied whole-rock equilibrium
 
@@ -119,9 +153,23 @@ For v2 project evidence, nearest-point and nearest-line queries evaluate the lat
 
 `metapelite-rectangular-sampling/v1` evaluates an 11-pressure by 17-temperature grid around the path. It extends 0.12 GPa and 45 °C past the path extrema where the calibration permits. Independent calculations use the path water and ferric fraction, water varied by ±1 g per 100 g dry, and ferric fraction varied by ±0.05 at fixed total Fe. The sweep values are clipped to the allowed input bounds and duplicated endpoints are omitted.
 
+Independent equilibrium points use the available logical CPUs, up to the number of points. Reports preserve input order. The coupled extraction path evaluates frames sequentially because each solve consumes the previous frame’s remaining bulk.
+
 Each cell uses four directly evaluated corners. A phase-change bracket appears when their assemblages differ at a 0.10 wt% cutoff, or when a corner phase is within 0.02 weight percentage points of that cutoff. A solver search limit or an unavailable corner has its own mark. Agreement records the sampled corners. Finer phase fields can occur between samples. The plotted bracket widths follow grid spacing and the thresholds above. They express discretization and phase-presence sensitivity.
 
+`metapelite-adaptive-quadtree/v1` uses the same bounds, composition sections and thresholds. Select **Adaptive grid** in the native phase diagram, use `palikoi phase-diagram PATH.json --adaptive [RESULT.json]`, or set `adaptive: true` in the `sample_phase_diagram` MCP arguments. Each section starts from five pressures by seven temperatures. A breadth-first pass subdivides cells with a phase-change bracket and directly solves the shared edge midpoints and center. At most four refinement levels and 600 samples per section are used. Search-limit and unavailable cells retain their status. A bracket that reaches a limit remains visible.
+
+The adaptive JSON carries the calibration digest, path request, sampled coordinates and phase results. A cell's zero-based node indices are ordered by low pressure and low temperature, low pressure and high temperature, high pressure and low temperature, then high pressure and high temperature. Batches are evaluated across available cores and returned in fixed node order. The Glen Roy example uses 599–600 samples in each of its five sections, with the node budget limiting further subdivision in all five. The rectangular sampling edition remains the default.
+
 The calibration workflow runs separately from the Rust app. Build `tools/sample_metapelite_thermodynamics.c` against the headers and dynamic library from [MAGEMin 2.1.0](https://github.com/ComputationalThermodynamics/MAGEMin/releases/tag/v2.1.0) at revision `129845602aa559731b6b0146e4581bd0e75a2642`, with its normal library search paths. Pass the sampler executable and output path to `tools/prepare_metapelite_thermodynamics.py`. The data preparation was run with NumPy 2.4.6 and SciPy 1.17.1. The packaged app uses the resulting numeric file.
+
+### Offline numerical controls
+
+The default Rust tests evaluate a Palikoi-authored three-oxide phase library with analytical Gibbs energies. They check simplex phase selection, conservation of each oxide, pressure and temperature bounds, and parity across worker counts. The pressure derivative test compares both an analytical value and a centered finite difference, including the pressure term in the mixing energy. The coupled test resolves fluid and melt at consecutive frames and compares retained and extracted masses with the analytical escape fractions. A six-node synthetic table exercises both `.mtp` editions, volume and mass interpolation, exact experimental-condition matching, and an unresolved phase boundary. These fixtures cover the numerical contracts. Published observations and thermodynamic coefficients are checked separately. [Synthetic phase coefficients](../../tests/fixtures/synthetic-metapelite-thermodynamics.json) · [Reference data setup](Release-Data.md)
+
+The enthalpy control checks `∂(G/T)/∂(1/T)` with a centered difference, including a temperature-dependent excess term. A separate test repeats the comparison for the pinned reference calibration. Zero-source trajectory tests compare budgeted and original conductive and advective solves bit for bit. Synthetic extraction and garnet growth tests check each oxide ledger to `1e-13 kg per initial kg` and the energy ledger per interval. The quadtree controls compare serial and parallel node ordering and check coverage when the node cap is active.
+
+With the pinned reference files installed locally, run the published thermodynamic and record checks with `cargo test --locked --offline -- --ignored --skip native_session_loads_publisher_json`. This includes the 80 direct metapelite comparisons, measured Glen Roy grid and amphibolite capsule controls.
 
 ## Metabasite equilibrium
 
@@ -130,6 +178,8 @@ The calibrated Acebuches amphibolite grid stores 385 reference equilibria with a
 ## Coupled burial and phase extraction
 
 `burial-column-equilibrium-extraction/v1` integrates pressure over the prescribed burial depth and advances a transient conductive and advective heat equation. Each equilibrium sees the parcel's current pressure, temperature and normalized retained component masses. Free aqueous fluid and melt each have a separate escape coefficient. Their predicted phase compositions determine which components leave the parcel. The result reports the 11 modeled components before and after extraction at every step. [Equations, inputs and validation](Coupled-Transect.md)
+
+`burial-column-equilibrium-extraction/v3` adds opt-in reaction enthalpy, extracted-phase heat flux to a prescribed temperature reference, and a prograde garnet-core ledger. Independent field calibration of those assumptions and the spatial footprint of heat exchange remains a release gate. [V3 inputs and heat accounting](Coupled-Transect.md#optional-heat-exchange-and-garnet-fractionation)
 
 ## Structural model
 

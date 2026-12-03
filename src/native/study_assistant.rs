@@ -3,17 +3,12 @@
 use super::{study_view, with_state};
 use crate::json::{self, Value};
 use crate::project::study;
-use std::cell::RefCell;
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-type Reply = (String, Result<Value, String>);
-
-thread_local! {
-    static JOB: RefCell<Option<Receiver<Reply>>> = const { RefCell::new(None) };
-}
+pub(super) type Job = Receiver<(String, Result<Value, String>)>;
 
 fn companion() -> Option<PathBuf> {
     let executable = std::env::current_exe()
@@ -28,7 +23,7 @@ pub(super) fn installed() -> bool {
 
 pub(super) fn ask() -> Result<(), String> {
     let executable = companion().ok_or("Install the optional Palikoi Paper companion.")?;
-    if JOB.with_borrow(Option::is_some) {
+    if with_state(|state| state.assistant_job.is_some()) {
         return Err("A local study question is already in progress.".into());
     }
     let Some(question) = super::text_input(
@@ -82,8 +77,10 @@ pub(super) fn ask() -> Result<(), String> {
             let _ = send.send((scope, reply));
         })
         .map_err(|error| error.to_string())?;
-    JOB.with_borrow_mut(|slot| *slot = Some(receive));
-    with_state(|state| state.status = "Waiting for the local model…".into());
+    with_state(|state| {
+        state.assistant_job = Some(receive);
+        state.status = "Waiting for the local model…".into();
+    });
     Ok(())
 }
 
@@ -116,28 +113,33 @@ fn request(executable: PathBuf, endpoint: &str, model: &str, input: &str) -> Res
             .collect());
     }
     sent?;
-    json::parse(std::str::from_utf8(&output.stdout).map_err(|error| error.to_string())?)
+    let reply =
+        json::parse(std::str::from_utf8(&output.stdout).map_err(|error| error.to_string())?)?;
+    if !matches!(
+        reply.get("format").and_then(Value::text),
+        Some("palikoi-local-study-advice/1" | "mantlume-local-study-advice/1")
+    ) {
+        return Err("The companion returned an unsupported study advice format.".into());
+    }
+    Ok(reply)
 }
 
 pub(super) fn poll() -> bool {
-    let reply = JOB.with_borrow_mut(|slot| {
-        let result = match slot.as_ref()?.try_recv() {
+    with_state(|state| {
+        let Some(job) = &state.assistant_job else {
+            return false;
+        };
+        let (scope, reply) = match job.try_recv() {
             Ok(reply) => reply,
-            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => {
                 (String::new(), Err("The local model worker stopped.".into()))
             }
         };
-        *slot = None;
-        Some(result)
-    });
-    let Some((scope, reply)) = reply else {
-        return false;
-    };
-    with_state(|state| {
+        state.assistant_job = None;
         if scope != study::digest(&study_view::assistant_context(state)) {
             state.status = "Study selection changed while the local model replied.".into();
-            return;
+            return true;
         }
         match reply {
             Ok(advice) => {
@@ -148,6 +150,6 @@ pub(super) fn poll() -> bool {
                 state.status = format!("Local model unavailable. {error}");
             }
         }
-    });
-    true
+        true
+    })
 }

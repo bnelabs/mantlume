@@ -1,4 +1,10 @@
-//! Read local observations and approve a replayable, single-assumption study.
+//! Read local observations and approve replayable scientific studies.
+
+mod analysis;
+mod hypotheses;
+
+pub(crate) use analysis::analyze;
+pub(crate) use hypotheses::{COMPARISON, age_prediction, orogenic, preview_suite};
 
 use super::{
     SIMULATION_TOLERANCE, bind, create, difference, pack_pins, reopen, setup_body, verify_pack_pins,
@@ -13,13 +19,103 @@ use crate::scalar_math::ScalarMath;
 use std::io::Write as _;
 use std::path::Path;
 
-const PLAN: &str = "mantlume-study-plan/1";
-pub(crate) const RECEIPT: &str = "mantlume-study-receipt/1";
-pub(crate) const OBSERVATIONS: &str = "mantlume-study-observations/1";
+const PLAN: &str = "palikoi-study-plan/1";
+const LEGACY_PLAN: &str = "mantlume-study-plan/1";
+pub(crate) const RECEIPT: &str = "palikoi-study-receipt/1";
+pub(crate) const LEGACY_RECEIPT: &str = "mantlume-study-receipt/1";
+pub(crate) const OBSERVATIONS: &str = "palikoi-study-observations/1";
+pub(crate) const LEGACY_OBSERVATIONS: &str = "mantlume-study-observations/1";
 const WATER: &str = "h2o_g_per_100g_dry";
-const WATER_UNITS: &str = "g per 100 g dry oxides";
 const PHASE_THRESHOLD_WT_PERCENT: f64 = 0.10;
 const MAX_RECORDS: usize = 64;
+
+pub(crate) struct Sensitivity {
+    pub(crate) key: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) section: &'static str,
+    pub(crate) units: &'static str,
+    adapter: &'static str,
+    pub(crate) min: f64,
+    pub(crate) max: f64,
+}
+
+pub(crate) const SENSITIVITIES: &[Sensitivity] = &[
+    Sensitivity {
+        key: WATER,
+        label: "Retained water",
+        section: "conditions",
+        units: "g per 100 g dry oxides",
+        adapter: "coupled-metapelite-water-sensitivity/1",
+        min: 0.0,
+        max: 25.0,
+    },
+    Sensitivity {
+        key: "fe3_fraction",
+        label: "Ferric iron fraction",
+        section: "conditions",
+        units: "mol ferric Fe per mol total Fe",
+        adapter: "coupled-metapelite-ferric-iron-sensitivity/1",
+        min: 0.0,
+        max: 1.0,
+    },
+    Sensitivity {
+        key: "fluid_rate_per_myr",
+        label: "Fluid escape rate",
+        section: "extraction",
+        units: "Myr⁻¹",
+        adapter: "coupled-metapelite-fluid-escape-sensitivity/1",
+        min: 0.0,
+        max: 100.0,
+    },
+    Sensitivity {
+        key: "melt_rate_per_myr",
+        label: "Melt escape rate",
+        section: "extraction",
+        units: "Myr⁻¹",
+        adapter: "coupled-metapelite-melt-escape-sensitivity/1",
+        min: 0.0,
+        max: 100.0,
+    },
+    Sensitivity {
+        key: "base_temperature_c",
+        label: "Basal boundary temperature",
+        section: "thermal_column",
+        units: "°C",
+        adapter: "coupled-metapelite-basal-temperature-sensitivity/1",
+        min: 80.0,
+        max: 1600.0,
+    },
+];
+
+impl Sensitivity {
+    fn explicit_baseline(&self, experiment: &Value) -> Result<f64, String> {
+        number(field(experiment, self.section)?, self.key)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn saved_baseline(&self, verified_project: &Value) -> Result<f64, String> {
+        if self.key == "fe3_fraction" {
+            let simulated = field(verified_project, "simulation")?;
+            return number(field(simulated, "bulk_preparation")?, "input_fe3_fraction");
+        }
+        self.explicit_baseline(field(field(verified_project, "setup")?, "experiment")?)
+    }
+}
+
+pub(crate) fn sensitivity(key: &str) -> Result<&'static Sensitivity, String> {
+    SENSITIVITIES
+        .iter()
+        .find(|input| input.key == key)
+        .ok_or_else(|| {
+            let supported: Vec<_> = SENSITIVITIES.iter().map(|input| input.key).collect();
+            format!(
+                "Unknown study input {key}. Choose {}.",
+                supported.join(", ")
+            )
+        })
+}
+
+pub(crate) const ANALYSIS: &str = analysis::FORMAT;
 
 pub(crate) fn text<'a>(object: &'a Value, key: &str) -> Option<&'a str> {
     object
@@ -47,6 +143,10 @@ pub(crate) fn location(site: Coordinate) -> Value {
 }
 
 pub(crate) fn read(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    read_edition(request, installed, OBSERVATIONS)
+}
+
+fn read_edition(request: &Value, installed: &[&Pack], edition: &str) -> Result<Value, String> {
     fields(request, "study location", &["body", "site", "radius_km"])?;
     let name = label(request, "body")?;
     let body = Body::ALL
@@ -62,10 +162,26 @@ pub(crate) fn read(request: &Value, installed: &[&Pack]) -> Result<Value, String
     if !(0.001..=500.0).contains(&radius_km) {
         return Err("Choose a study radius from 1 m through 500 km.".into());
     }
-    Ok(observe(body, site, radius_km, installed))
+    observe_edition(body, site, radius_km, installed, edition)
 }
 
-pub(crate) fn observe(body: Body, site: Coordinate, radius_km: f64, installed: &[&Pack]) -> Value {
+#[cfg(target_os = "macos")]
+pub(crate) fn observe(
+    body: Body,
+    site: Coordinate,
+    radius_km: f64,
+    installed: &[&Pack],
+) -> Result<Value, String> {
+    observe_edition(body, site, radius_km, installed, OBSERVATIONS)
+}
+
+fn observe_edition(
+    body: Body,
+    site: Coordinate,
+    radius_km: f64,
+    installed: &[&Pack],
+    edition: &str,
+) -> Result<Value, String> {
     let mut packs = installed
         .iter()
         .filter(|pack| pack.body == body)
@@ -77,7 +193,7 @@ pub(crate) fn observe(body: Body, site: Coordinate, radius_km: f64, installed: &
     let mut layers = Vec::new();
     for pack in packs {
         for layer in &pack.layers {
-            let (status, total, records) = match &layer.dataset {
+            let (status, total, records) = match layer.dataset()? {
                 Dataset::Vector(vector) if vector.kind == Kind::Points => {
                     let mut matches = vector
                         .visible(&views)
@@ -205,7 +321,7 @@ pub(crate) fn observe(body: Body, site: Coordinate, radius_km: f64, installed: &
                 },
             };
             layers.push(Value::object([
-                ("source", source(pack, layer)),
+                ("source", source(pack, layer)?),
                 ("status", status.into()),
                 ("record_count", (total as f64).into()),
                 ("records", Value::Array(records)),
@@ -213,34 +329,24 @@ pub(crate) fn observe(body: Body, site: Coordinate, radius_km: f64, installed: &
         }
     }
     let interpretation = regional_correlation(&layers);
-    Value::object([
-        ("format", OBSERVATIONS.into()),
+    Ok(Value::object([
+        ("format", edition.into()),
         ("body", body.name().into()),
         ("site", location(site)),
         ("radius_km", radius_km.into()),
         ("layers", Value::Array(layers)),
         ("interpretation", interpretation),
-    ])
+    ]))
 }
 
-fn source(pack: &Pack, layer: &Layer) -> Value {
-    let pin = pack.content_pin();
-    Value::object([
+fn source(pack: &Pack, layer: &Layer) -> Result<Value, String> {
+    Ok(Value::object([
         ("pack", pack.id.as_str().into()),
         ("version", pack.version.as_str().into()),
-        (
-            "manifest_sha256",
-            pin.get("manifest_sha256").expect("pack pin").clone(),
-        ),
-        (
-            "layer_sha256",
-            pin.get("layers")
-                .and_then(|pins| pins.get(&layer.id))
-                .expect("layer pin")
-                .clone(),
-        ),
-        ("layer", layer.metadata()),
-    ])
+        ("manifest_sha256", pack.manifest_sha256().into()),
+        ("layer_sha256", layer.digest()?.into()),
+        ("layer", layer.metadata()?),
+    ]))
 }
 
 #[derive(Clone, Copy)]
@@ -260,6 +366,10 @@ impl Age {
             value.get("older_ma")?.number()?,
             value.get("younger_ma")?.number()?,
         )
+    }
+
+    fn intersect(self, other: Self) -> Option<Self> {
+        Self::new(self.older.min(other.older), self.younger.max(other.younger))
     }
 
     fn json(self) -> Value {
@@ -497,7 +607,7 @@ fn regional_correlation(layers: &[Value]) -> Value {
                 }
                 let a = Age::read(collection.get("age")?)?;
                 let b = Age::read(polygon.get("age")?)?;
-                let overlap = Age::new(a.older.min(b.older), a.younger.max(b.younger));
+                let overlap = a.intersect(b);
                 Some(Value::object([
                     ("collection_id", field(collection, "id").ok()?.clone()),
                     ("collection_source", field(collection_layer, "source").ok()?.clone()),
@@ -518,9 +628,18 @@ fn regional_correlation(layers: &[Value]) -> Value {
     Value::Array(proposals)
 }
 
-pub(crate) fn preview(project: &Value, water: f64, installed: &[&Pack]) -> Result<Value, String> {
-    if !(0.0..=25.0).contains(&water) {
-        return Err("Use 0–25 g retained water per 100 g dry oxides.".into());
+fn preview(
+    project: &Value,
+    input: &Sensitivity,
+    proposed: f64,
+    installed: &[&Pack],
+    edition: &str,
+) -> Result<Value, String> {
+    if !(input.min..=input.max).contains(&proposed) {
+        return Err(format!(
+            "{} must be in {}–{} {}.",
+            input.label, input.min, input.max, input.units
+        ));
     }
     let setup = field(project, "setup")?;
     let body = setup_body(setup)?;
@@ -551,15 +670,37 @@ pub(crate) fn preview(project: &Value, water: f64, installed: &[&Pack]) -> Resul
         "assay",
     )?;
     let conditions = field(experiment, "conditions")?;
-    let original_water = number(conditions, WATER)?;
+    let baseline = if input.key == "fe3_fraction" {
+        crate::metapelite::initial_ferric_fraction(&bindings.request)?
+    } else {
+        input.explicit_baseline(experiment)?
+    };
     let context = experiment
         .get("evidence")
         .cloned()
         .unwrap_or(Value::Array(Vec::new()));
     let observed = flags(project);
+    let mut fixed = vec![
+        ("conditions", conditions.clone()),
+        (
+            "burial_history",
+            field(experiment, "burial_history")?.clone(),
+        ),
+        (
+            "thermal_column",
+            field(experiment, "thermal_column")?.clone(),
+        ),
+        ("overburden", field(experiment, "overburden")?.clone()),
+        ("extraction", field(experiment, "extraction")?.clone()),
+    ];
+    if experiment.get("coupled_model").and_then(Value::text) == Some(coupled::ENERGETIC_MODEL) {
+        for key in ["thermal_coupling", "fractionation"] {
+            fixed.push((key, experiment.get(key).cloned().unwrap_or(Value::Null)));
+        }
+    }
     Ok(Value::object([
-        ("format", PLAN.into()),
-        ("adapter", "coupled-metapelite-water-sensitivity/1".into()),
+        ("format", edition.into()),
+        ("adapter", input.adapter.into()),
         ("question", "Explain this specimen's mineral assemblage.".into()),
         ("project_sha256", digest(project).into()),
         ("pack_pins", pins),
@@ -584,19 +725,13 @@ pub(crate) fn preview(project: &Value, water: f64, installed: &[&Pack]) -> Resul
             ("spatial_join_policy", "A map overlap or a nearby point remains context. Site flux, fossil ages and spectral classes cannot supply this bulk composition.".into()),
         ])),
         ("change", Value::object([
-            ("input", WATER.into()),
+            ("input", input.key.into()),
             ("role", "scenario-assumption".into()),
-            ("units", WATER_UNITS.into()),
-            ("baseline", original_water.into()),
-            ("proposed", water.into()),
+            ("units", input.units.into()),
+            ("baseline", baseline.into()),
+            ("proposed", proposed.into()),
         ])),
-        ("fixed_assumptions", Value::object([
-            ("conditions", conditions.clone()),
-            ("burial_history", field(experiment, "burial_history")?.clone()),
-            ("thermal_column", field(experiment, "thermal_column")?.clone()),
-            ("overburden", field(experiment, "overburden")?.clone()),
-            ("extraction", field(experiment, "extraction")?.clone()),
-        ])),
+        ("fixed_assumptions", Value::object(fixed)),
         ("model_identity", Value::object([
             ("request_format", coupled::FORMAT.into()),
             ("coupled", field(field(project, "simulation")?, "model")?.clone()),
@@ -665,7 +800,7 @@ pub(crate) fn peak(project: &Value) -> Result<Value, String> {
             ])
         })
         .collect();
-    Ok(Value::object([
+    let mut fields = vec![
         ("frame_index", (peak.0 as f64).into()),
         ("temperature_c", peak.2.into()),
         ("pressure_gpa", field(peak.1, "pressure_gpa")?.clone()),
@@ -677,7 +812,21 @@ pub(crate) fn peak(project: &Value) -> Result<Value, String> {
             "maximum_inventory_residual_kg",
             field(simulation, "maximum_inventory_residual_kg")?.clone(),
         ),
-    ]))
+    ];
+    if text(simulation, "model") == Some(coupled::ENERGETIC_MODEL) {
+        let inventory = field(peak.1, "inventory_after_extraction")?;
+        fields.extend([
+            (
+                "peak_sequestered_core_kg",
+                field(inventory, "total_sequestered_core_kg")?.clone(),
+            ),
+            (
+                "maximum_thermal_energy_residual_j_m2",
+                field(simulation, "maximum_thermal_energy_residual_j_m2")?.clone(),
+            ),
+        ]);
+    }
+    Ok(Value::object(fields))
 }
 
 pub(crate) fn execute(
@@ -686,11 +835,32 @@ pub(crate) fn execute(
     approved_sha256: &str,
     installed: &[&Pack],
 ) -> Result<Value, String> {
+    if text(plan, "format") == Some(hypotheses::PREVIEW) {
+        return hypotheses::execute(project, plan, approved_sha256, installed);
+    }
+    execute_edition(project, plan, approved_sha256, installed, None)
+}
+
+fn execute_edition(
+    project: &Value,
+    plan: &Value,
+    approved_sha256: &str,
+    installed: &[&Pack],
+    recorded_version: Option<&str>,
+) -> Result<Value, String> {
     if approved_sha256 != digest(plan) {
         return Err("Approve the SHA-256 of the exact study preview before execution.".into());
     }
-    let water = number(field(plan, "change")?, "proposed")?;
-    if preview(project, water, installed)? != *plan {
+    let change = field(plan, "change")?;
+    let input = sensitivity(label(change, "input")?)?;
+    let proposed = number(change, "proposed")?;
+    let edition = label(plan, "format")?;
+    let receipt_format = match edition {
+        PLAN => RECEIPT,
+        LEGACY_PLAN if input.key == WATER => LEGACY_RECEIPT,
+        _ => return Err(format!("Use a {PLAN} preview for this study input.")),
+    };
+    if preview(project, input, proposed, installed, edition)? != *plan {
         return Err(
             "The preview differs from the current project or pinned inputs. Review a new preview."
                 .into(),
@@ -704,14 +874,30 @@ pub(crate) fn execute(
     let Some(Value::Object(experiment)) = setup.get_mut("experiment") else {
         return Err("Expected a project experiment.".into());
     };
-    let Some(Value::Object(conditions)) = experiment.get_mut("conditions") else {
-        return Err("Expected model conditions.".into());
+    if edition == PLAN {
+        let method = crate::metapelite::METHOD_FIELD;
+        let saved_method = field(field(&baseline, "simulation")?, method)?;
+        experiment.insert(method.into(), saved_method.clone());
+    }
+    let Some(Value::Object(section)) = experiment.get_mut(input.section) else {
+        return Err(format!("Expected model section {}.", input.section));
     };
-    conditions.insert(WATER.into(), water.into());
-    let revised = create(&revised_setup, installed)?;
+    section.insert(input.key.into(), proposed.into());
+    let mut revised = create(&revised_setup, installed)?;
+    if let Some(version) = recorded_version {
+        // The receipt also pins the recorded app version inside the result.
+        // Use the current solver and restore that metadata before hashing.
+        let Value::Object(fields) = &mut revised else {
+            return Err("Expected a revised project object.".into());
+        };
+        let Some(Value::Object(simulation)) = fields.get_mut("simulation") else {
+            return Err("Expected a revised simulation object.".into());
+        };
+        simulation.insert("app_version".into(), version.into());
+    }
     let comparison = Value::object([("baseline", peak(&baseline)?), ("revised", peak(&revised)?)]);
     Ok(Value::object([
-        ("format", RECEIPT.into()),
+        ("format", receipt_format.into()),
         ("approved_plan_sha256", approved_sha256.into()),
         ("plan", plan.clone()),
         ("original_project", project.clone()),
@@ -726,7 +912,16 @@ pub(crate) fn approval_preview(
     water: f64,
     installed: &[&Pack],
 ) -> Result<Value, String> {
-    let plan = preview(project, water, installed)?;
+    approval_preview_for(project, WATER, water, installed)
+}
+
+pub(crate) fn approval_preview_for(
+    project: &Value,
+    key: &str,
+    proposed: f64,
+    installed: &[&Pack],
+) -> Result<Value, String> {
+    let plan = preview(project, sensitivity(key)?, proposed, installed, PLAN)?;
     Ok(Value::object([
         ("plan_sha256", digest(&plan).into()),
         ("plan", plan),
@@ -734,16 +929,41 @@ pub(crate) fn approval_preview(
 }
 
 pub(crate) fn replay(receipt: &Value, installed: &[&Pack]) -> Result<Value, String> {
-    match label(receipt, "format")? {
-        OBSERVATIONS => return replay_observations(receipt, installed),
-        RECEIPT => {}
-        _ => return Err(format!("Use a {RECEIPT} receipt or {OBSERVATIONS} report.")),
+    if let Some(output) = crate::research::replay(receipt, installed)? {
+        return Ok(output);
     }
-    let rebuilt = execute(
+    match label(receipt, "format")? {
+        COMPARISON => return hypotheses::replay(receipt, installed),
+        hypotheses::OROGENIC => return hypotheses::replay_orogenic(receipt, installed),
+        crate::stratigraphy::paleobio::FORMAT => {
+            let rebuilt =
+                crate::stratigraphy::paleobio::run(field(receipt, "request")?, installed)?;
+            if rebuilt.get("request_sha256") != receipt.get("request_sha256")
+                || rebuilt.get("result") != receipt.get("result")
+            {
+                return Err("The paleobiogeography report differs from pinned replay.".into());
+            }
+            return Ok(rebuilt);
+        }
+        edition @ (OBSERVATIONS | LEGACY_OBSERVATIONS) => {
+            return replay_observations(receipt, installed, edition);
+        }
+        RECEIPT | LEGACY_RECEIPT => {}
+        analysis::FORMAT => return analysis::replay(receipt, installed),
+        _ => {
+            return Err(format!(
+                "Use a {RECEIPT}, {OBSERVATIONS}, or {} document.",
+                analysis::FORMAT
+            ));
+        }
+    }
+    let archived_simulation = field(field(receipt, "revised_project")?, "simulation")?;
+    let rebuilt = execute_edition(
         field(receipt, "original_project")?,
         field(receipt, "plan")?,
         label(receipt, "approved_plan_sha256")?,
         installed,
+        Some(label(archived_simulation, "app_version")?),
     )?;
     if let Some(path) = difference(Some(receipt), Some(&rebuilt), 0.0) {
         return Err(format!("Study receipt differs from replay at {path}."));
@@ -751,7 +971,7 @@ pub(crate) fn replay(receipt: &Value, installed: &[&Pack]) -> Result<Value, Stri
     Ok(rebuilt)
 }
 
-fn replay_observations(saved: &Value, installed: &[&Pack]) -> Result<Value, String> {
+fn replay_observations(saved: &Value, installed: &[&Pack], edition: &str) -> Result<Value, String> {
     let selections = crate::experiment::list(field(saved, "layers")?, "study layers", 0, 1024)?;
     let mut pinned = std::collections::BTreeMap::new();
     for layer in selections {
@@ -766,7 +986,7 @@ fn replay_observations(saved: &Value, installed: &[&Pack]) -> Result<Value, Stri
                 .find(|pack| pack.id == id && pack.version == version)
         });
         let pack = manifest.ok_or_else(|| format!("Install atlas pack {id} version {version}."))?;
-        if text(pack.content_pin(), "manifest_sha256") != Some(expected) {
+        if pack.manifest_sha256() != expected {
             return Err(format!(
                 "Atlas pack {id} version {version} differs from the saved study manifest."
             ));
@@ -778,7 +998,7 @@ fn replay_observations(saved: &Value, installed: &[&Pack]) -> Result<Value, Stri
         ("radius_km", field(saved, "radius_km")?.clone()),
     ]);
     let packs = pinned.into_values().flatten().collect::<Vec<_>>();
-    let rebuilt = read(&query, &packs)?;
+    let rebuilt = read_edition(&query, &packs, edition)?;
     if let Some(path) = difference(Some(saved), Some(&rebuilt), 0.0) {
         return Err(format!("Study observations differ from replay at {path}."));
     }

@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-const FORMAT: &str = "mantlume-manuscript/1";
+pub(crate) const FORMAT: &str = "palikoi-manuscript/1";
+const LEGACY_FORMAT: &str = "mantlume-manuscript/1";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Block {
@@ -236,6 +237,16 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
             "Selected calculated states",
             "These are computed values. The supplement contains the full saved sequence.",
         ),
+        (
+            "hypothesis-comparison",
+            "Competing models against reserved observations",
+            "All models use the same validation observations. The supplement retains observation sources, individual residuals and the approved preview.",
+        ),
+        (
+            "hypothesis-inference",
+            "Bayesian fit and predictive diagnostics",
+            "WAIC summarizes the observations used for fitting. Interpret differences alongside split R̂, effective sample size and the held-out predictive score.",
+        ),
     ];
     let table_block = |key: &str| {
         tabular
@@ -261,6 +272,8 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
     }
     blocks.push(Block::section("Results", findings));
     blocks.extend(table_block("results"));
+    blocks.extend(table_block("hypothesis-comparison"));
+    blocks.extend(table_block("hypothesis-inference"));
     for (index, (title, caption)) in figures::outline(evidence)?.into_iter().enumerate() {
         let is_assay = title == "Measured sample composition";
         blocks.push(Block::new(
@@ -306,7 +319,7 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
 
 impl Manuscript {
     pub(crate) fn validate(&self, evidence: &Value) -> Result<()> {
-        if self.format != FORMAT
+        if !matches!(self.format.as_str(), FORMAT | LEGACY_FORMAT)
             || self.project_sha256 != text(evidence, "/pinned_project_canonical_sha256")?
         {
             return Err("This manuscript layout belongs to a different verified project.".into());

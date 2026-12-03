@@ -204,7 +204,7 @@ pub(super) fn records(state: &State) -> Vec<Value> {
     let marker = projection.project(Vec3::from_geo(lat, lon));
     let mut records = Vec::new();
     for layer in state.active_layers().filter(|layer| supported(layer)) {
-        let Dataset::Vector(vector) = &layer.dataset else {
+        let Ok(Dataset::Vector(vector)) = layer.dataset() else {
             continue;
         };
         let features = match vector.kind {

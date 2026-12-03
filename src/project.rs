@@ -31,16 +31,16 @@ fn assay_attributes(record: &Value) -> Option<&Value> {
     (assay.get("format")?.text()? == ASSAY_FORMAT).then_some(assay)
 }
 
-pub(crate) fn assays(installed: &[&Pack]) -> Value {
+pub(crate) fn assays(installed: &[&Pack]) -> Result<Value, String> {
     let mut listings = Vec::new();
     for pack in installed {
         for layer in &pack.layers {
-            let Dataset::Vector(vector) = &layer.dataset else {
-                continue;
-            };
-            if vector.kind != Kind::Points || layer.record_schema.as_deref() != Some(ASSAY_FORMAT) {
+            if layer.kind != Kind::Points || layer.record_schema.as_deref() != Some(ASSAY_FORMAT) {
                 continue;
             }
+            let Dataset::Vector(vector) = layer.dataset()? else {
+                continue;
+            };
             for feature in &vector.features {
                 let record = vector.properties(feature);
                 if let Some(assay) = assay_attributes(&record)
@@ -64,7 +64,7 @@ pub(crate) fn assays(installed: &[&Pack]) -> Value {
             }
         }
     }
-    Value::Array(listings)
+    Ok(Value::Array(listings))
 }
 
 #[cfg(target_os = "macos")]
@@ -78,12 +78,12 @@ pub(crate) fn formations_for_assay(
     let mut options = Vec::new();
     for pack in installed.iter().filter(|pack| pack.body == body) {
         for layer in &pack.layers {
-            let Dataset::Vector(vector) = &layer.dataset else {
-                continue;
-            };
-            if vector.kind != Kind::Areas {
+            if layer.kind != Kind::Areas {
                 continue;
             }
+            let Dataset::Vector(vector) = layer.dataset()? else {
+                continue;
+            };
             for feature in vector.containing(site.lat, site.lon) {
                 let record = vector.properties(feature);
                 let Some(attributes) = record.get("attributes") else {
@@ -120,7 +120,7 @@ fn bind_assay(
         &["pack", "version", "layer", "feature_id", "sample_id"],
     )?;
     let reference = Reference::resolve(selection, installed, body)?;
-    let Dataset::Vector(vector) = &reference.layer.dataset else {
+    let Dataset::Vector(vector) = reference.layer.dataset()? else {
         return Err("Select an assay with point geometry.".into());
     };
     if vector.kind != Kind::Points {
@@ -141,7 +141,7 @@ fn bind_assay(
     let (longitude, latitude) = vector
         .coordinates(part)
         .next()
-        .expect("checked assay location");
+        .ok_or("The assay has no collection coordinates.")?;
     let record = vector.properties(feature);
     let assay = assay_attributes(&record).ok_or("This point has no supported assay record.")?;
     if label(assay, "sample_id")? != label(selection, "sample_id")? {
@@ -156,7 +156,7 @@ fn bind_assay(
     ]);
     let resolved = Value::object([
         ("location", site.clone()),
-        ("source", reference.provenance()),
+        ("source", reference.provenance()?),
         ("record", record),
     ]);
     Ok((site, resolved))
@@ -263,8 +263,8 @@ fn bind(setup: &Value, body: Body, installed: &[&Pack]) -> Result<Bindings, Stri
     let (site, assay_record) = bind_assay(field(setup, "assay")?, body, installed)?;
     let coordinate = experiment::locate(&site)?;
     let formation = experiment::mapped_unit(unit, coordinate, installed, body)?;
-    let assay =
-        assay_attributes(field(&assay_record, "record")?).expect("checked assay attributes");
+    let assay = assay_attributes(field(&assay_record, "record")?)
+        .ok_or("The selected record no longer contains a supported assay.")?;
     let request = with_selected_assay(field(setup, "experiment")?, assay, site, unit, body)?;
     let terrain = setup
         .get("terrain")
@@ -278,7 +278,7 @@ fn bind(setup: &Value, body: Body, installed: &[&Pack]) -> Result<Bindings, Stri
             let datum = label(selection, "datum")?;
             let value = layer.elevation(coordinate, datum)?;
             Ok(Value::object([
-                ("source", layer.provenance()),
+                ("source", layer.provenance()?),
                 ("elevation_m", value.into()),
                 ("datum", datum.into()),
                 (
@@ -294,6 +294,10 @@ fn bind(setup: &Value, body: Body, installed: &[&Pack]) -> Result<Bindings, Stri
         assay: assay_record,
         terrain,
     })
+}
+
+pub(crate) fn bound_experiment(setup: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    Ok(bind(setup, setup_body(setup)?, installed)?.request)
 }
 
 impl Bindings {
@@ -336,8 +340,8 @@ fn pack_pins(setup: &Value, body: Body, installed: &[&Pack]) -> Result<Value, St
     Ok(Value::Array(
         packs
             .into_values()
-            .map(|pack| pack.content_pin().clone())
-            .collect(),
+            .map(|pack| pack.content_pin().cloned())
+            .collect::<Result<_, _>>()?,
     ))
 }
 
@@ -392,7 +396,11 @@ fn object_difference(
     None
 }
 
-fn difference(expected: Option<&Value>, actual: Option<&Value>, tolerance: f64) -> Option<String> {
+pub(crate) fn difference(
+    expected: Option<&Value>,
+    actual: Option<&Value>,
+    tolerance: f64,
+) -> Option<String> {
     match (expected, actual) {
         (Some(Value::Number(a)), Some(Value::Number(b)))
             if (a - b).abs() <= tolerance * (1.0 + a.abs().max(b.abs())) =>

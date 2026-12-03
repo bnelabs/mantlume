@@ -1,9 +1,11 @@
 use super::plate_rotation::Rotations;
 use super::plate_topology::Snapshot;
-use super::{MIB, read_at_most, required, sha256, valid_coordinate};
+use super::{FileStamp, MIB, read_stamped_file, required, sha256, valid_coordinate};
 use crate::geometry::Vec3;
 use crate::json::{self, Value};
 use std::path::{Component, Path, PathBuf};
+
+mod kinematics;
 
 const MODEL_FORMAT: &str = "mantlume-plate-model/1";
 pub(crate) const REQUEST_FORMAT: &str = "mantlume-plate-point-request/1";
@@ -16,6 +18,7 @@ pub(crate) struct Model {
     first: u32,
     last: u32,
     rotations: Rotations,
+    rotation_files: [StampedFile; 2],
     frames: Vec<FilePin>,
     metadata: Value,
 }
@@ -23,6 +26,22 @@ pub(crate) struct Model {
 struct FilePin {
     filename: String,
     sha256: String,
+}
+
+struct StampedFile {
+    declared_path: PathBuf,
+    path: PathBuf,
+    stamp: FileStamp,
+    limit: u64,
+}
+
+impl StampedFile {
+    fn is_current(&self) -> bool {
+        self.declared_path
+            .canonicalize()
+            .is_ok_and(|path| path == self.path)
+            && self.stamp.matches(&self.path, self.limit)
+    }
 }
 
 impl FilePin {
@@ -40,22 +59,31 @@ impl FilePin {
         })
     }
 
-    fn bytes(&self, folder: &Path, limit: u64) -> Result<Vec<u8>, String> {
-        let path = folder
-            .join(&self.filename)
+    fn bytes(&self, folder: &Path, limit: u64) -> Result<(Vec<u8>, StampedFile), String> {
+        let declared_path = folder.join(&self.filename);
+        let path = declared_path
             .canonicalize()
             .map_err(|err| format!("{}: {err}", self.filename))?;
         if path.parent() != Some(folder) {
             return Err("Keep plate model files inside the pack folder.".into());
         }
-        let bytes = read_at_most(&path, limit)?;
+        let stamp = FileStamp::read(&path, limit)?;
+        let bytes = read_stamped_file(&path, &stamp, limit)?;
         if sha256::hex(&bytes) != self.sha256 {
             return Err(format!(
                 "Plate model file {} differs from its SHA-256 pin.",
                 self.filename
             ));
         }
-        Ok(bytes)
+        Ok((
+            bytes,
+            StampedFile {
+                declared_path,
+                path,
+                stamp,
+                limit,
+            },
+        ))
     }
 }
 
@@ -169,11 +197,9 @@ impl Model {
         }
         let poles = FilePin::read(member(entry, "rotation_poles")?)?;
         let routes = FilePin::read(member(entry, "rotation_routes")?)?;
-        let rotations = Rotations::read(
-            &poles.bytes(folder, 32 * MIB)?,
-            &routes.bytes(folder, 8 * MIB)?,
-            cuts,
-        )?;
+        let (pole_bytes, pole_file) = poles.bytes(folder, 32 * MIB)?;
+        let (route_bytes, route_file) = routes.bytes(folder, 8 * MIB)?;
+        let rotations = Rotations::read(&pole_bytes, &route_bytes, cuts)?;
         fields.extend([
             ("format", MODEL_FORMAT.into()),
             ("algorithm", ALGORITHM.into()),
@@ -199,6 +225,7 @@ impl Model {
             first,
             last,
             rotations,
+            rotation_files: [pole_file, route_file],
             frames,
             metadata: Value::object(fields),
         })
@@ -206,6 +233,10 @@ impl Model {
 
     pub(crate) fn metadata(&self) -> &Value {
         &self.metadata
+    }
+
+    pub(super) fn is_current(&self) -> bool {
+        self.rotation_files.iter().all(StampedFile::is_current)
     }
 
     pub(crate) fn age_range(&self) -> std::ops::RangeInclusive<u32> {
@@ -220,7 +251,7 @@ impl Model {
             ));
         }
         let file = &self.frames[(age - self.first) as usize];
-        let bytes = file.bytes(&self.folder, 12 * MIB)?;
+        let (bytes, _) = file.bytes(&self.folder, 12 * MIB)?;
         let value = json::parse(
             std::str::from_utf8(&bytes).map_err(|_| "Plate model snapshots use UTF-8.")?,
         )?;

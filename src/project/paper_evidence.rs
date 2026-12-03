@@ -8,7 +8,7 @@ use crate::{mars_norm, metapelite, petrology};
 use std::io::Write as _;
 use std::path::Path;
 
-const FORMAT: &str = "mantlume-paper-evidence/1";
+const FORMAT: &str = "palikoi-paper-evidence/1";
 const METHODS: &str = "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/Methods.md";
 pub(crate) const DEFAULT_RADIUS_KM: f64 = 25.0;
 
@@ -60,12 +60,13 @@ fn equilibrium() -> Value {
     )
 }
 
-fn model(format: &str) -> Result<(&'static str, &'static str, Vec<Value>), String> {
+fn model(
+    format: &str,
+    energetic: bool,
+) -> Result<(&'static str, &'static str, Vec<Value>), String> {
     match format {
-        metapelite::coupled::RESULT_FORMAT => Ok((
-            "Transient burial and extraction",
-            "A prescribed burial history sets lithostatic pressure. The thermal solver follows conduction, advection and internal heating. Each Gibbs calculation uses the composition retained after the preceding extraction step. Escape coefficients and burial history are scenario inputs.",
-            vec![
+        metapelite::coupled::RESULT_FORMAT => {
+            let mut equations = vec![
                 equation(
                     "Lithostatic pressure",
                     r"P(z)=P_s+g\sum_i \rho_i\Delta z_i",
@@ -77,13 +78,43 @@ fn model(format: &str) -> Result<(&'static str, &'static str, Vec<Value>), Strin
                     "The vertical coordinate z and velocity v are positive downward. C is volumetric heat capacity, k is conductivity, and A is volumetric heat production. The inputs record the column parameters and boundary conditions.",
                 ),
                 equilibrium(),
-                equation(
+            ];
+            if energetic {
+                equations.extend([
+                    equation(
+                        "Component mass balance with isolated cores",
+                        r"m_{0,j}=m_{r,j}(t)+m_{g,j}(t)+m_{f,j}(t)+m_{m,j}(t)+r_j(t)",
+                        "Every component is measured per kg of initial modeled wet bulk. The reactive matrix, isolated garnet cores, cumulative fluid and cumulative melt share that mass ledger.",
+                    ),
+                    equation(
+                        "Gibbs–Helmholtz phase enthalpy",
+                        r"H=G-T\left(\frac{\partial G}{\partial T}\right)_{P}",
+                        "Absolute temperature is in kelvin. The molar enthalpy includes the calibrated standard-state and excess terms. Fluid and melt heat export uses the inlet-to-receiver enthalpy difference.",
+                    ),
+                    equation(
+                        "Interval energy balance",
+                        r"\Delta U=Q_{c}+Q_{a}+Q_{r}+Q_{x}+Q_{f}+Q_{m}+r_{E}",
+                        "Column storage change balances conductive and advective boundary exchange, radiogenic heating, reaction heat, and extracted fluid and melt energy in joules per square metre. The final term is the reported residual.",
+                    ),
+                ]);
+                Ok((
+                    "Transient burial, phase energetics and extraction",
+                    "The prescribed burial history sets lithostatic pressure. The thermal column advances before each Gibbs minimization. Enabled phase enthalpy terms then update the column for the next interval. The reactive matrix records removed fluid and melt and any isolated garnet cores.",
+                    equations,
+                ))
+            } else {
+                equations.push(equation(
                     "Component mass balance",
                     r"m_{0,j}=m_{r,j}(t)+m_{f,j}(t)+m_{m,j}(t)+r_j(t)",
                     "Each component j is counted per kg of initial modeled bulk. Palikoi preserves the retained mass, cumulative escaped fluid, cumulative escaped melt and closure residual.",
-                ),
-            ],
-        )),
+                ));
+                Ok((
+                    "Transient burial and extraction",
+                    "A prescribed burial history sets lithostatic pressure. The thermal solver follows conduction, advection and internal heating. Each Gibbs calculation uses the composition retained after the preceding extraction step. Escape coefficients and burial history are scenario inputs.",
+                    equations,
+                ))
+            }
+        }
         metapelite::RESULT_FORMAT => Ok((
             "Whole-rock metapelite phase equilibria",
             "The equilibrium model evaluates the measured oxide composition after explicit preparation of water and iron. The saved pressure and temperature path supplies independent states. Reported phase weights use the modeled wet bulk.",
@@ -170,7 +201,7 @@ fn area(
             let mut points = Vec::new();
             let mut matched = 0;
             let mut anchor = Value::Null;
-            match &layer.dataset {
+            match layer.dataset()? {
                 Dataset::Vector(vector) if vector.kind == Kind::Points => {
                     let mut located = Vec::new();
                     for feature in vector.visible(&views) {
@@ -210,13 +241,12 @@ fn area(
                     }
                 }
                 Dataset::Grid(_) | Dataset::Vector(_) => {
-                    if let Some(at) = layer.at(site.lat, site.lon) {
-                        match at.get("data") {
-                            None | Some(Value::Null) => {}
-                            Some(Value::Array(records)) if records.is_empty() => {}
-                            Some(data) if data.get("value") == Some(&Value::Null) => {}
-                            Some(data) => anchor = data.clone(),
-                        }
+                    let at = layer.at(site.lat, site.lon)?;
+                    match at.get("data") {
+                        None | Some(Value::Null) => {}
+                        Some(Value::Array(records)) if records.is_empty() => {}
+                        Some(data) if data.get("value") == Some(&Value::Null) => {}
+                        Some(data) => anchor = data.clone(),
                     }
                 }
             }
@@ -237,16 +267,12 @@ fn area(
                 ));
                 id
             };
-            let pin = pack.content_pin();
             layers.push(Value::object([
                 ("pack", pack.id.as_str().into()),
                 ("version", pack.version.as_str().into()),
-                ("manifest_sha256", field(pin, "manifest_sha256")?.clone()),
-                (
-                    "layer_sha256",
-                    field(field(pin, "layers")?, &layer.id)?.clone(),
-                ),
-                ("layer", layer.metadata()),
+                ("manifest_sha256", pack.manifest_sha256().into()),
+                ("layer_sha256", layer.digest()?.into()),
+                ("layer", layer.metadata()?),
                 ("reference_id", cite_id.into()),
                 ("anchor_query", anchor),
                 ("matching_points", (matched as f64).into()),
@@ -272,7 +298,9 @@ pub(crate) fn build(saved: &Value, installed: &[&Pack], radius_km: f64) -> Resul
     let project = migrate(saved, installed)?;
     let result = field(&project, "simulation")?;
     let format = label(result, "format")?;
-    let (title, summary, equations) = model(format)?;
+    let energetic =
+        result.get("model").and_then(Value::text) == Some(metapelite::coupled::ENERGETIC_MODEL);
+    let (title, summary, equations) = model(format, energetic)?;
     let mut tables = Vec::new();
     if format == metapelite::coupled::RESULT_FORMAT {
         for (name, table) in [
@@ -318,6 +346,7 @@ pub(crate) fn build(saved: &Value, installed: &[&Pack], radius_km: f64) -> Resul
             "thermal_column",
             "overburden",
             "extraction",
+            "thermal_coupling",
         ] {
             if let Some(source) = request
                 .get(key)
@@ -362,6 +391,23 @@ pub(crate) fn build(saved: &Value, installed: &[&Pack], radius_km: f64) -> Resul
         ("equations", Value::Array(equations)),
         ("tables", Value::object(tables)),
     ]))
+}
+
+pub(crate) fn comparison(saved: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    if label(saved, "format")? != super::study::COMPARISON {
+        return Err("Supply a saved hypothesis comparison receipt.".into());
+    }
+    let comparison = super::study::replay(saved, installed)?;
+    let baseline = field(&comparison, "original_project")?;
+    let Value::Object(mut evidence) = build(baseline, installed, DEFAULT_RADIUS_KM)? else {
+        return Err("Missing manuscript evidence.".into());
+    };
+    evidence.insert(
+        "hypothesis_comparison_sha256".into(),
+        crate::packs::sha256_hex(comparison.encode().as_bytes()).into(),
+    );
+    evidence.insert("hypothesis_comparison".into(), comparison);
+    Ok(Value::Object(evidence))
 }
 
 pub(crate) fn save(path: &Path, evidence: &Value) -> Result<(), String> {

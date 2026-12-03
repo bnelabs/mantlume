@@ -3,7 +3,7 @@
 use super::ffi::{
     NIL, Obj, Rect, Sel, allocation, class, register, release, rust_string, selector, send, string,
 };
-use super::{Action, Mode, State, perform, redraw, study_view, with_state};
+use super::{APP, Action, Mode, State, perform, redraw, study_view, try_with_state, with_state};
 use std::cell::{Cell, RefCell};
 
 #[derive(PartialEq)]
@@ -24,9 +24,18 @@ impl Drop for View {
     }
 }
 
-thread_local! {
-    static ELEMENT_CLASS: Cell<Obj> = const { Cell::new(NIL) };
-    static VIEW: RefCell<Option<View>> = const { RefCell::new(None) };
+pub(super) struct Accessibility {
+    element_class: Cell<Obj>,
+    view: RefCell<Option<View>>,
+}
+
+impl Accessibility {
+    pub(super) const fn new() -> Self {
+        Self {
+            element_class: Cell::new(NIL),
+            view: RefCell::new(None),
+        }
+    }
 }
 
 pub(super) fn register_elements() {
@@ -39,7 +48,7 @@ pub(super) fn register_elements() {
             c"B@:",
         )],
     );
-    ELEMENT_CLASS.set(element_class);
+    APP.with(|app| app.accessibility.element_class.set(element_class));
 }
 
 fn spec(rect: Rect, label: String, index: Option<usize>) -> Element {
@@ -72,20 +81,23 @@ pub(super) fn synchronize(view: Obj) {
         }));
         elements
     });
-    if VIEW.with_borrow(|current| {
-        current
+    if APP.with(|app| {
+        app.accessibility
+            .view
+            .borrow()
             .as_ref()
             .is_some_and(|current| current.specs == specs)
     }) {
         return;
     }
+    let element_class = APP.with(|app| app.accessibility.element_class.get());
     let array = unsafe {
         let array = send!(allocation(class(c"NSMutableArray")), "initWithCapacity:" => Obj, specs.len() => usize);
         for spec in &specs {
             let [x, y, width, height] = spec.frame;
             let button = spec.index.is_some();
             let cls = if button {
-                ELEMENT_CLASS.get()
+                element_class
             } else {
                 class(c"NSAccessibilityElement")
             };
@@ -104,11 +116,18 @@ pub(super) fn synchronize(view: Obj) {
         }
         array
     };
-    VIEW.with_borrow_mut(|slot| *slot = Some(View { specs, array }));
+    let previous = APP.with(|app| app.accessibility.view.replace(Some(View { specs, array })));
+    drop(previous);
 }
 
 pub(super) extern "C" fn children(_: Obj, _: Sel) -> Obj {
-    VIEW.with_borrow(|slot| slot.as_ref().map_or(NIL, |view| view.array))
+    APP.with(|app| {
+        app.accessibility
+            .view
+            .borrow()
+            .as_ref()
+            .map_or(NIL, |view| view.array)
+    })
 }
 
 pub(super) extern "C" fn role(_: Obj, _: Sel) -> Obj {
@@ -130,17 +149,21 @@ extern "C" fn press(element: Obj, _: Sel) -> bool {
     let Ok(index) = index else {
         return false;
     };
-    let current = VIEW.with_borrow(|slot| {
-        slot.as_ref().is_some_and(|view| {
-            view.specs
-                .iter()
-                .any(|item| item.index == Some(index) && item.label == name)
-        })
+    let current = APP.with(|app| {
+        app.accessibility
+            .view
+            .borrow()
+            .as_ref()
+            .is_some_and(|view| {
+                view.specs
+                    .iter()
+                    .any(|item| item.index == Some(index) && item.label == name)
+            })
     });
     if !current || view.is_null() {
         return false;
     }
-    let action = with_state(|state| state.hits.get(index).map(|hit| hit.action));
+    let action = try_with_state(|state| state.hits.get(index).map(|hit| hit.action)).flatten();
     if let Some(action) = action {
         perform(view, action);
         true

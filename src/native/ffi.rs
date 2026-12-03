@@ -69,7 +69,9 @@ impl Rect {
 unsafe extern "C" {
     fn objc_getClass(name: *const c_char) -> Obj;
     fn sel_registerName(name: *const c_char) -> Sel;
-    pub fn objc_msgSend();
+    fn objc_msgSend();
+    #[cfg(target_arch = "x86_64")]
+    fn objc_msgSend_stret();
     fn objc_allocateClassPair(superclass: Obj, name: *const c_char, extra: usize) -> Obj;
     fn objc_registerClassPair(class: Obj);
     fn class_addMethod(
@@ -159,10 +161,43 @@ pub fn selector(name: &'static str) -> Sel {
     unsafe { sel_registerName(name.as_ptr().cast()) }
 }
 
+pub(crate) trait MessageReturn {
+    const ENTRY_POINT: unsafe extern "C" fn() = objc_msgSend;
+}
+
+macro_rules! ordinary_returns {
+    ($($ty:ty),+ $(,)?) => {
+        $(impl MessageReturn for $ty {})+
+    };
+}
+
+// Point and Size are returned in registers on both architectures. Intel's
+// objc_msgSend_fpret is only for long double, so CGFloat (f64) uses objc_msgSend.
+ordinary_returns!(
+    (),
+    Obj,
+    *const c_char,
+    *const u8,
+    bool,
+    i8,
+    isize,
+    usize,
+    f64,
+    Point,
+    Size
+);
+
+impl MessageReturn for Rect {
+    // An Intel NSRect is returned indirectly. The C ABI of the typed
+    // function pointer supplies the hidden result pointer to this entry point.
+    #[cfg(target_arch = "x86_64")]
+    const ENTRY_POINT: unsafe extern "C" fn() = objc_msgSend_stret;
+}
+
 macro_rules! send {
     ($object:expr, $selector:literal => $result:ty $(, $argument:expr => $ty:ty)* $(,)?) => {{
         let implementation: unsafe extern "C" fn($crate::native::ffi::Obj, $crate::native::ffi::Sel $(, $ty)*) -> $result =
-            std::mem::transmute($crate::native::ffi::objc_msgSend as *const ());
+            std::mem::transmute(<$result as $crate::native::ffi::MessageReturn>::ENTRY_POINT);
         implementation($object, $crate::native::ffi::selector(concat!($selector, "\0")) $(, $argument)*)
     }};
 }
@@ -190,8 +225,9 @@ pub fn register(
 }
 
 pub fn string(value: &str) -> Obj {
-    let safe =
-        CString::new(value).unwrap_or_else(|_| CString::new(value.replace('\0', "�")).unwrap());
+    let Ok(safe) = CString::new(value).or_else(|_| CString::new(value.replace('\0', "�"))) else {
+        return NIL;
+    };
     unsafe {
         send!(class(c"NSString"), "stringWithUTF8String:" => Obj, safe.as_ptr() => *const c_char)
     }
@@ -480,5 +516,29 @@ pub fn decode(data: &[u8]) -> Result<Raster, String> {
         CGContextRelease(context);
         CFRelease(image);
         Ok(raster)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn appkit_message_return_abis() {
+        let _pool = Pool::new();
+        let expected = Rect::new(12.5, -6.25, 480., 320.);
+        unsafe {
+            let boxed = send!(class(c"NSValue"), "valueWithRect:" => Obj, expected => Rect);
+            assert!(!boxed.is_null());
+            let actual = send!(boxed, "rectValue" => Rect);
+            assert_eq!(
+                [actual.x(), actual.y(), actual.w(), actual.h()],
+                [expected.x(), expected.y(), expected.w(), expected.h()]
+            );
+
+            let number = send!(class(c"NSNumber"), "numberWithDouble:" => Obj, -12.5 => f64);
+            assert!(!number.is_null());
+            assert_eq!(send!(number, "doubleValue" => f64), -12.5);
+        }
     }
 }

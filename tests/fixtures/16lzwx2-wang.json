@@ -1,0 +1,115 @@
+{
+  "material": "16LZWX2 garnet amphibolite, eastern Himalayan syntaxis",
+  "sample_id": "16LZWX2",
+  "source": {
+    "citation": "Wang et al. (2019), JGR: Solid Earth, 124, Tables 1–4 and sections 2.2 and 3.3",
+    "doi": "10.1029/2019JB018392",
+    "url": "https://doi.org/10.1029/2019JB018392",
+    "dataset_doi": "10.6084/m9.figshare.10381931.v1",
+    "dataset_license": "CC BY 4.0",
+    "dataset_license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "transcription": "palikoi-16lzwx2-observations/v2",
+    "transcription_notes": "Selected 16LZWX2 observations from Tables 1–4. R2055 clinopyroxene P2O5 standard deviation corrected to 0.01 wt% against the deposited worksheet and published Table 4."
+  },
+  "reported_bulk_wt_percent": {
+    "SiO2": 46.77, "TiO2": 2.62, "Al2O3": 13.78, "Fe2O3_total": 15.36,
+    "MnO": 0.26, "MgO": 6.42, "CaO": 11.13, "Na2O": 2.87, "K2O": 0.47, "P2O5": 0.25
+  },
+  "reported_oxide_total_wt_percent": 99.93,
+  "reported_fe_basis": "XRF total Fe as Fe2O3 for bulk. Probe phase analyses as FeO equivalent.",
+  "starting_water": "No added water to the four pure garnet amphibolite charges. Initial bound water and ferric fraction were not measured.",
+  "thermocouple_accuracy_c": 10,
+  "thermocouple_precision_upper_bound_c": 2,
+  "pressure_method": "Piston-cylinder measurements corrected by −10% for friction. Runs were unbuffered with respect to oxygen fugacity.",
+  "alternative_thermometry": "Nakamura (2009) garnet–clinopyroxene and Hayden and Watson (2007) Ti estimates in Table 2.",
+  "mode_method": "Published weight modes estimated from backscattered-electron image areas and phase densities, with one standard deviation from two or three images.",
+  "probe_oxide_columns": ["SiO2", "TiO2", "Al2O3", "FeO", "MnO", "MgO", "CaO", "Na2O", "K2O", "P2O5"],
+  "probe_convention": "Values are means and one standard deviation in wt%. Null encodes the paper's not-detected value. Glass water is by difference. Garnet cores are relicts, and rim analyses are used as the nearer equilibrium comparison.",
+  "runs": [
+    {
+      "id": "R159", "pressure_gpa": 1.5, "temperature_c": 800, "duration_hr": 168,
+      "thermometry_c": {"garnet_clinopyroxene": null, "titanium": null},
+      "role": "unmolten starting-mode control",
+      "modes": {"g": [15, 2], "amp": [60, 4], "fsp": [18, 2], "q": [5, 1]},
+      "present_unquantified": ["ilm", "zircon"],
+      "reported_absent": ["liq", "aug", "ru", "sph", "apatite"],
+      "compositions": [
+        {"phase": "amp", "population": "starting amphibole", "n": 6,
+         "mean": [42.45, 1.51, 11.65, 17.93, 0.15, 9.44, 11.45, 1.83, 0.66, 0.12],
+         "sd": [0.38, 0.25, 0.86, 0.21, 0.02, 0.24, 0.11, 0.05, 0.08, 0.01]},
+        {"phase": "g", "population": "starting garnet", "n": 9,
+         "mean": [37.88, 0.16, 21.18, 24.71, 1.21, 2.83, 12.21, 0.02, 0.01, 0.13],
+         "sd": [0.15, 0.07, 0.15, 0.52, 0.23, 0.37, 0.71, 0.00, 0.01, 0.02]},
+        {"phase": "fsp", "population": "starting plagioclase", "n": 2,
+         "mean": [58.34, 0.02, 25.61, 0.49, null, null, 7.81, 7.07, 0.18, 0.08],
+         "sd": [0.80, 0.00, 0.46, 0.00, null, null, 0.51, 0.24, 0.04, 0.01]}
+      ]
+    },
+    {
+      "id": "R161", "pressure_gpa": 1.5, "temperature_c": 850, "duration_hr": 168,
+      "thermometry_c": {"garnet_clinopyroxene": null, "titanium": 778},
+      "role": "held-out melting run",
+      "modes": {"liq": [12, 2], "g": [27, 3], "amp": [30, 1], "aug": [12, 2], "fsp": [17, 1]},
+      "present_unquantified": ["ilm", "ru", "zircon"],
+      "reported_absent": ["q", "sph", "apatite"],
+      "glass_h2o_by_difference_wt_percent": 9.06,
+      "compositions": [
+        {"phase": "liq", "population": "glass", "n": 5,
+         "mean": [73.75, 0.19, 15.50, 1.74, 0.02, 0.43, 2.04, 4.07, 2.01, 0.06],
+         "sd": [0.46, 0.16, 0.17, 0.13, 0.03, 0.16, 0.24, 0.12, 0.06, 0.03]},
+        {"phase": "g", "population": "garnet rim", "n": 2,
+         "mean": [37.52, 1.09, 20.33, 24.26, 0.56, 6.36, 8.95, 0.26, 0.03, 0.12],
+         "sd": [0.50, 0.10, 0.36, 0.90, 0.11, 0.09, 0.73, 0.11, 0.01, 0.01]},
+        {"phase": "amp", "population": "amphibole", "n": 2,
+         "mean": [42.48, 1.55, 12.08, 18.32, 0.16, 9.32, 11.53, 1.83, 0.68, 0.14],
+         "sd": [0.43, 0.15, 0.85, 0.08, 0.02, 0.24, 0.04, 0.03, 0.05, 0.00]},
+        {"phase": "fsp", "population": "plagioclase", "n": 2,
+         "mean": [58.05, 0.04, 26.61, 0.50, null, null, 8.33, 6.79, 0.15, 0.10],
+         "sd": [0.27, 0.02, 0.20, 0.05, null, null, 0.01, 0.01, 0.00, 0.00]}
+      ]
+    },
+    {
+      "id": "R2054", "pressure_gpa": 1.5, "temperature_c": 900, "duration_hr": 168,
+      "thermometry_c": {"garnet_clinopyroxene": 903, "titanium": 886},
+      "role": "held-out melting run",
+      "modes": {"liq": [22, 1], "g": [35, 3], "amp": [10, 1], "aug": [30, 1]},
+      "present_unquantified": ["ilm", "ru"],
+      "reported_absent": ["fsp", "q", "sph", "apatite", "zircon"],
+      "glass_h2o_by_difference_wt_percent": 9.31,
+      "compositions": [
+        {"phase": "liq", "population": "glass", "n": 5,
+         "mean": [70.38, 0.61, 16.16, 2.48, 0.01, 0.55, 2.00, 5.59, 2.08, 0.13],
+         "sd": [0.30, 0.08, 0.16, 0.12, 0.02, 0.05, 0.06, 0.20, 0.05, 0.02]},
+        {"phase": "g", "population": "garnet rim", "n": 4,
+         "mean": [38.34, 1.31, 19.99, 22.72, 0.35, 6.63, 9.41, 0.24, null, 0.18],
+         "sd": [0.67, 0.29, 0.95, 0.96, 0.05, 0.46, 0.84, 0.12, null, 0.03]},
+        {"phase": "aug", "population": "clinopyroxene", "n": 7,
+         "mean": [49.79, 1.07, 7.57, 10.77, 0.10, 10.30, 17.53, 1.85, null, 0.22],
+         "sd": [0.86, 0.11, 1.65, 1.35, 0.04, 0.61, 1.16, 0.25, null, 0.02]},
+        {"phase": "amp", "population": "amphibole rim", "n": 4,
+         "mean": [43.55, 2.45, 11.57, 13.44, 0.10, 10.68, 12.04, 2.64, 0.41, 0.13],
+         "sd": [1.73, 0.44, 1.22, 1.20, 0.01, 0.42, 1.63, 0.25, 0.14, 0.02]}
+      ]
+    },
+    {
+      "id": "R2055", "pressure_gpa": 1.5, "temperature_c": 1000, "duration_hr": 168,
+      "thermometry_c": {"garnet_clinopyroxene": 979, "titanium": 983},
+      "role": "held-out melting run",
+      "modes": {"liq": [26, 1], "g": [33, 2], "aug": [38, 1]},
+      "present_unquantified": ["ilm"],
+      "reported_absent": ["amp", "fsp", "q", "ru", "sph", "apatite", "zircon"],
+      "glass_h2o_by_difference_wt_percent": 8.47,
+      "compositions": [
+        {"phase": "liq", "population": "glass", "n": 9,
+         "mean": [63.80, 1.53, 17.15, 5.15, 0.04, 1.02, 4.07, 5.04, 1.68, 0.52],
+         "sd": [0.32, 0.06, 0.52, 0.14, 0.02, 0.10, 0.21, 0.11, 0.06, 0.04]},
+        {"phase": "g", "population": "garnet rim", "n": 5,
+         "mean": [38.09, 0.91, 21.16, 22.27, 0.82, 6.59, 9.53, 0.08, 0.01, 0.15],
+         "sd": [0.33, 0.39, 0.43, 0.30, 0.71, 0.91, 0.94, 0.03, 0.00, 0.02]},
+        {"phase": "aug", "population": "clinopyroxene", "n": 7,
+         "mean": [49.01, 1.65, 7.04, 10.23, 0.11, 10.55, 18.80, 1.44, 0.01, 0.22],
+         "sd": [0.46, 0.21, 0.68, 0.42, 0.04, 0.38, 0.36, 0.08, 0.01, 0.01]}
+      ]
+    }
+  ]
+}

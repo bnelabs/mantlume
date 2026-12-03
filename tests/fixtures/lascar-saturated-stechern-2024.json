@@ -1,0 +1,30 @@
+{
+  "source": "Stechern et al. (2024), Tables 4 and 7, https://doi.org/10.5194/ejm-36-721-2024",
+  "source_license": "CC BY 4.0",
+  "starting_material": "Remelted LAS07-26 andesite",
+  "reported_dry_oxide_wt_percent": {
+    "SiO2": 58.41, "TiO2": 0.75, "Al2O3": 15.80, "FeO": 6.63, "MnO": 0.13,
+    "MgO": 4.81, "CaO": 6.82, "Na2O": 3.44, "K2O": 1.67, "P2O5": 0.19
+  },
+  "iron_basis": "Total iron reported as FeO",
+  "pressure_gpa": 0.30,
+  "water_activity": 1.0,
+  "mode_basis": "Published PETMIX phase mass proportions, in wt%. GL, Pl, Opx, Cpx, Amp, and Mt use the corresponding model phase groups.",
+  "cases": [
+    {
+      "id": "Las-SH-18", "temperature_c": 1040, "duration_h": 48, "log_f_o2": -6.56, "delta_qfm": 3.55,
+      "glass_h2o_wt_percent": 6.92, "glass_h2o_sigma_wt_percent": 0.47,
+      "observed_modes_wt_percent": {"liq": 98.0, "opx": 1.7, "spn": 0.3}
+    },
+    {
+      "id": "Las-SH-07", "temperature_c": 950, "duration_h": 120, "log_f_o2": -7.90, "delta_qfm": 3.56,
+      "glass_h2o_wt_percent": 7.61, "glass_h2o_sigma_wt_percent": 0.55,
+      "observed_modes_wt_percent": {"liq": 82.2, "cpx": 3.1, "hb": 12.1, "spn": 2.6}
+    },
+    {
+      "id": "Las-SH-02", "temperature_c": 900, "duration_h": 168, "log_f_o2": -8.82, "delta_qfm": 3.48,
+      "glass_h2o_wt_percent": 7.23, "glass_h2o_sigma_wt_percent": 0.30,
+      "observed_modes_wt_percent": {"liq": 65.6, "hb": 23.6, "pl4T": 8.0, "apatite": -0.3, "spn": 3.1}
+    }
+  ]
+}

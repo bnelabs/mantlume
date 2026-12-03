@@ -1,0 +1,32 @@
+# Stratigraphy and basins
+
+`palikoi stratigraphy backstrip INPUT.json` reads an interpreted column from shallowest to deepest. Each layer carries depths, ages, paleowater depth and sea level. Decompaction preserves the integral of solid fraction across each layer. The Airy calculation reports the effect of paleowater-depth uncertainty. An optional steady conductive geotherm gives the basal temperature history and Easy%Ro. [Sclater and Christie (1980)](https://doi.org/10.1029/JB085iB07p03711) · [Steckler and Watts (1978)](https://doi.org/10.1016/0012-821X(78)90036-5) · [Sweeney and Burnham (1990)](https://doi.org/10.1306/0c9b251f-1710-11d7-8645000102c1865d)
+
+The optional `flexure_profile` supplies the load shape, borehole cell, metre spacing, elastic thickness, Young's modulus and Poisson ratio. The same periodic load shape scales with the decompacted sediment mass at each age. The flexural correction uses mantle minus water density for the restoring force. A uniform load recovers the Airy sediment correction. [One-dimensional flexure](Geophysics-and-Tectonics.md)
+
+The optional `transient_thermal` setup supplies a verified Study heat-flow observation, its record ID, conductivity, heat capacity, boundary temperature and grid settings. The observed flux sets the initial geotherm and the lower temperature boundary. Sediment deposition drives advection in the shared thermal column. The native Import command plots a verified backstripping receipt with paleowater bounds and a verified age–depth receipt with its posterior envelope. `palikoi stratigraphy maturity INPUT.json` also calculates Easy%Ro from a supplied piecewise-linear temperature history. Independent integration at Sweeney and Burnham's slow and fast endpoint heating rates agrees to 4.2 × 10⁻⁹ percentage points for a 25–275 °C ramp. [Easy%Ro coefficients](https://www.osti.gov/servlets/purl/830009#page=64) · [Published rate range](https://doi.org/10.1306/0c9b251f-1710-11d7-8645000102c1865d)
+
+The benchmark against the original Table 2 requires access to the full article. The publisher's public archive provides the abstract and offers the article through subscription or document delivery. The checked temperature ramps supply an independent integration control. [AAPG archive record](https://archives.datapages.com/data/bulletns/1990-91/data/pg/0074/0010/0000/1559.htm)
+
+`palikoi stratigraphy age-depth INPUT.json` samples positive time-per-depth increments with gamma innovations and fixed autoregressive memory. Explicit hiatus durations apply at interior knots. Radiometric dates use a Gaussian likelihood. Biostratigraphic intervals use a flat interior and Gaussian shoulders. The output reports posterior median and 95% intervals for age and accumulation rate. [Blaauw and Christen (2011)](https://doi.org/10.1214/11-BA618)
+
+`palikoi stratigraphy paleobio INPUT.json` uses a pinned PBDB collection layer and EarthByte model. The receipt keeps all three paleopositions at the collection age endpoints and midpoint. Diversity uses midpoint ICS stages and occurrence-level quorum resampling. Occurrences of singleton taxa contribute zero coverage weight. Origination and extinction use taxa spanning the stage boundaries. Sampling bias and source pagination affect the estimates. [PBDB source coverage](Literature-Sources.md) · [EarthByte model](Plate-Reconstruction.md) · [Alroy (2010)](https://doi.org/10.1111/j.1475-4983.2010.01011.x)
+
+## Expedition 313 worked examples
+
+The worked inputs use the Browning et al. composite-depth chronology for M0027A. The archived borehole pack supplies the original depth picks. The 218.39 m m4.5 contact agrees between the sources, while other picks reflect the chronology's later interpretation. The age-depth input assigns a scenario prior at 135 m and assumed uncertainty on the dated horizons. The backstripping input uses a lumped upper section and explicit lithology, paleowater and eustatic assumptions. [Borehole atlas](Atlas-Packs.md#subsurface-sections) · [M0027A depth picks](https://doi.org/10.1594/PANGAEA.761245) · [Browning et al., Table 2](https://doi.org/10.1130/GES00857.1)
+
+```sh
+palikoi stratigraphy age-depth examples/iodp313-m0027a-ages.json
+palikoi stratigraphy backstrip examples/iodp313-m0027a-backstrip.json
+```
+
+The regional thermal case selects COST-B-2, IHFC record `R24-030705`, a marine site approximately 82 km away. The reported 50 ± 2.5 mW/m² constrains a scenario with a 10 °C seafloor, uniform conductivity of 2 W/(m·K), and volumetric heat capacity of 2.8 MJ/(m³·K). The computed Easy%Ro is 0.250, below the empirical range. The measured flux is regional and the historical boundary conditions are prescribed. [New Jersey heat-flow pack](Atlas-Packs.md#subsurface-sections) · [IHFC release v2026.03](https://doi.org/10.5880/fidgeo.2024.014)
+
+With the New Jersey heat-flow pack installed, run `palikoi study read examples/iodp313-m0027a-heat-location.json HEAT.json`. Set `transient_thermal.heat_flow_observations` in the backstripping request to the contents of `HEAT.json` and select `record_id: "R24-030705"`. The worked run uses `surface_temperature_c: 10`, `conductivity_w_m_k: 2`, `volumetric_heat_capacity_j_m3_k: 2800000`, `depth_km: 10`, `cells: 200`, and `maximum_step_myr: 0.05`. Its solid-volume residual is below 3 × 10⁻¹⁴ m.
+
+## Dorset worked example
+
+Run `palikoi stratigraphy paleobio examples/pbdb-dorset-paleobio.json` with both pinned packs installed. The input assigns Dorset collection `col:1612` to plate 315 using the present-day EarthByte static plate polygon for England–Brabant (Avalonia). The collection reconstructs to about 26.0° N at the midpoint and falls in the Kimmeridgian. The source provides ten occurrences representing nine taxa. Good's coverage is 0.20, so a quorum of 0.50 yields an unreported standardized richness. [Dorset source and replay](Study-Workspace.md#dorset-and-balfour) · [EarthByte static polygons](https://doi.org/10.5281/zenodo.14188878)
+
+Set `sampling_unit` to `collection` to draw entire collections and estimate coverage from collection incidences. The estimator excludes the dominant taxon from quorum shares and exempts singletons in the richest collection from the singleton correction. Its value is undefined for the one-collection Dorset input. Collection identity serves as the sampling unit when publication-level incidence is unavailable. [Alroy (2010)](https://doi.org/10.1111/j.1475-4983.2010.01011.x)

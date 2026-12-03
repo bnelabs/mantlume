@@ -10,25 +10,26 @@ mod point_import;
 pub(crate) mod profile;
 pub(crate) mod public_data;
 mod sha256;
+mod spatial_index;
 pub(crate) mod subsurface;
 pub(crate) use sha256::hex as sha256_hex;
 
 use crate::data::Body;
 use crate::json::{self, Value};
 use crate::scalar_math::ScalarMath;
+use spatial_index::SpatialIndex;
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::SystemTime;
 
 const VECTOR_MAGIC: &[u8; 8] = b"MTLV001\n";
 const GRID_MAGIC: &[u8; 8] = b"MTLG001\n";
-const CELL: f64 = 5.0;
-const COLS: usize = 72;
-const ROWS: usize = 36;
 const MIB: u64 = 1024 * 1024;
+const MAX_LAYER_BYTES: u64 = 960 * MIB;
 const MAX_PACK_BYTES: u64 = 2 * 1024 * MIB;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +79,8 @@ pub struct Pack {
     pub layers: Vec<Layer>,
     pub(crate) plate_model: Option<plate_model::Model>,
     manifest_sha256: String,
-    content_pin: OnceLock<Value>,
+    manifest_stamp: FileStamp,
+    content_pin: OnceLock<Result<Value, String>>,
 }
 
 pub struct Layer {
@@ -93,11 +95,23 @@ pub struct Layer {
     pub scale: String,
     pub description: String,
     pub record_schema: Option<String>,
-    publisher_response: Option<Value>,
+    publisher_response: Option<public_data::PublisherResponse>,
+    #[cfg(target_os = "macos")]
     pub default_enabled: bool,
-    pub dataset: Dataset,
-    pub(crate) dated_samples: Vec<geochronology::DatedSample>,
-    pub(crate) boreholes: Vec<subsurface::Borehole>,
+    pub kind: Kind,
+    body: Body,
+    file: PathBuf,
+    source_path: PathBuf,
+    stamp: FileStamp,
+    grid_metadata: Option<Value>,
+    contents: OnceLock<Result<LayerContents, String>>,
+}
+
+struct LayerContents {
+    dataset: Dataset,
+    dated_samples: Vec<geochronology::DatedSample>,
+    boreholes: Vec<subsurface::Borehole>,
+    sha256: OnceLock<String>,
 }
 
 pub enum Dataset {
@@ -109,12 +123,13 @@ pub struct Vector {
     bytes: Vec<u8>,
     pub features: Vec<Feature>,
     pub kind: Kind,
-    index: Vec<Vec<u32>>,
+    index: SpatialIndex,
     vertices: usize,
 }
 
 pub struct Feature {
     pub id: u32,
+    #[cfg(target_os = "macos")]
     pub color: [u8; 3],
     pub extent: Extent,
     attributes: Range<usize>,
@@ -128,7 +143,7 @@ pub struct Part {
     start: usize,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Extent {
     pub west: f64,
     pub south: f64,
@@ -170,18 +185,6 @@ impl Extent {
             && self.south <= other.north
             && self.north >= other.south
     }
-    fn indices(self) -> impl Iterator<Item = usize> {
-        let xs = column(self.west)..=column(self.east);
-        let ys = row(self.south)..=row(self.north);
-        ys.flat_map(move |y| xs.clone().map(move |x| y * COLS + x))
-    }
-}
-
-fn column(lon: f64) -> usize {
-    (((lon + 180.) / CELL).floor() as usize).min(COLS - 1)
-}
-fn row(lat: f64) -> usize {
-    (((lat + 90.) / CELL).floor() as usize).min(ROWS - 1)
 }
 
 pub struct Grid {
@@ -194,7 +197,9 @@ pub struct Grid {
     pub quantity: Option<String>,
     pub scale: f64,
     pub offset: f64,
+    #[cfg(target_os = "macos")]
     pub display_low: f64,
+    #[cfg(target_os = "macos")]
     pub display_high: f64,
 }
 
@@ -224,44 +229,105 @@ fn id(entry: &Value, key: &str) -> Result<String, String> {
     Ok(id.into())
 }
 
+#[derive(PartialEq, Eq)]
+struct FileStamp {
+    length: u64,
+    modified: Option<SystemTime>,
+}
+
+impl FileStamp {
+    fn read(path: &Path, max: u64) -> Result<Self, String> {
+        let metadata =
+            fs::metadata(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        Self::from_metadata(path, metadata, max)
+    }
+
+    fn from_metadata(path: &Path, metadata: fs::Metadata, max: u64) -> Result<Self, String> {
+        if !metadata.is_file() {
+            return Err(format!("{} must be a regular file.", path.display()));
+        }
+        if metadata.len() > max {
+            return Err(format!(
+                "{} exceeds the supported pack file size.",
+                path.display()
+            ));
+        }
+        Ok(Self {
+            length: metadata.len(),
+            modified: metadata.modified().ok(),
+        })
+    }
+
+    fn matches(&self, path: &Path, max: u64) -> bool {
+        Self::read(path, max).is_ok_and(|current| current == *self)
+    }
+
+    fn add_to_pack(&self, total_bytes: &mut u64) -> Result<(), String> {
+        *total_bytes = total_bytes
+            .checked_add(self.length)
+            .ok_or("Pack size overflow.")?;
+        if *total_bytes > MAX_PACK_BYTES {
+            return Err("Split the data into packs totaling at most 2 GiB per manifest.".into());
+        }
+        Ok(())
+    }
+}
+
 fn read_at_most(path: &Path, max: u64) -> Result<Vec<u8>, String> {
-    let metadata = fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    if !metadata.is_file() {
-        return Err(format!("{} must be a regular file.", path.display()));
-    }
-    let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let length = file.metadata().map_err(|e| e.to_string())?.len();
-    if length > max {
-        return Err(format!(
-            "{} exceeds the supported pack file size.",
+    let stamp = FileStamp::read(path, max)?;
+    read_stamped_file(path, &stamp, max)
+}
+
+fn read_stamped_file(path: &Path, stamp: &FileStamp, max: u64) -> Result<Vec<u8>, String> {
+    let mut file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let changed = || {
+        format!(
+            "{} changed while reading the pack. Reopen the pack and retry.",
             path.display()
-        ));
+        )
+    };
+    let file_stamp = |file: &fs::File| {
+        FileStamp::from_metadata(
+            path,
+            file.metadata().map_err(|error| error.to_string())?,
+            max,
+        )
+    };
+    if file_stamp(&file)? != *stamp {
+        return Err(changed());
     }
-    let mut bytes = Vec::with_capacity(length as usize);
-    file.take(max + 1)
+    let mut bytes = Vec::with_capacity(stamp.length as usize);
+    (&mut file)
+        .take(stamp.length + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 != length {
-        return Err(format!(
-            "{} changed while reading the pack.",
-            path.display()
-        ));
+    if bytes.len() as u64 != stamp.length || file_stamp(&file)? != *stamp {
+        return Err(changed());
     }
     Ok(bytes)
 }
 
+fn manifest_path(path: &Path) -> Result<PathBuf, String> {
+    let file = if path.is_dir() {
+        path.join("manifest.json")
+    } else {
+        path.to_path_buf()
+    };
+    fs::canonicalize(&file).map_err(|error| format!("{}: {error}", file.display()))
+}
+
+pub(crate) fn open_manifests(paths: &[PathBuf]) -> Result<Vec<Pack>, String> {
+    paths.iter().map(|path| Pack::open(path)).collect()
+}
+
 impl Pack {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let file = if path.is_dir() {
-            path.join("manifest.json")
-        } else {
-            path.to_path_buf()
-        };
-        let manifest = fs::canonicalize(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let manifest = manifest_path(path)?;
         let folder = manifest
             .parent()
             .ok_or("A pack manifest needs a directory.")?;
-        let bytes = read_at_most(&manifest, 1024 * 1024)?;
+        let manifest_stamp = FileStamp::read(&manifest, MIB)?;
+        let bytes = read_stamped_file(&manifest, &manifest_stamp, MIB)?;
         let content = std::str::from_utf8(&bytes).map_err(|_| "Pack manifests use UTF-8 JSON.")?;
         let document = json::parse(content)?;
         if required(&document, "format")? != "mantlume-atlas/1" {
@@ -312,41 +378,52 @@ impl Pack {
             layers,
             plate_model,
             manifest_sha256: sha256::hex(&bytes),
+            manifest_stamp,
             content_pin: OnceLock::new(),
         })
     }
 
-    pub(crate) fn content_pin(&self) -> &Value {
-        self.content_pin.get_or_init(|| {
-            Value::object([
-                ("body", self.body.name().into()),
-                ("id", self.id.as_str().into()),
-                ("version", self.version.as_str().into()),
-                ("manifest_sha256", self.manifest_sha256.as_str().into()),
-                (
-                    "layers",
-                    Value::object(self.layers.iter().map(|layer| {
-                        let bytes = match &layer.dataset {
-                            Dataset::Vector(data) => &data.bytes,
-                            Dataset::Grid(data) => &data.bytes,
-                        };
-                        (layer.id.as_str(), sha256::hex(bytes).into())
-                    })),
-                ),
-            ])
-        })
+    pub(crate) fn is_current(&self, configured_path: &Path) -> bool {
+        manifest_path(configured_path).is_ok_and(|path| path == self.path)
+            && self.manifest_stamp.matches(&self.path, MIB)
+            && self.layers.iter().all(Layer::is_current)
+            && self
+                .plate_model
+                .as_ref()
+                .is_none_or(plate_model::Model::is_current)
     }
 
-    pub fn metadata(&self) -> Value {
+    pub(crate) fn manifest_sha256(&self) -> &str {
+        &self.manifest_sha256
+    }
+
+    pub(crate) fn content_pin(&self) -> Result<&Value, String> {
+        self.content_pin
+            .get_or_init(|| {
+                let layers = self
+                    .layers
+                    .iter()
+                    .map(|layer| Ok((layer.id.as_str(), layer.digest()?.into())))
+                    .collect::<Result<Vec<_>, String>>()?;
+                Ok(Value::object([
+                    ("body", self.body.name().into()),
+                    ("id", self.id.as_str().into()),
+                    ("version", self.version.as_str().into()),
+                    ("manifest_sha256", self.manifest_sha256.as_str().into()),
+                    ("layers", Value::object(layers)),
+                ]))
+            })
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    fn metadata_with_layers(&self, layers: Vec<Value>) -> Value {
         let mut fields = vec![
             ("id", self.id.as_str().into()),
             ("title", self.title.as_str().into()),
             ("version", self.version.as_str().into()),
             ("body", self.body.name().into()),
-            (
-                "layers",
-                Value::Array(self.layers.iter().map(Layer::metadata).collect()),
-            ),
+            ("layers", Value::Array(layers)),
         ];
         if let Some(model) = &self.plate_model {
             fields.push(("plate_model", model.metadata().clone()));
@@ -354,11 +431,26 @@ impl Pack {
         Value::object(fields)
     }
 
+    /// Describe declared layers without reading their payloads.
+    pub fn summary(&self) -> Value {
+        self.metadata_with_layers(self.layers.iter().map(Layer::summary).collect())
+    }
+
+    pub fn metadata(&self) -> Result<Value, String> {
+        let layers = self
+            .layers
+            .iter()
+            .map(Layer::metadata)
+            .collect::<Result<_, _>>()?;
+        Ok(self.metadata_with_layers(layers))
+    }
+
     pub(crate) fn verify(&self) -> Result<Value, String> {
+        let metadata = self.metadata()?;
         if let Some(model) = &self.plate_model {
             model.verify()?;
         }
-        Ok(self.metadata())
+        Ok(metadata)
     }
 
     pub(crate) fn reconstruction_model(&self) -> Result<&plate_model::Model, String> {
@@ -367,29 +459,31 @@ impl Pack {
             .ok_or_else(|| format!("Pack {} has no Earth plate reconstruction model.", self.id))
     }
 
-    pub fn inspect(&self, lat: f64, lon: f64) -> Value {
+    pub fn inspect(&self, lat: f64, lon: f64) -> Result<Value, String> {
         let exact = self
             .layers
             .iter()
-            .filter_map(|layer| layer.at(lat, lon))
-            .collect();
-        Value::object([
+            .map(|layer| layer.at(lat, lon))
+            .collect::<Result<_, _>>()?;
+        Ok(Value::object([
             ("pack", self.id.as_str().into()),
             ("version", self.version.as_str().into()),
             ("body", self.body.name().into()),
             ("latitude", lat.into()),
             ("longitude", lon.into()),
             ("layers", Value::Array(exact)),
-        ])
+        ]))
+    }
+
+    pub(crate) fn layer(&self, layer_id: &str) -> Result<&Layer, String> {
+        self.layers
+            .iter()
+            .find(|layer| layer.id == layer_id)
+            .ok_or_else(|| format!("Pack {} has no layer {layer_id}.", self.id))
     }
 
     pub fn feature(&self, layer_id: &str, feature_id: u32) -> Result<Value, String> {
-        let layer = self
-            .layers
-            .iter()
-            .find(|layer| layer.id == layer_id)
-            .ok_or_else(|| format!("No layer named {layer_id} in this pack."))?;
-        let Dataset::Vector(vector) = &layer.dataset else {
+        let Dataset::Vector(vector) = self.layer(layer_id)?.dataset()? else {
             return Err("Grid layers use coordinate lookup.".into());
         };
         let feature = vector
@@ -416,16 +510,13 @@ impl Layer {
         if relative.as_os_str() != name {
             return Err("Place each layer file beside the manifest.".into());
         }
-        let file =
-            fs::canonicalize(folder.join(relative)).map_err(|e| format!("Layer {id}: {e}"))?;
+        let source_path = folder.join(relative);
+        let file = fs::canonicalize(&source_path).map_err(|e| format!("Layer {id}: {e}"))?;
         if file.parent() != Some(folder) {
             return Err("Keep layer files inside the pack folder.".into());
         }
-        let size = file.metadata().map_err(|e| e.to_string())?.len();
-        *total_bytes = total_bytes.checked_add(size).ok_or("Pack size overflow.")?;
-        if *total_bytes > MAX_PACK_BYTES {
-            return Err("Split the data into packs totaling at most 2 GiB per manifest.".into());
-        }
+        let stamp = FileStamp::read(&file, MAX_LAYER_BYTES)?;
+        stamp.add_to_pack(total_bytes)?;
         let kind = Kind::parse(required(entry, "kind")?)?;
         let record_schema = entry
             .get("record_schema")
@@ -433,34 +524,17 @@ impl Layer {
             .transpose()?;
         let publisher_response = entry
             .get("publisher_response")
-            .map(|response| public_data::verify_raw_response(folder, response, total_bytes))
+            .map(|response| public_data::PublisherResponse::open(folder, response, total_bytes))
             .transpose()?;
-        let bytes = read_at_most(&file, 960 * MIB)?;
-        let dataset = if kind == Kind::Grid {
-            Grid::read(bytes, entry).map(Dataset::Grid)
-        } else {
-            Vector::read(bytes, kind).map(Dataset::Vector)
-        }
-        .map_err(|error| format!("Layer {id}: {error}"))?;
-        let dated_samples =
-            if let Some(schema @ (geochronology::FORMAT | geochronology::EXCHANGE_FORMAT)) =
-                record_schema.as_deref()
-            {
-                geochronology::read(body, &dataset, schema)
-                    .map_err(|error| format!("Layer {id}: {error}"))?
-            } else {
-                Vec::new()
-            };
-        let boreholes = match record_schema.as_deref() {
-            Some(schema @ (subsurface::SCHEMA | subsurface::INDEX_SCHEMA)) => {
-                subsurface::read(body, &dataset, schema, publisher_response.as_ref())
-                    .map_err(|error| format!("Layer {id}: {error}"))?
-            }
-            _ => Vec::new(),
-        };
         Ok(Self {
             id,
-            dataset,
+            kind,
+            body,
+            file,
+            source_path,
+            stamp,
+            grid_metadata: (kind == Kind::Grid).then(|| entry.clone()),
+            contents: OnceLock::new(),
             title: required(entry, "title")?.into(),
             source: required(entry, "source")?.into(),
             source_url: required(entry, "source_url")?.into(),
@@ -475,30 +549,137 @@ impl Layer {
             description: required(entry, "description")?.into(),
             record_schema,
             publisher_response,
+            #[cfg(target_os = "macos")]
             default_enabled: matches!(entry.get("default_enabled"), Some(Value::Bool(true))),
-            dated_samples,
-            boreholes,
         })
     }
 
-    pub fn metadata(&self) -> Value {
-        let (kind, stats) = match &self.dataset {
-            Dataset::Vector(data) => (
-                data.kind,
-                Value::object([
-                    ("features", (data.features.len() as f64).into()),
-                    (
-                        "with_geometry",
-                        (data
-                            .features
-                            .iter()
-                            .filter(|feature| !feature.parts.is_empty())
-                            .count() as f64)
-                            .into(),
-                    ),
-                    ("vertices", (data.vertices as f64).into()),
-                ]),
-            ),
+    fn is_current(&self) -> bool {
+        !self.contents.get().is_some_and(Result::is_err)
+            && fs::canonicalize(&self.source_path).is_ok_and(|path| path == self.file)
+            && self.stamp.matches(&self.file, MAX_LAYER_BYTES)
+            && self
+                .publisher_response
+                .as_ref()
+                .is_none_or(public_data::PublisherResponse::is_current)
+    }
+
+    fn load(&self) -> Result<LayerContents, String> {
+        if !fs::canonicalize(&self.source_path).is_ok_and(|path| path == self.file) {
+            return Err("The layer path changed. Reopen the pack and retry.".into());
+        }
+        let bytes = read_stamped_file(&self.file, &self.stamp, MAX_LAYER_BYTES)?;
+        let dataset = match &self.grid_metadata {
+            Some(entry) => Dataset::Grid(Grid::read(bytes, entry)?),
+            None => Dataset::Vector(Vector::read(bytes, self.kind)?),
+        };
+        let response = self
+            .publisher_response
+            .as_ref()
+            .map(public_data::PublisherResponse::verify)
+            .transpose()?;
+        let dated_samples = match self.record_schema.as_deref() {
+            Some(schema @ (geochronology::FORMAT | geochronology::EXCHANGE_FORMAT)) => {
+                geochronology::read(self.body, &dataset, schema)?
+            }
+            _ => Vec::new(),
+        };
+        let boreholes = match self.record_schema.as_deref() {
+            Some(schema @ (subsurface::SCHEMA | subsurface::INDEX_SCHEMA)) => {
+                subsurface::read(self.body, &dataset, schema, response)?
+            }
+            _ => Vec::new(),
+        };
+        Ok(LayerContents {
+            dataset,
+            dated_samples,
+            boreholes,
+            sha256: OnceLock::new(),
+        })
+    }
+
+    fn contents(&self) -> Result<&LayerContents, String> {
+        self.contents
+            .get_or_init(|| {
+                self.load()
+                    .map_err(|error| format!("Layer {}: {error}", self.id))
+            })
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    pub(crate) fn dataset(&self) -> Result<&Dataset, String> {
+        Ok(&self.contents()?.dataset)
+    }
+
+    pub(crate) fn dated_samples(&self) -> Result<&[geochronology::DatedSample], String> {
+        if !matches!(
+            self.record_schema.as_deref(),
+            Some(geochronology::FORMAT | geochronology::EXCHANGE_FORMAT)
+        ) {
+            return Ok(&[]);
+        }
+        Ok(&self.contents()?.dated_samples)
+    }
+
+    pub(crate) fn boreholes(&self) -> Result<&[subsurface::Borehole], String> {
+        Ok(&self.contents()?.boreholes)
+    }
+
+    pub(crate) fn digest(&self) -> Result<&str, String> {
+        let contents = self.contents()?;
+        let bytes = match &contents.dataset {
+            Dataset::Vector(data) => &data.bytes,
+            Dataset::Grid(data) => &data.bytes,
+        };
+        Ok(contents.sha256.get_or_init(|| sha256::hex(bytes)))
+    }
+
+    fn summary_fields(&self) -> Vec<(&'static str, Value)> {
+        let mut fields = vec![
+            ("id", self.id.as_str().into()),
+            ("title", self.title.as_str().into()),
+            ("kind", self.kind.name().into()),
+            ("source", self.source.as_str().into()),
+            ("source_url", self.source_url.as_str().into()),
+            ("source_crs", self.source_crs.as_str().into()),
+            ("license", self.license.as_str().into()),
+            ("coverage", self.coverage.as_str().into()),
+            ("scale", self.scale.as_str().into()),
+            ("description", self.description.as_str().into()),
+        ];
+        if let Some(schema) = &self.record_schema {
+            fields.push(("record_schema", schema.as_str().into()));
+        }
+        if let Some(response) = &self.publisher_response {
+            fields.push(("publisher_response", response.metadata().clone()));
+        }
+        if let Some(product) = &self.source_product {
+            fields.push(("source_product", product.as_str().into()));
+        }
+        fields
+    }
+
+    fn summary(&self) -> Value {
+        Value::object(self.summary_fields())
+    }
+
+    pub fn metadata(&self) -> Result<Value, String> {
+        let contents = self.contents()?;
+        let stats = match &contents.dataset {
+            Dataset::Vector(data) => Value::object([
+                ("features", (data.features.len() as f64).into()),
+                (
+                    "with_geometry",
+                    (data
+                        .features
+                        .iter()
+                        .filter(|feature| !feature.parts.is_empty())
+                        .count() as f64)
+                        .into(),
+                ),
+                ("vertices", (data.vertices as f64).into()),
+            ]),
             Dataset::Grid(data) => {
                 let mut stats = std::collections::BTreeMap::from(
                     [
@@ -524,49 +705,31 @@ impl Layer {
                         ),
                     );
                 }
-                (Kind::Grid, Value::Object(stats))
+                Value::Object(stats)
             }
         };
-        let mut fields = std::collections::BTreeMap::from(
-            [
-                ("id", self.id.as_str().into()),
-                ("title", self.title.as_str().into()),
-                ("kind", kind.name().into()),
-                ("source", self.source.as_str().into()),
-                ("source_url", self.source_url.as_str().into()),
-                ("source_crs", self.source_crs.as_str().into()),
-                ("license", self.license.as_str().into()),
-                ("coverage", self.coverage.as_str().into()),
-                ("scale", self.scale.as_str().into()),
-                ("description", self.description.as_str().into()),
-                ("stats", stats),
-            ]
-            .map(|(key, value)| (key.to_owned(), value)),
-        );
-        if let Some(schema) = &self.record_schema {
-            fields.insert("record_schema".into(), schema.as_str().into());
+        let mut fields = self.summary_fields();
+        fields.push(("stats", stats));
+        if !contents.dated_samples.is_empty() {
+            fields.push((
+                "dated_samples",
+                (contents.dated_samples.len() as f64).into(),
+            ));
         }
-        if let Some(response) = &self.publisher_response {
-            fields.insert("publisher_response".into(), response.clone());
-        }
-        if !self.dated_samples.is_empty() {
-            fields.insert(
-                "dated_samples".into(),
-                (self.dated_samples.len() as f64).into(),
-            );
-        }
-        if let Some(product) = &self.source_product {
-            fields.insert("source_product".into(), product.as_str().into());
-        }
-        Value::Object(fields)
+        Ok(Value::object(fields))
     }
 
-    pub fn at(&self, lat: f64, lon: f64) -> Option<Value> {
+    pub fn at(&self, lat: f64, lon: f64) -> Result<Value, String> {
         self.at_with_math(lat, lon, ScalarMath::Legacy)
     }
 
-    pub(crate) fn at_with_math(&self, lat: f64, lon: f64, math: ScalarMath) -> Option<Value> {
-        let values = match &self.dataset {
+    pub(crate) fn at_with_math(
+        &self,
+        lat: f64,
+        lon: f64,
+        math: ScalarMath,
+    ) -> Result<Value, String> {
+        let values = match self.dataset()? {
             Dataset::Vector(layer) if layer.kind == Kind::Areas => Value::Array(
                 layer
                     .containing(lat, lon)
@@ -593,7 +756,7 @@ impl Layer {
                 ("datum", layer.datum.as_str().into()),
             ]),
         };
-        Some(Value::object([
+        Ok(Value::object([
             ("id", self.id.as_str().into()),
             ("title", self.title.as_str().into()),
             ("source", self.source.as_str().into()),
@@ -622,14 +785,20 @@ impl<'a> Reader<'a> {
         Ok(value)
     }
     fn u32(&mut self) -> Result<u32, String> {
-        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+        let bytes = self
+            .take(4)?
+            .first_chunk::<4>()
+            .ok_or("Truncated pack layer integer.")?;
+        Ok(u32::from_le_bytes(*bytes))
     }
 }
 
-fn position(bytes: &[u8]) -> (f64, f64) {
-    let longitude = f64::from_le_bytes(bytes[0..8].try_into().unwrap());
-    let latitude = f64::from_le_bytes(bytes[8..16].try_into().unwrap());
-    (longitude, latitude)
+fn position(bytes: &[u8; 16]) -> (f64, f64) {
+    let coordinates = bytes.as_chunks::<8>().0;
+    (
+        f64::from_le_bytes(coordinates[0]),
+        f64::from_le_bytes(coordinates[1]),
+    )
 }
 
 impl Vector {
@@ -649,8 +818,7 @@ impl Vector {
         let mut vertices = 0;
         for _ in 0..n {
             let id = scan.u32()?;
-            let rgb = scan.take(4)?;
-            let color = [rgb[0], rgb[1], rgb[2]];
+            let _rgb = scan.take(4)?;
             let length = scan.u32()? as usize;
             let part_count = scan.u32()? as usize;
             if length > 262_144 || part_count > scan.bytes.len() / 24 {
@@ -704,7 +872,8 @@ impl Vector {
             }
             features.push(Feature {
                 id,
-                color,
+                #[cfg(target_os = "macos")]
+                color: [_rgb[0], _rgb[1], _rgb[2]],
                 extent,
                 attributes,
                 parts,
@@ -713,15 +882,7 @@ impl Vector {
         if scan.pos != bytes.len() {
             return Err("Unexpected trailing vector layer data.".into());
         }
-        let mut index = vec![Vec::new(); COLS * ROWS];
-        for (i, feature) in features.iter().enumerate() {
-            if feature.parts.is_empty() {
-                continue;
-            }
-            for cell in feature.extent.indices() {
-                index[cell].push(i as u32);
-            }
-        }
+        let index = SpatialIndex::build(&features);
         Ok(Self {
             bytes,
             features,
@@ -736,49 +897,46 @@ impl Vector {
             .as_chunks::<16>()
             .0
             .iter()
-            .map(|b| position(b))
+            .map(position)
     }
 
     pub fn properties(&self, feature: &Feature) -> Value {
-        let text =
-            std::str::from_utf8(&self.bytes[feature.attributes.clone()]).expect("validated UTF-8");
+        let attributes = self
+            .bytes
+            .get(feature.attributes.clone())
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .and_then(|text| json::parse(text).ok())
+            .unwrap_or(Value::Null);
         Value::object([
             ("feature_id", f64::from(feature.id).into()),
             ("has_geometry", Value::Bool(!feature.parts.is_empty())),
-            ("attributes", json::parse(text).unwrap_or(Value::Null)),
+            ("attributes", attributes),
         ])
     }
 
     pub fn visible(&self, views: &[Extent]) -> Vec<&Feature> {
-        if views.len() == 1
-            && views[0].west == -180.
-            && views[0].east == 180.
-            && views[0].south == -90.
-            && views[0].north == 90.
-        {
+        if views == [Extent::WORLD] {
             return self.features.iter().collect();
         }
-        let mut seen = HashSet::new();
-        let mut selected = Vec::new();
-        for view in views {
-            for cell in view.indices() {
-                for &i in &self.index[cell] {
-                    let feature = &self.features[i as usize];
-                    if seen.insert(i) && views.iter().any(|v| feature.extent.intersects(*v)) {
-                        selected.push((i, feature));
-                    }
-                }
-            }
-        }
-        selected.sort_unstable_by_key(|(i, _)| *i);
-        selected.into_iter().map(|(_, feature)| feature).collect()
+        self.index
+            .candidates(views)
+            .into_iter()
+            .map(|index| &self.features[index])
+            .filter(|feature| views.iter().any(|view| feature.extent.intersects(*view)))
+            .collect()
     }
 
     pub(crate) fn containing(&self, lat: f64, lon: f64) -> impl Iterator<Item = &Feature> {
-        let cell = row(lat) * COLS + column(lon);
-        self.index[cell]
-            .iter()
-            .map(|&i| &self.features[i as usize])
+        let site = Extent {
+            west: lon,
+            east: lon,
+            south: lat,
+            north: lat,
+        };
+        self.index
+            .candidates(&[site])
+            .into_iter()
+            .map(|index| &self.features[index])
             .filter(move |feature| {
                 if !feature.extent.contains(lon, lat) {
                     return false;
@@ -970,7 +1128,9 @@ impl Grid {
             height,
             scale,
             offset,
+            #[cfg(target_os = "macos")]
             display_low,
+            #[cfg(target_os = "macos")]
             display_high,
             units: required(entry, "units")?.into(),
             datum: required(entry, "datum")?.into(),
@@ -999,12 +1159,28 @@ impl Grid {
         };
         let x = ((x_fraction * self.width as f64) as usize).min(self.width - 1);
         let y = ((y_fraction * self.height as f64) as usize).min(self.height - 1);
-        let start = 16 + 2 * (y * self.width + x);
-        let value = i16::from_le_bytes(self.bytes[start..start + 2].try_into().unwrap());
+        self.native_cell(x, y)
+    }
+
+    pub(crate) fn native_cell(&self, column: usize, row: usize) -> Option<GridCell> {
+        if column >= self.width || row >= self.height {
+            return None;
+        }
+        let start = 16 + 2 * (row * self.width + column);
+        let value = i16::from_le_bytes(*self.bytes.get(start..)?.first_chunk::<2>()?);
         Some(GridCell {
-            column: x,
-            row: y,
+            column,
+            row,
             value: (value != i16::MIN).then_some(f64::from(value) * self.scale + self.offset),
+        })
+    }
+
+    pub(crate) fn geographic_bounds(&self) -> Extent {
+        self.bounds.unwrap_or(Extent {
+            west: -180.0,
+            east: 180.0,
+            south: -90.0,
+            north: 90.0,
         })
     }
 }
@@ -1080,7 +1256,9 @@ pub fn save_manifests(paths: impl IntoIterator<Item = PathBuf>) -> Result<(), St
         return Ok(());
     }
     let file = settings_file(false).ok_or("Unable to locate atlas settings.")?;
-    let directory = file.parent().expect("settings have a directory");
+    let directory = file
+        .parent()
+        .ok_or("Unable to locate the atlas settings folder.")?;
     fs::create_dir_all(directory).map_err(|e| e.to_string())?;
     let target = directory.join(format!(".atlas-packs-{}", std::process::id()));
     let data = Value::Array(

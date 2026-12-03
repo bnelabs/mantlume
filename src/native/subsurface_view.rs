@@ -3,10 +3,9 @@ use super::ffi::{
     release, rust_string, selector, send, string,
 };
 use super::terrain_view::{decimal_field, section_coordinates, section_fields};
-use super::{Selection, choose, panel_path, popup, with_state};
+use super::{Selection, choose, modal, panel_path, popup, with_modal, with_state};
 use crate::data::Body;
-use crate::packs::subsurface::{Borehole, INDEX_SCHEMA, Section};
-use std::cell::RefCell;
+use crate::packs::subsurface::{Borehole, INDEX_SCHEMA, SCHEMA, Section};
 use std::fmt::Write as _;
 use std::io::Write as _;
 
@@ -21,11 +20,7 @@ const PARTIAL: Color = Color::rgb(116, 159, 208);
 const FULL: Color = Color::rgb(111, 205, 181);
 const PICK: Color = Color::rgb(250, 210, 135);
 
-thread_local! {
-    static VIEW: RefCell<Option<View>> = const { RefCell::new(None) };
-}
-
-struct View {
+pub(super) struct View {
     section: Section,
     max_depth: f64,
     selection: usize,
@@ -271,13 +266,18 @@ impl View {
         details
     }
 
-    fn refresh(&self) {
-        unsafe {
-            send!(self.chooser, "selectItemAtIndex:" => (), self.selection as isize => isize);
-            send!(self.depth_field, "setStringValue:" => (), string(&format!("{:.2}", self.depth)) => Obj);
-            send!(self.details, "setString:" => (), string(&self.selection_text()) => Obj);
-            send!(self.details, "scrollRangeToVisible:" => (), Range { location: 0, length: 0 } => Range);
-            send!(self.chart, "setNeedsDisplay:" => (), true => bool);
+    fn refresh(&self) -> impl FnOnce() + use<> {
+        let (chooser, depth_field, details, chart) =
+            (self.chooser, self.depth_field, self.details, self.chart);
+        let selection = self.selection as isize;
+        let depth = format!("{:.2}", self.depth);
+        let description = self.selection_text();
+        move || unsafe {
+            send!(chooser, "selectItemAtIndex:" => (), selection => isize);
+            send!(depth_field, "setStringValue:" => (), string(&depth) => Obj);
+            send!(details, "setString:" => (), string(&description) => Obj);
+            send!(details, "scrollRangeToVisible:" => (), Range { location: 0, length: 0 } => Range);
+            send!(chart, "setNeedsDisplay:" => (), true => bool);
         }
     }
 }
@@ -289,11 +289,7 @@ struct Range {
 }
 
 extern "C" fn draw(_: Obj, _: Sel, _: Rect) {
-    VIEW.with_borrow(|view| {
-        if let Some(view) = view {
-            view.draw(&Painter::current());
-        }
-    });
+    with_modal(|views| views.subsurface.read(|view| view.draw(&Painter::current())));
 }
 
 extern "C" fn inspect_point(view: Obj, _: Sel, event: Obj) {
@@ -301,86 +297,95 @@ extern "C" fn inspect_point(view: Obj, _: Sel, event: Obj) {
         let point = send!(event, "locationInWindow" => Point);
         send!(view, "convertPoint:fromView:" => Point, point => Point, NIL => Obj)
     };
-    VIEW.with_borrow_mut(|slot| {
-        let Some(view) = slot else { return };
-        let graph = View::graph();
-        if !(graph.y()..=graph.bottom()).contains(&local.y) {
-            return;
-        }
-        let nearest = view
-            .section
-            .columns
-            .iter()
-            .enumerate()
-            .map(|(index, column)| (index, (view.x(column.distance_m) - local.x).abs()))
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((index, _)) = nearest.filter(|(_, distance)| *distance <= 25.0) {
-            view.selection = index;
-            view.depth =
-                ((local.y - graph.y()) * view.max_depth / graph.h() * 100.0).round() / 100.0;
-            view.pick = None;
-            view.refresh();
-        }
+    let graph = View::graph();
+    if !(graph.y()..=graph.bottom()).contains(&local.y) {
+        return;
+    }
+    let refresh = with_modal(|views| {
+        views
+            .subsurface
+            .update(|view| {
+                let (index, _) = view
+                    .section
+                    .columns
+                    .iter()
+                    .enumerate()
+                    .map(|(index, column)| (index, (view.x(column.distance_m) - local.x).abs()))
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .filter(|(_, distance)| *distance <= 25.0)?;
+                view.selection = index;
+                view.depth =
+                    ((local.y - graph.y()) * view.max_depth / graph.h() * 100.0).round() / 100.0;
+                view.pick = None;
+                Some(view.refresh())
+            })
+            .flatten()
     });
-}
-
-extern "C" fn inspect_field(_: Obj, _: Sel, _: Obj) {
-    VIEW.with_borrow_mut(|slot| {
-        let Some(view) = slot else { return };
-        let (index, input) = unsafe {
-            (
-                send!(view.chooser, "indexOfSelectedItem" => isize),
-                rust_string(send!(view.depth_field, "stringValue" => Obj)),
-            )
-        };
-        if view.section.is_index && index >= 0 {
-            view.selection = index as usize;
-            view.refresh();
-            return;
-        }
-        if index >= 0
-            && let Ok(depth) = decimal_field(&input, "depth")
-            && (0.0..=view.max_depth).contains(&depth)
-        {
-            view.selection = index as usize;
-            view.depth = depth;
-            view.pick = None;
-            view.refresh();
-        } else {
-            let message = format!(
-                "Enter a depth from 0 to {:.0} metres below the seafloor.",
-                view.max_depth
-            );
-            unsafe {
-                send!(view.details, "setString:" => (), string(&message) => Obj);
-            }
-        }
-    });
-}
-
-fn end(code: isize) {
-    unsafe {
-        let app = send!(class(c"NSApplication"), "sharedApplication" => Obj);
-        send!(app, "stopModalWithCode:" => (), code => isize);
+    if let Some(refresh) = refresh {
+        refresh();
     }
 }
 
-extern "C" fn close(_: Obj, _: Sel, _: Obj) -> bool {
-    end(0);
-    false
+extern "C" fn inspect_field(_: Obj, _: Sel, _: Obj) {
+    let Some((chooser, depth_field)) = with_modal(|views| {
+        views
+            .subsurface
+            .read(|view| (view.chooser, view.depth_field))
+    }) else {
+        return;
+    };
+    let index = unsafe { send!(chooser, "indexOfSelectedItem" => isize) };
+    let input = unsafe { rust_string(send!(depth_field, "stringValue" => Obj)) };
+    let refresh = with_modal(|views| {
+        views.subsurface.update(|view| {
+            if let Ok(index) = usize::try_from(index)
+                && index < view.section.columns.len()
+            {
+                if view.section.is_index {
+                    view.selection = index;
+                    return Ok(view.refresh());
+                }
+                if let Ok(depth) = decimal_field(&input, "depth")
+                    && (0.0..=view.max_depth).contains(&depth)
+                {
+                    view.selection = index;
+                    view.depth = depth;
+                    view.pick = None;
+                    return Ok(view.refresh());
+                }
+            }
+            Err((
+                view.details,
+                format!(
+                    "Enter a depth from 0 to {:.0} metres below the seafloor.",
+                    view.max_depth
+                ),
+            ))
+        })
+    });
+    match refresh {
+        Some(Ok(refresh)) => refresh(),
+        Some(Err((details, message))) => unsafe {
+            send!(details, "setString:" => (), string(&message) => Obj);
+        },
+        None => {}
+    }
 }
 
 extern "C" fn button(_: Obj, _: Sel, sender: Obj) {
     let tag = unsafe { send!(sender, "tag" => isize) };
     if tag == 4 {
-        let (id, record) = VIEW.with_borrow(|slot| {
-            let view = slot.as_ref().expect("active subsurface section");
-            let hole = &view.section.columns[view.selection].hole;
-            (
-                hole.id.clone(),
-                hole.index_record().expect("BGS index record").clone(),
-            )
-        });
+        let Some((id, record)) = with_modal(|views| {
+            views
+                .subsurface
+                .read(|view| {
+                    let hole = &view.section.columns.get(view.selection)?.hole;
+                    Some((hole.id.clone(), hole.index_record()?.clone()))
+                })
+                .flatten()
+        }) else {
+            return;
+        };
         let links = super::discipline_view::links(&record).collect::<Vec<_>>();
         let mut options = vec!["View or copy original metadata…".into()];
         options.extend(links.iter().map(|(label, _)| (*label).into()));
@@ -394,49 +399,68 @@ extern "C" fn button(_: Obj, _: Sel, sender: Obj) {
         return;
     }
     if tag != 3 {
-        end(tag);
+        modal::stop(tag);
         return;
     }
-    let (name, labels) = VIEW.with_borrow(|slot| {
-        let view = slot.as_ref().expect("active subsurface section");
-        let hole = &view.section.columns[view.selection].hole;
-        let labels = hole
-            .picks
-            .iter()
-            .enumerate()
-            .map(|(index, pick)| {
-                let name = if pick.label.is_empty() {
-                    "Unnamed pick"
-                } else {
-                    &pick.label
-                };
-                let depth = if pick.depth_text.is_empty() {
-                    "No depth given"
-                } else {
-                    &pick.depth_text
-                };
-                format!("{}   {name} · {depth}", index + 1)
-            })
-            .collect::<Vec<_>>();
-        (hole.id.clone(), labels)
-    });
+    let Some((selected, name, labels)) = with_modal(|views| {
+        views.subsurface.read(|view| {
+            let hole = &view.section.columns[view.selection].hole;
+            let labels = hole
+                .picks
+                .iter()
+                .enumerate()
+                .map(|(index, pick)| {
+                    let name = if pick.label.is_empty() {
+                        "Unnamed pick"
+                    } else {
+                        &pick.label
+                    };
+                    let depth = if pick.depth_text.is_empty() {
+                        "No depth given"
+                    } else {
+                        &pick.depth_text
+                    };
+                    format!("{}   {name} · {depth}", index + 1)
+                })
+                .collect::<Vec<_>>();
+            (view.selection, hole.id.clone(), labels)
+        })
+    }) else {
+        return;
+    };
     if let Some(index) = choose(
         &name,
         "Choose a publisher seismic boundary record. Depth notation follows the source.",
         &labels,
     ) {
-        VIEW.with_borrow_mut(|slot| {
-            let view = slot.as_mut().expect("active subsurface section");
-            view.pick = Some(index);
-            if let Some(depth) = view.section.columns[view.selection].hole.picks[index].depth_m {
-                view.depth = depth;
-            }
-            view.refresh();
+        let refresh = with_modal(|views| {
+            views
+                .subsurface
+                .update(|view| {
+                    if view.selection != selected {
+                        return None;
+                    }
+                    let pick = view.section.columns[selected].hole.picks.get(index)?;
+                    view.pick = Some(index);
+                    if let Some(depth) = pick.depth_m {
+                        view.depth = depth;
+                    }
+                    Some(view.refresh())
+                })
+                .flatten()
         });
+        if let Some(refresh) = refresh {
+            refresh();
+        }
     }
 }
 
 fn show(section: Section) -> Result<(), String> {
+    let start = section
+        .columns
+        .first()
+        .ok_or("The subsurface section has no boreholes.")?;
+    let depth = start.hole.runs.first().map_or(0.0, |run| run.top_m);
     let deepest = section
         .columns
         .iter()
@@ -474,7 +498,7 @@ fn show(section: Section) -> Result<(), String> {
                 ),
                 (
                     selector("windowShouldClose:\0"),
-                    close as *const (),
+                    modal::close as *const (),
                     c"B@:@",
                 ),
             ],
@@ -557,11 +581,6 @@ fn show(section: Section) -> Result<(), String> {
             send!(control, "setTag:" => (), tag => isize);
             send!(container, "addSubview:" => (), control => Obj);
         }
-        let depth = section.columns[0]
-            .hole
-            .runs
-            .first()
-            .map_or(0.0, |run| run.top_m);
         let state = View {
             section,
             max_depth,
@@ -573,21 +592,23 @@ fn show(section: Section) -> Result<(), String> {
             depth_field,
             details,
         };
-        state.refresh();
-        VIEW.with_borrow_mut(|slot| *slot = Some(state));
-        send!(window, "center" => ());
-        send!(window, "makeKeyAndOrderFront:" => (), NIL => Obj);
-        let response = send!(app, "runModalForWindow:" => isize, window => Obj);
+        state.refresh()();
+        let outcome = with_modal(|views| {
+            views.subsurface.present(state, || {
+                send!(window, "center" => ());
+                send!(window, "makeKeyAndOrderFront:" => (), NIL => Obj);
+                send!(app, "runModalForWindow:" => isize, window => Obj)
+            })
+        });
         send!(window, "orderOut:" => (), NIL => Obj);
         send!(window, "setDelegate:" => (), NIL => Obj);
         if !parent.is_null() {
             send!(parent, "makeKeyAndOrderFront:" => (), NIL => Obj);
         }
-        let view = VIEW.with_borrow_mut(Option::take).expect("active section");
         for element in [chooser, depth_field, details, scroll, chart, window] {
             release(element);
         }
-        (response, view)
+        outcome?
     };
     match outcome {
         (1, view) => {
@@ -621,33 +642,37 @@ fn show(section: Section) -> Result<(), String> {
 pub(super) fn from_atlas() -> Result<(), String> {
     let _pool = Pool::new();
     let options = with_state(|state| {
-        state
-            .datasets
-            .iter()
-            .enumerate()
-            .flat_map(|(p, item)| {
-                item.pack
-                    .layers
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, layer)| !layer.boreholes.is_empty())
-                    .map(move |(l, layer)| {
-                        let defaults = if layer.record_schema.as_deref() == Some(INDEX_SCHEMA) {
-                            index_endpoints(&layer.boreholes)
-                        } else {
-                            let start = layer.boreholes.first().unwrap().site;
-                            let end = layer.boreholes.last().unwrap().site;
-                            [start.lat, start.lon, end.lat, end.lon, 1000.0]
-                        };
-                        (
-                            (p, l),
-                            format!("{} · {}", layer.title, item.pack.version),
-                            defaults,
-                        )
-                    })
-            })
-            .collect::<Vec<_>>()
-    });
+        let mut options = Vec::new();
+        for (p, item) in state.datasets.iter().enumerate() {
+            for (l, layer) in item.pack.layers.iter().enumerate() {
+                let schema = layer.record_schema.as_deref();
+                if !matches!(schema, Some(SCHEMA | INDEX_SCHEMA)) {
+                    continue;
+                }
+                let holes = layer.boreholes()?;
+                let Some((start, end)) = holes.first().zip(holes.last()) else {
+                    continue;
+                };
+                let defaults = if schema == Some(INDEX_SCHEMA) {
+                    index_endpoints(holes)
+                } else {
+                    [
+                        start.site.lat,
+                        start.site.lon,
+                        end.site.lat,
+                        end.site.lon,
+                        1000.0,
+                    ]
+                };
+                options.push((
+                    (p, l),
+                    format!("{} · {}", layer.title, item.pack.version),
+                    defaults,
+                ));
+            }
+        }
+        Ok::<_, String>(options)
+    })?;
     if options.is_empty() {
         let actions = ["Add the New Jersey boreholes…".into()];
         if choose(

@@ -16,24 +16,29 @@ const COMPONENT_COUNT: usize = 11;
 const ENTRY: usize = 1 + 4 * COMPONENT_COUNT;
 const BALANCE_TOLERANCE: f64 = 2e-6;
 
-struct Axis {
-    start: f64,
-    step: f64,
-    count: usize,
+pub(crate) struct Axis {
+    pub(crate) start: f64,
+    pub(crate) step: f64,
+    pub(crate) count: usize,
 }
 
 impl Axis {
-    fn read(input: &Value) -> Result<Self, String> {
+    pub(crate) fn read(input: &Value) -> Result<Self, String> {
         let count = number(input, "count")?;
         let step = number(input, "step")?;
         if !(1.0..=1024.0).contains(&count) || count.fract() != 0.0 || step <= 0.0 {
             return Err("Invalid equilibrium grid axis.".into());
         }
-        Ok(Self {
+        let axis = Self {
             start: number(input, "start")?,
             step,
             count: count as usize,
-        })
+        };
+        let end = axis.point(axis.count - 1);
+        if !end.is_finite() || (1..axis.count).any(|i| axis.point(i - 1) >= axis.point(i)) {
+            return Err("Equilibrium grid coordinates must be finite and distinct.".into());
+        }
+        Ok(axis)
     }
 
     fn point(&self, index: usize) -> f64 {
@@ -92,6 +97,18 @@ pub(crate) struct Grid {
 }
 
 impl Grid {
+    pub(crate) fn load_reference<'a>(
+        cache: &'a OnceLock<Self>,
+        manifest: &crate::reference_data::Asset,
+        table: &crate::reference_data::Asset,
+    ) -> Result<&'a Self, String> {
+        if let Some(grid) = cache.get() {
+            return Ok(grid);
+        }
+        let grid = Self::read(&manifest.text()?, &table.read()?)?;
+        Ok(cache.get_or_init(|| grid))
+    }
+
     pub(crate) fn read(manifest: &str, table: &[u8]) -> Result<Self, String> {
         let manifest = json::parse(manifest)?;
         let grid = field(&manifest, "grid")?;
@@ -176,9 +193,11 @@ impl Grid {
             for (mass, bytes) in components.iter_mut().zip(row[1..ENTRY].as_chunks::<4>().0) {
                 *mass = f64::from(f32::from_le_bytes(*bytes));
             }
-            let volume_cm3_per_kg = self
-                .has_volumes
-                .then(|| f64::from(f32::from_le_bytes(row[ENTRY..].try_into().unwrap())));
+            let volume_cm3_per_kg = row[ENTRY..]
+                .as_chunks::<4>()
+                .0
+                .first()
+                .map(|bytes| f64::from(f32::from_le_bytes(*bytes)));
             if id >= self.names.len()
                 || phases.last().is_some_and(|last: &Phase| id <= last.id)
                 || components.iter().any(|mass| !mass.is_finite())
@@ -455,9 +474,10 @@ pub(crate) fn phase_name(code: &str) -> &str {
     }
 }
 
-fn load_glen_roy_grid() -> Result<Grid, String> {
+fn load_glen_roy_grid() -> Result<&'static Grid, String> {
     use crate::reference_data::{GLEN_ROY_MANIFEST, GLEN_ROY_TABLE};
-    Grid::read(&GLEN_ROY_MANIFEST.text()?, &GLEN_ROY_TABLE.read()?)
+    static GRID: OnceLock<Grid> = OnceLock::new();
+    Grid::load_reference(&GRID, &GLEN_ROY_MANIFEST, &GLEN_ROY_TABLE)
 }
 
 pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
@@ -477,11 +497,7 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
     if label(request, "format")? != FORMAT {
         return Err(format!("Use experiment format {FORMAT}."));
     }
-    static GRID: OnceLock<Result<Grid, String>> = OnceLock::new();
-    let grid = GRID
-        .get_or_init(|| load_glen_roy_grid())
-        .as_ref()
-        .map_err(Clone::clone)?;
+    let grid = load_glen_roy_grid()?;
     let (formation, samples) = metamorphic::glen_roy_study(request)?;
     if label(request, "bulk_reference")? != label(&grid.manifest, "id")?
         || label(&formation, "code")? != label(&grid.manifest, "formation_code")?
@@ -562,8 +578,100 @@ pub(crate) fn run(request: &Value, installed: &[&Pack]) -> Result<Value, String>
 }
 
 #[cfg(test)]
+pub(crate) mod fixtures {
+    use super::Grid;
+
+    const MANIFEST: &str = r#"{
+        "id": "synthetic-fixed-bulk",
+        "reference": "Palikoi analytical test fixture, authored for numerical verification",
+        "engine": {"components": ["SiO2", "Al2O3", "CaO", "MgO", "FeO", "K2O", "Na2O", "TiO2", "O", "MnO", "H2O"]},
+        "assay": {"wt_percent": {"SiO2":75, "Al2O3":25, "CaO":0, "MgO":0, "Fe2O3_total":0, "K2O":0, "Na2O":0, "TiO2":0, "MnO":0}},
+        "assumptions": {"ferric_fraction_of_total_iron":0, "water_g_added_to_reported_dry_oxide_basis":0},
+        "grid": {"pressure_gpa": {"start":0.6, "step":0.1, "count":2}, "temperature_c": {"start":800, "step":50, "count":3}}
+    }"#;
+
+    pub(crate) fn synthetic_grid(with_volumes: bool) -> Grid {
+        let header: &[u8] = if with_volumes {
+            b"MTLPT002\n"
+        } else {
+            b"MTLPT001\n"
+        };
+        let mut table = header.to_vec();
+        table.extend_from_slice(b"\x02\x03amp\x03liq");
+        table.extend_from_slice(&0_u32.to_le_bytes());
+        let mut rows = Vec::new();
+        // Temperatures are the slow axis. Each pair shares a temperature.
+        for (solid_silica, solid_volume) in [
+            (0.25_f32, 160.0_f32),
+            (0.375, 200.0),
+            (0.5, 240.0),
+            (0.625, 280.0),
+            (0.75, 400.0),
+            (0.75, 400.0),
+        ] {
+            let mut phase = |id, silica: f32, alumina: f32, volume: f32| {
+                rows.push(id);
+                for component in [silica, alumina, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] {
+                    rows.extend_from_slice(&component.to_le_bytes());
+                }
+                if with_volumes {
+                    rows.extend_from_slice(&volume.to_le_bytes());
+                }
+            };
+            phase(0, solid_silica, 0.25, solid_volume);
+            if solid_silica < 0.75 {
+                phase(1, 0.75 - solid_silica, 0.0, 400.0 - solid_volume);
+            }
+            table.extend_from_slice(&(rows.len() as u32).to_le_bytes());
+        }
+        table.extend(rows);
+        Grid::read(MANIFEST, &table).expect("valid synthetic fixed-bulk table")
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn synthetic_fixed_bulk_grid_interpolates_inventories_and_keeps_boundaries_separate() {
+        for with_volumes in [false, true] {
+            let grid = fixtures::synthetic_grid(with_volumes);
+            let node = grid.sample(0.6, 800.0).unwrap();
+            assert_eq!(node.mode, "reference-node");
+            assert_eq!(node.phases.unwrap()[1].components[0], 0.5);
+
+            let center = grid.sample(0.65, 825.0).unwrap();
+            assert_eq!(center.mode, "interpolated");
+            let phases = center.phases.unwrap();
+            assert!(grid.residual(&phases) < 1e-12);
+            assert!((phases[1].components[0] - 0.3125).abs() < 1e-12);
+            if with_volumes {
+                assert!((phases[1].volume_cm3_per_kg.unwrap() - 180.0).abs() < 1e-10);
+            } else {
+                assert_eq!(phases[1].volume_cm3_per_kg, None);
+            }
+
+            let boundary = grid.sample(0.65, 875.0).unwrap();
+            assert_eq!(boundary.mode, "phase-boundary");
+            assert!(boundary.phases.is_none());
+            let supports = crate::experiment::list(&boundary.support, "support", 4, 4).unwrap();
+            assert!(
+                supports
+                    .iter()
+                    .all(|node| node.get("weight") == Some(&Value::Null))
+            );
+            assert!(
+                supports
+                    .iter()
+                    .any(|node| node.get("phases") != supports[0].get("phases"))
+            );
+
+            assert_eq!(grid.sample(0.7, 900.0).unwrap().mode, "reference-node");
+            assert!(grid.sample(0.71, 900.0).is_err());
+            assert!(grid.sample(0.6, 901.0).is_err());
+        }
+    }
 
     #[test]
     #[ignore = "requires local reference inputs"]

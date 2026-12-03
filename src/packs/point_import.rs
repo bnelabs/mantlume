@@ -114,7 +114,9 @@ impl VectorFile {
                 writeln!(file, "{}", manifest.encode_pretty())
             })
             .map_err(|e| e.to_string())?;
-            Pack::open(destination)
+            let pack = Pack::open(destination)?;
+            pack.verify()?;
+            Ok(pack)
         })();
         if result.is_err() {
             let _ = fs::remove_file(manifest_path);

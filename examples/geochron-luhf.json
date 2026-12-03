@@ -1,0 +1,8 @@
+{
+  "source": "Synthetic analytical control. Ages are in Ma and isotope ratios are dimensionless.",
+  "crust_lu_hf": 0.015,
+  "measurements": [
+    {"id":"H1","age_ma":1000,"age_2sigma_ma":20,"hf176_hf177":0.2825,"lu176_hf177":0.0012,"hf_2sigma":0.000018,"lu_2sigma":0.00009},
+    {"id":"H2","age_ma":1850,"age_2sigma_ma":20,"hf176_hf177":0.281619,"lu176_hf177":0.000676,"hf_2sigma":0.000024,"lu_2sigma":0.000044}
+  ]
+}

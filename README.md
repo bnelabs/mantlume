@@ -2,7 +2,7 @@
 
 **An offline geoscience workbench for maps, measurements and reproducible simulations.**
 
-**[Download Palikoi v0.9.0-alpha.8](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.8)** for testing on macOS, Windows and Linux. This is a work-in-progress prerelease. GitHub’s **Latest** badge points to [v0.5.0, the stable macOS archive](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0).
+**Testing preview v0.9.0-alpha.8** includes the macOS desktop app and CLI/MCP packages for Windows and Linux. **Stable v0.5.0** is the macOS archive with the original Mantlume name, the Ontario Grenville pack and the released Whetstone projects. [Testing preview](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.8) · [Stable archive](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0)
 
 Palikoi (PAH-li-koy) takes its name from Sicily’s twin gods of volcanic springs. The first releases carried the Mantlume name.
 
@@ -28,11 +28,11 @@ Explore Earth, the Moon and Mars through geology, terrain, geophysics, fossils a
 | Projects | Select a georeferenced assay and a containing survey unit. Save the source records, model inputs and result together, then import the project to verify and repeat the simulation offline. |
 | Automation | Run the CLI manually or connect a signed-in local MCP harness to inspect data, propose scenario inputs and call the same simulation engine. |
 
-The base app includes whole-body overview products. Install survey packs for finer geology and named formations. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields, boundary brackets and composition sweeps. Install the Ontario Grenville pack to run **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The v0.5.0 archive includes two saved Whetstone projects and an independent verification report. [Ontario pack and projects](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.1) · [Additional Earth surveys](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.2) · [Global packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.0-alpha.1)
+Install survey packs for finer geology and named formations. The preview reads SHA-256-pinned local inputs for whole-rock Gibbs calculations, the Glen Roy and amphibolite grids, and some planetary overviews. Open **Simulation → Whole-rock equilibrium** for a standalone assay, then choose **Phase diagram** to inspect phase fields and composition sweeps. The Ontario Grenville pack provides the map and assay for **Simulation → Compare scenarios → Whetstone Lake burial and extraction**. The stable archive includes two saved Whetstone projects and an independent verification report. [Set up local reference data](docs/wiki/Release-Data.md#set-up-local-reference-data) · [Ontario pack and projects](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0) · [Apollo 15 and Curiosity packs](https://github.com/bnelabs/palikoi/releases/tag/v0.2.1) · [Global and regional packs](docs/wiki/Atlas-Packs.md)
 
 ## Start on macOS
 
-The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with stable Rust and the macOS SDK, or use the archive and SHA-256 checksum. [Releases](https://github.com/bnelabs/palikoi/releases)
+The downloadable build targets Apple Silicon on macOS 13 and later. The archive carries an ad hoc signature. Build locally with the Rust version declared in Cargo.toml and the macOS SDK, or use the checksummed archive. [Rust package](Cargo.toml) · [Releases](https://github.com/bnelabs/palikoi/releases)
 
 ```sh
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/palikoi.XXXXXX")
@@ -55,6 +55,7 @@ In the **Study** workspace, start with the pinned West Buchan assay, inspect the
 - [Offline pack installation and format](docs/wiki/Atlas-Packs.md)
 - [Literature screening, public databases and dated sample imports](docs/wiki/Literature-Sources.md)
 - [Geological age context and linked transect timeline](docs/wiki/Geological-Timescale.md)
+- [Weighted ages, detrital provenance, concordia and Lu–Hf evolution](docs/wiki/Geochronology.md)
 - [Earth plate reconstruction and software verification](docs/wiki/Plate-Reconstruction.md)
 - [Coverage goals and acceptance checks](docs/wiki/Coverage-Goals.md)
 - [Scientific methods and numerical checks](docs/wiki/Methods.md)
@@ -62,6 +63,10 @@ In the **Study** workspace, start with the pinned West Buchan assay, inspect the
 - [Whetstone Lake burial, exhumation and extraction](docs/wiki/Coupled-Transect.md)
 - [West Buchan transect and sensitivity](docs/wiki/Buchan-Transect.md)
 - [Amphibolite capsule benchmarks](docs/wiki/Metabasite.md)
+- [Mineral diffusion and cooling histories](docs/wiki/Thermochronology.md)
+- [Igneous chemistry and thermobarometry](docs/wiki/Igneous-Petrology.md)
+- [Stratigraphy and basins](docs/wiki/Stratigraphy-and-Basins.md)
+- [Geophysics and terrain analysis](docs/wiki/Geophysics-and-Tectonics.md)
 - [Map to assay and offline projects](docs/wiki/Projects.md)
 - [Apollo 15 and Curiosity regional projects](docs/wiki/Planetary-Projects.md)
 - [Manual and AI-assisted scenario experiments](docs/wiki/Scenario-Experiments.md)

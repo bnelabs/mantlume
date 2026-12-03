@@ -29,6 +29,8 @@ palikoi atlas plate-topology /tmp/earth-zahirovic-2022 120 --geometry
 python3 -B tools/validate_plate_reconstruction.py /path/to/palikoi /path/to/PlateMotionModel_and_GeometryFiles.zip /tmp/earth-zahirovic-2022 /tmp/plate-validation.json
 ```
 
+The verifier writes `palikoi-plate-validation/1` with the tested executable's digest in `palikoi_binary_sha256`. Archived reports use `mantlume-plate-validation/1` and `mantlume_binary_sha256`.
+
 The verification queries PyGPlates directly over source knots, near handoffs and at fractional ages. It matched **42,340 reconstructed coordinates**, including **40,880 non-anchor plate chains**, and agreed on **1,460 requests without a connected path**. The largest coordinate difference in the macOS ARM64 run was **0.000155 m** on a 6,371,008.8 m reference sphere. This comparison quantifies numerical agreement for the pinned model.
 
 All **411** slices matched the resolved plate, network and shared-segment counts. Seven slices at 0, 10, 70, 120, 207, 300 and 410 Ma also matched their topology coordinates and adjacency. The stored vertices are rounded to 7 decimal places in geographic degrees. The worst differences across the full set were about `5.37e-7 sr` for summed polygon area and `3.23e-6 rad` for summed segment arc length. Area totals include overlapping plates and deformation networks. Arc totals measure the complete list of shared subsegments.
@@ -43,3 +45,9 @@ All **411** slices matched the resolved plate, network and shared-segment counts
 ## Local MCP
 
 Register the extracted pack in `PALIKOI_ATLAS_PACKS`. Call `reconstruct_plate_points` with `pack_id`, `version` and the request's `points` array. Call `read_plate_topology` with the same pack identity and a whole-number `age_ma`. Set `include_geometry` to `true` to return the resolved coordinates and adjacency along with the summary. Both tools return the manifest hash to identify the exact input.
+
+## Stage kinematics
+
+Each kinematics point supplies latitude, east longitude, plate ID, `older_ma`, `younger_ma` and whole-Ma `topology_age_ma`. The stage pole rotates the older location toward the younger one. The midpoint velocity uses centered position differences with a documented interval. Distances include arc interiors and endpoints of pinned trench and ridge segments. MCP exposes the same operation as `read_plate_kinematics`.
+
+For a coupled cooling-age study, set `plate_context` with `pack_id`, `version`, `manifest_sha256`, `plate_id`, and a `plate_assignment_source`. Each entry in `intervals` specifies `older_frame`, `younger_frame` and a whole-Ma `topology_age_ma` between those two frames. The point comes from the saved assay location and the interval ages come from its recalculated trajectory. EarthByte 3.0 covers 0–410 Ma. The Grenvillian Whetstone Lake transect predates that model's topology window. [Cooling-age Study workflow](Thermochronology.md)

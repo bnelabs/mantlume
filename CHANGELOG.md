@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- Added push and pull-request checks across Linux, macOS and Windows. Added offline synthetic thermodynamic controls, native CLI and MCP replay tests, and checks for the independent Paper crate and Swift editor.
+- Aligned Linux package names with the published archives, added lifecycle checks for published-version upgrades, and corrected Arch prerelease ordering.
+- Split the native workspace controllers, shortened modal state borrows, fixed Intel macOS structure-return dispatch and surfaced Foundation transfer errors.
+- Added per-command CLI help, order-independent options, JSON line and column errors, and exact large integer IDs.
+- Added lazy atlas layers and a spatial index that preserves source feature order. MCP sessions refresh changed packs and expose resources and additional replay, terrain and validation tools.
+- Added typed Study sensitivity and quantitative controls. New Study and Paper documents use Palikoi format names and accept previously published editions where they can be reopened.
+- Added SHA-256-verified setup and preparation commands for local reference data. Bundled the CC BY 4.0 Wang capsule measurements and corrected the R2055 clinopyroxene P₂O₅ uncertainty against the authors’ Table 4.
+- Added an offline replay path for custom amphibolite grids prepared with a pinned MAGEMin sampler. Independent field and experimental calibration targets remain tracked in the roadmap.
+- Restored complete JSON in MCP text responses, advertised structured output schemas on supported MCP versions and made running sessions recheck pinned rotation poles and routes when either file changes.
+- Accepted both workbook extract editions in the IHFC preparation tool. Added Paper formatting and regression checks and CLI/MCP parity for project migration, study analyses and atlas sections.
+- Split native atlas rendering and Study panes into focused modules. Moved asynchronous requests and accessibility state under the native app.
+- Allowed custom amphibolite preparation grids to specify their own pressure and temperature axes. Documented the retained legacy exchange identifiers for 1.0.
+- Added opt-in coupled reaction and extraction enthalpy, prograde garnet-core isolation and energy residuals in JSON, linked transect views, Study receipts, manuscript exports and CSV.
+- Added deterministic adaptive P–T diagrams via CLI, MCP and the native diagram window.
+- Added weighted geochronology, age distributions, U–Pb concordia, Lu–Hf calculations and pinned Study analyses.
+- Added seeded Sobol sensitivity, ensemble inversion and forward derivatives. Added Dodson screening, radial diffusion, coupled cooling ages and pinned EarthByte kinematics.
+- Shared the live Gibbs engine across chemical bases. Added EPMA formulae, olivine thermometry, AFC, melt viscosity and decompression gas balances.
+- Added charge-balanced aqueous water and brine calculations, one-dimensional reactive transport, basin backstripping, Bayesian age–depth inference and PBDB paleobiogeography.
+- Added earthquake catalog summaries, fault stress, lithospheric yield strength, drainage, flexure, crater-count ages, powder reflections and spectral unmixing.
+- Added digest-approved competing-hypothesis studies and manuscript evidence export. Added offline emulator preparation, held-out coverage checks and exact-solver fallback.
+- Connected saved coupled projects to multivariate Sobol analysis, Bayesian hypothesis comparison, diffusion cooling ages and pinned plate kinematics. Added garnet Fe–Mg geospeedometry and Bayesian diagnostics in Word and PDF evidence exports.
+- Added locally reproducible Green and Holland live Gibbs libraries, hydrous-phase eligibility, clinopyroxene and plagioclase exchange equilibria, garnet–biotite thermometry, GASP and published volatile-solubility calibrations.
+- Added a fixed-concentration inlet ramp and refined advection option for reactive transport, an independent PHREEQC redox control, regional IHFC thermal inputs, whole-collection fossil resampling and native basin charts.
+- Added pinned fault traces and elevation windows, Okada displacements and Coulomb stress, a built-in Mars chronology, general neutral-atom scattering factors and modified Gaussian spectral fitting.
+- Recorded a specimen-disjoint GEOROC benchmark for the optional emulator. The recalibrated nominal 90% intervals covered 43 of 44 held-out specimens. All eight additional out-of-domain cases used exact Gibbs.
+- Added a separately pinned Holland calibration with the upstream Ti-tschermakite activity correction. Recorded the four wet controls, the residual phase-mode discrepancy, and the Apollo 15 comparison of two published chronologies.
+- Verified CLI and MCP parity across the new research domains, including both live Gibbs chemical bases and exact emulator fallback. Added the bundled neutral-atom XRD coefficients to the release data inventory.
+
 ## 0.9.0-alpha.8 · 2026-12-02
 
 - Aligned the native desktop, packaged CLI/MCP, reference inventory and manuscript workflow under Palikoi.
@@ -22,9 +50,9 @@
 - Renamed the geoscience workbench Palikoi. Project and pack formats, MCP tool names and macOS bundle identifiers remain compatible.
 - Introduced Windows ZIPs, Linux archives, Ubuntu Debian packages and Fedora RPMs for x64 and ARM64.
 
-## Earlier local candidate changes
+## Other changes included in the 0.9.0 preview series
 
-- Adopted Apache 2.0 for Mantlume software and documentation. The macOS bundle carries the license, notices, data inventory and pinned CraftLibs attributions when the companion is included.
+- Adopted Apache 2.0 for Palikoi software and documentation. The macOS bundle carries the license, notices, data inventory and pinned CraftLibs attributions when the companion is included.
 - Added offline worksheet-row extraction through the optional CraftLibs companion, with workbook hashes, original cell references, stored values and separate formulas.
 - Updated the app guide, CLI help and README to describe the broader geoscience workbench.
 
@@ -32,17 +60,17 @@
 - Added Macrostrat and Australian ASTER map displays, BGS plane- and cross-polarized Kinnairdy previews, and offline imports for the two pinned GEOROC Anatolia–Iran Belt files.
 - Added MCP lookup by source feature ID and network-denied replay checks for the Grand Canyon, Dorset, Westminster, San Andreas and Kinnairdy controls.
 
-- Added `mantlume project export-transect` to replay a coupled project and export its georeferenced trajectory, phase codes and extraction totals as CSV.
+- Added `palikoi project export-transect` to replay a coupled project and export its georeferenced trajectory, phase codes and extraction totals as CSV.
 - Added per-step phase and component CSV tables with a shared step index, solver status and explicit pre- and post-extraction units.
 - New `mantlume-project/2` saves pin each referenced manifest and layer file by SHA-256. `project open` still accepts `mantlume-project/1`, and `project migrate` verifies a saved project before writing a content-pinned copy.
 - Replay diagnostics identify the missing pack, changed pack material, differing source record, model or algorithm version, or specific calculated field.
-- An empty `MANTLUME_ATLAS_PACKS` override now selects no packs, so replay can identify the specific pack it requires.
+- An empty `PALIKOI_ATLAS_PACKS` override selects no packs, so replay can identify the specific pack it requires.
 - Added the **Data sources** catalog and local atlas-pack picker, including a reproducible 1:500,000 swisstopo country pack with source geology and tectonic lines.
 - Added the ICS 2026/06 Earth timescale to the plate timeline and the linked native Whetstone views. A shared selection updates pressure–temperature, phase weights and fluid and melt inventories. It follows the measured assay to the map and resumes the selected model step.
 - Added native terrain sections and coordinate–distance CSV export with grid cell indices, source datum and distinct missing and outside-grid statuses.
 - Added offline subsurface sections for three IODP Expedition 313 boreholes. The native view, CLI and MCP retain 612 core runs, 87 interpreted boundary records, depth references, citations and source digests.
 - Added a native manuscript editor with reorderable sections, linked figures and tables, custom equations and attachments. The optional CraftLibs companion exports editable Word and PDF with Cite Them Right Harvard citations, a LaTeX copy, evidence and pressure–temperature playback. The paper can gather observations from locally installed packs within an adjustable radius. An opt-in local model can draft additional prose for author review.
-- Added the Mantlume dedication in the Guide and a matching layered planetary mark for the app and macOS icon.
+- Added the dedication in the Guide and a matching layered planetary mark for the app and macOS icon.
 - Strengthened atomic project and export writes with a best-effort directory flush after publication and a macOS file-flush fallback on filesystems that lack full sync.
 - Added an optional North Lake Van geology source with 45 corrected K–Ar ages. Selecting a dated specimen shows its 2σ range over the official ICS epochs and ages.
 - Added Earth imagery that sharpens as the view zooms, with Sentinel-2 satellite data and finer swisstopo and USGS aerial layers where available. Close offline views use a local coordinate grid and installed layers.

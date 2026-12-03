@@ -2,8 +2,7 @@
 
 pub(crate) mod coupled;
 pub(crate) mod diagram;
-mod solver;
-mod thermo;
+use crate::gibbs::{solver, thermo};
 
 use crate::data::{self, Body};
 use crate::experiment::{
@@ -26,6 +25,10 @@ const LEGACY_MODEL: &str = "metapelite-gibbs-minimization/v1";
 const PORTABLE_MODEL: &str = "metapelite-gibbs-minimization/v2";
 const VOLUME_METHOD: &str = "metapelite-gibbs-pressure-derivative/v1";
 pub(crate) const METHOD_FIELD: &str = "equilibrium_model";
+
+pub(crate) fn phase_derivatives(input: &Value) -> Result<Value, String> {
+    thermo::phase_derivatives(input)
+}
 const FE: usize = 4;
 const WATER: usize = 10;
 const FE2O3_MOLAR_MASS: f64 = 159.687;
@@ -205,6 +208,11 @@ impl Bulk {
     }
 }
 
+pub(crate) fn initial_ferric_fraction(request: &Value) -> Result<f64, String> {
+    let bulk = Bulk::read(field(request, "bulk")?, field(request, "conditions")?)?;
+    number(&bulk.inputs, "input_fe3_fraction")
+}
+
 pub(crate) fn direct_path(request: &Value, path: &Value) -> Result<Vec<Value>, String> {
     fields(path, "P–T path", &["source", "knots"])?;
     label(path, "source")?;
@@ -285,27 +293,41 @@ fn solve_points(
     points: &[Point],
     math: ScalarMath,
 ) -> Result<Vec<Result<solver::Solution, String>>, String> {
-    let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
+    let workers = std::thread::available_parallelism().map_or(1, |count| count.get());
+    solve_points_with_workers(calibration, fractions, points, math, workers)
+}
+
+fn solve_points_with_workers(
+    calibration: &Calibration,
+    fractions: &Composition,
+    points: &[Point],
+    math: ScalarMath,
+    workers: usize,
+) -> Result<Vec<Result<solver::Solution, String>>, String> {
+    let sample = |point: &Point| {
+        solver::solve(
+            calibration,
+            point.pressure_gpa,
+            point.temperature_c,
+            fractions,
+            math,
+        )
+    };
+    if workers <= 1 || points.len() <= 1 {
+        return Ok(points.iter().map(sample).collect());
+    }
     std::thread::scope(|scope| {
-        let pending: Vec<_> = points
-            .chunks(points.len().div_ceil(workers).max(1))
-            .map(|chunk| {
-                scope.spawn(move || {
-                    chunk
-                        .iter()
-                        .map(|point| {
-                            solver::solve(
-                                calibration,
-                                point.pressure_gpa,
-                                point.temperature_c,
-                                fractions,
-                                math,
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
+        let mut pending = Vec::with_capacity(workers.min(points.len()));
+        for chunk in points.chunks(points.len().div_ceil(workers)) {
+            pending.push(
+                std::thread::Builder::new()
+                    .spawn_scoped(scope, move || chunk.iter().map(sample).collect::<Vec<_>>())
+                    .map_err(|error| {
+                        format!("Could not start a phase equilibrium worker: {error}")
+                    })?,
+            );
+        }
+        // Join in input order so independent points are identical to a serial run.
         let mut result = Vec::with_capacity(points.len());
         for worker in pending {
             let samples = worker
@@ -655,6 +677,49 @@ pub(crate) fn import_assay(request: &mut Value, file: &Path) -> Result<(), Strin
 mod tests {
     use super::*;
     use crate::json::parse;
+
+    #[test]
+    fn parallel_equilibria_keep_identical_results_and_errors_in_input_order() {
+        let calibration = thermo::synthetic_calibration();
+        let mut bulk = Composition::default();
+        bulk[0] = 0.625;
+        bulk[1] = 0.25;
+        bulk[WATER] = 0.125;
+        let points = [
+            (0.3, 480.0),
+            (1.1, 600.0),
+            (0.75, 700.0),
+            (0.6, 620.0),
+            (0.4, 740.0),
+            (0.35, 470.0),
+        ]
+        .map(|(pressure_gpa, temperature_c)| Point {
+            pressure_gpa,
+            temperature_c,
+        });
+        let run = |workers| {
+            solve_points_with_workers(&calibration, &bulk, &points, ScalarMath::Portable, workers)
+                .unwrap()
+                .into_iter()
+                .map(|state| {
+                    state.map(|solution| {
+                        (
+                            report_phases(solution.phases).encode(),
+                            solution.gibbs_kj_per_kg.to_bits(),
+                            solution.balance_residual.to_bits(),
+                            solution.tangent_deficit.to_bits(),
+                            solution.refinement_limit,
+                        )
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        let serial = run(1);
+        assert!(serial[1].as_ref().unwrap_err().contains("Pressure"));
+        assert!(serial[4].as_ref().unwrap_err().contains("Temperature"));
+        assert_eq!(run(3), serial);
+        assert_eq!(run(8), serial);
+    }
 
     #[test]
     #[ignore = "requires local reference inputs"]

@@ -5,6 +5,8 @@ set -euo pipefail
 format=$1
 previous=$(realpath "$2")
 candidate=$(realpath "$3")
+candidate_revision=${4:-1}
+[[ "$candidate_revision" =~ ^[1-9][0-9]*$ ]]
 first=("$previous"/*."$format")
 second=("$candidate"/*."$format")
 test "${#first[@]}" = 1
@@ -56,7 +58,7 @@ case "$format" in
         test "$(dpkg-deb -f "${second[0]}" Architecture)" = "$NATIVE_ARCH"
         previous_package=$(dpkg-deb -f "${first[0]}" Version)
         candidate_version=$(dpkg-deb -f "${second[0]}" Version)
-        test "${candidate_version##*-}" = 2
+        test "${candidate_version##*-}" = "$candidate_revision"
         dpkg --compare-versions "$previous_package" lt "$candidate_version"
         apt-get install -y "${first[0]}"
         verify_installed "$previous_package" "$previous_version"
@@ -70,7 +72,7 @@ case "$format" in
         test "$(rpm -qp --queryformat '%{ARCH}' "${second[0]}")" = "$NATIVE_ARCH"
         previous_package=$(rpm -qp --queryformat '%{VERSION}-%{RELEASE}' "${first[0]}")
         candidate_version=$(rpm -qp --queryformat '%{VERSION}-%{RELEASE}' "${second[0]}")
-        test "${candidate_version##*-}" = 2
+        test "${candidate_version##*-}" = "$candidate_revision"
         test "$previous_package" != "$candidate_version"
         dnf -y --disablerepo='*' install "${first[0]}"
         verify_installed "$previous_package" "$previous_version"

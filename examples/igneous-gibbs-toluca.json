@@ -1,0 +1,33 @@
+{
+  "format": "palikoi-igneous-gibbs/1",
+  "source": "Cai et al. (2016), Elements, Neodymium and Hafnium analysis on lavas from Nevado de Toluca, Supplement EA1, PANGAEA, doi:10.58052/CAI000001. Use the reported FeO on a total-iron basis, assume Fe³⁺/Fe=0.10, water=3 g per 100 g dry XRF and unreported Cr2O3=0. Omit MnO and P2O5 outside this basis. The P–T knots are prescribed.",
+  "calibration": "holland-2018-ds634",
+  "calibration_sha256": "d757b08e6ff1e2225cc8ff8a633619588cbf9e61b7aab86daf90af482f9e4c44",
+  "bulk_wt_percent": {
+    "SiO2": 64.8,
+    "Al2O3": 15.8,
+    "CaO": 4.6,
+    "MgO": 3.0,
+    "FeO": 4.66,
+    "K2O": 2.0,
+    "Na2O": 4.1,
+    "TiO2": 0.67,
+    "H2O": 3.0,
+    "O": 0.05188696342074495,
+    "Cr2O3": 0
+  },
+  "waypoints": [
+    {
+      "pressure_gpa": 0.2,
+      "temperature_c": 950
+    },
+    {
+      "pressure_gpa": 0.2,
+      "temperature_c": 1040
+    },
+    {
+      "pressure_gpa": 0.2,
+      "temperature_c": 1100
+    }
+  ]
+}

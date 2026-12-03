@@ -27,7 +27,7 @@ def records(report, kind):
     ]
 
 
-def verify(binary, source, output):
+def verify(binary, source, output, legacy_receipt=None):
     output.mkdir()
     fixture = json.loads(FIXTURE.read_text())
     original_bytes = source.read_bytes()
@@ -55,6 +55,17 @@ def verify(binary, source, output):
         commands.append(("read_study_observations", query, report))
         return report
 
+    def analyze(name, observations, assumptions):
+        assumptions_path = save(output / f"{name}-assumptions.json", assumptions)
+        report = cli("analyze", output / f"{name}.json", assumptions_path)
+        assert report["format"] == "palikoi-study-analysis/1"
+        assert report["observations"] == observations and report["assumptions"] == assumptions
+        path = save(output / f"{name}-analysis.json", report)
+        assert cli("replay", path) == report
+        commands.append(("analyze_study_observations", {"observations": observations, "assumptions": assumptions}, report))
+        commands.append(("replay_study_run", {"receipt": report}, report))
+        return report["result"]
+
     book = fixture["buchan"]
     location = original["assay"]["location"]
     local = read("buchan25", location, 25)
@@ -79,6 +90,16 @@ def verify(binary, source, output):
     assert overlap["status"] == "regional-candidate" and overlap["display_chart_edition"] == "2026-06"
     assert cli("replay", output / "dorset.json") == fossils
     commands.append(("replay_study_run", {"receipt": fossils}, fossils))
+    prior_fossils = {**fossils, "format": "mantlume-study-observations/1"}
+    assert cli("replay", save(output / "legacy-dorset.json", prior_fossils)) == prior_fossils
+    correlation = analyze("dorset", fossils, {
+        "analysis": "stratigraphic-correlation",
+        "collection_id": dorset["collection"], "polygon_id": dorset["survey_unit"],
+        "horizon_age_ma": dorset["scenario"], "source": "Hypothetical horizon for the interval-intersection verification.",
+    })
+    assert correlation["status"] == "age-compatible"
+    assert correlation["overlap_ma"] == {"older_ma": 154.8, "younger_ma": 152.0}
+    assert isclose(correlation["overlap_span_ma"], dorset["scenario_overlap_span_ma"])
     offset_site = {**dorset["site"], "longitude": dorset["site"]["longitude"] + 0.001}
     assert not read("dorset-nearby", offset_site, 1)["interpretation"]
 
@@ -96,12 +117,22 @@ def verify(binary, source, output):
     assert workbook["workbook_sha256"] == balfour["workbook_sha256"]
     assert cli("replay", output / "balfour.json") == field
     commands.append(("replay_study_run", {"receipt": field}, field))
+    conductive = analyze("balfour", field, {
+        "analysis": "conductive-profile", "record_id": balfour["record"], **balfour["scenario"],
+        "source": "Constant conductivity and surface temperature assumed for the numerical control.",
+    })
+    assert isclose(conductive["gradient_k_per_km"], balfour["gradient_k_per_km"])
+    for row, expected, uncertainty in zip(conductive["profile"], balfour["scenario_temperature_c"],
+                                           balfour["scenario_flux_uncertainty_c"], strict=True):
+        assert isclose(row["temperature_c"], expected)
+        assert isclose(row["flux_uncertainty_temperature_c"], uncertainty)
 
     water = book["sensitivity_water_g_per_100g_dry"]
     preview = cli("preview", source, str(water))
     plan_path = save(output / "buchan-preview.json", preview)
     plan = preview["plan"]
     approval = preview["plan_sha256"]
+    assert plan["format"] == "palikoi-study-plan/1"
     assert plan["observed_input"]["identity"] == book["assay"]
     assert plan["change"]["baseline"] == book["baseline_water_g_per_100g_dry"]
     assert plan["change"]["proposed"] == water
@@ -109,6 +140,7 @@ def verify(binary, source, output):
     assert len(plan["pack_pins"]) == 2
     commands.append(("preview_study_run", {"project": original, "water_g_per_100g_dry": water}, preview))
     receipt = cli("execute", source, plan_path, approval)
+    assert receipt["format"] == "palikoi-study-receipt/1"
     receipt_path = save(output / "buchan-receipt.json", receipt)
     assert receipt["original_project"] == original and source.read_bytes() == original_bytes
     commands.append(("execute_study_run", {"project": original, "plan": plan, "approved_plan_sha256": approval}, receipt))
@@ -123,6 +155,30 @@ def verify(binary, source, output):
         assert sum(item["above_threshold"] for item in modes) == matched
         sillimanite = next(phase for phase in modes if phase["observed_flag"] == "Sil")
         assert not sillimanite["above_threshold"] and sillimanite["observed_mode"] is None
+
+    for control in book["additional_sensitivities"]:
+        key, proposed = control["input"], control["proposed"]
+        tested = cli("preview", source, "--parameter", key, str(proposed))
+        tested_path = save(output / f"{key}-preview.json", tested)
+        change = tested["plan"]["change"]
+        assert change["input"] == key and change["proposed"] == proposed
+        assert isclose(change["baseline"], control["baseline"])
+        revised = cli("execute", source, tested_path, tested["plan_sha256"])
+        expected_setup = deepcopy(original["setup"])
+        expected_setup["experiment"][control["section"]][key] = proposed
+        expected_setup["experiment"]["equilibrium_model"] = original["simulation"]["equilibrium_model"]
+        assert revised["revised_project"]["setup"] == expected_setup
+        assert revised["comparison"]["revised"]["maximum_inventory_residual_kg"] < 1e-12
+        commands.append(("preview_study_run", {"project": original, "parameter": key, "proposed": proposed}, tested))
+        if key == "fe3_fraction":
+            commands.append(("execute_study_run", {"project": original, "plan": tested["plan"],
+                             "approved_plan_sha256": tested["plan_sha256"]}, revised))
+    if legacy_receipt is not None:
+        saved = json.loads(legacy_receipt.read_bytes())
+        assert saved["format"] == "mantlume-study-receipt/1"
+        assert saved["plan"]["format"] == "mantlume-study-plan/1"
+        assert cli("replay", legacy_receipt) == saved
+        commands.append(("replay_study_run", {"receipt": saved}, saved))
 
     negatives = {}
     changed_observation = deepcopy(fossils)
@@ -177,6 +233,7 @@ def verify(binary, source, output):
         assert {name for name, *_ in commands} <= {tool["name"] for tool in inventory["result"]["tools"]}
         for answer, (name, _, expected) in zip(results, commands, strict=True):
             assert answer["result"].get("structuredContent") == expected, (protocol, name)
+            assert json.loads(answer["result"]["content"][0]["text"]) == expected, (protocol, name)
     path = save(output / "study-verification.json", {
         "format": "mantlume-study-workspace-verification/1",
         "binary_sha256": sha256(binary.read_bytes()).hexdigest(),
@@ -184,6 +241,9 @@ def verify(binary, source, output):
         "preview_sha256": approval,
         "dorset_collection": collection["id"],
         "balfour_record": b["id"],
+        "dorset_correlation": correlation,
+        "balfour_conductive_profile": conductive,
+        "replayed_legacy_receipt": legacy_receipt is not None,
         "buchan_comparison": seen,
         "protocols": PROTOCOLS,
         "matched_calls_per_protocol": len(commands),
@@ -197,5 +257,6 @@ if __name__ == "__main__":
     args.add_argument("binary", type=Path)
     args.add_argument("buchan_project", type=Path)
     args.add_argument("new_output_directory", type=Path)
+    args.add_argument("--legacy-receipt", type=Path, help="A prior alpha's approved Mantlume Study receipt")
     a = args.parse_args()
-    verify(a.binary.resolve(), a.buchan_project.resolve(), a.new_output_directory.resolve())
+    verify(a.binary.resolve(), a.buchan_project.resolve(), a.new_output_directory.resolve(), a.legacy_receipt)
