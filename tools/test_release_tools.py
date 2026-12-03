@@ -25,6 +25,7 @@ from calibrate_georoc_emulator import combine as emulator_combine
 from prepare_ihfc_control import SHEET, WORKBOOK, extract_rows
 from prepare_metabasite_equilibria import custom_axes, grid_axes, grid_nodes
 from setup_reference_data import main as setup_reference_data
+from verify_research_release import verify_round3_offline
 
 
 class PackageTests(unittest.TestCase):
@@ -262,3 +263,53 @@ class EmulatorV2CalibrationTest(unittest.TestCase):
                 row["input"][-1] = 0.22
         with self.assertRaisesRegex(ValueError, "repeats a bulk assay"):
             emulator_combine(dataset, dup_supp)
+
+
+class ReleaseVerifierOfflineTest(unittest.TestCase):
+    def test_round3_offline_verifier_cleans_temp_workspace_and_checks_bundle_verify(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake_bin = Path(td) / "palikoi"
+            fake_bin.write_text("", encoding="utf-8")
+
+            def fake_check_output(cmd, **kwargs):
+                args = [str(c) for c in cmd]
+                if "--version" in args:
+                    return "Palikoi 0.9.0-alpha.8\n"
+                if args[1:3] == ["bundle", "verify"]:
+                    return json.dumps({"format": "palikoi-bundle-verification/1", "status": "verified"})
+                raise AssertionError(f"unexpected check_output: {args}")
+
+            def fake_run(cmd, **kwargs):
+                args = [str(c) for c in cmd]
+                if args[1:3] == ["study", "export-paper"]:
+                    Path(args[-1]).write_text(json.dumps({"format": "palikoi-analysis-evidence/1"}), encoding="utf-8")
+                    return subprocess.CompletedProcess(args, 0)
+                if args[1:3] == ["project", "export-viewer"]:
+                    Path(args[-1]).write_text("<html>Content-Security-Policy palikoi-implicit-3d/1</html>", encoding="utf-8")
+                    return subprocess.CompletedProcess(args, 0)
+                if args[1:3] == ["bundle", "verify"]:
+                    return subprocess.CompletedProcess(
+                        args, 1, stdout=json.dumps({"format": "palikoi-bundle-verification/1", "status": "failed"}), stderr=""
+                    )
+                fmt_map = {
+                    ("ingest", "coordinates"): "palikoi-coordinate-conversion/1",
+                    ("uq", "nested"): "palikoi-nested-sampling/1",
+                    ("structural", "fabric"): "palikoi-structural-fabric/1",
+                    ("isotopes", "isochron"): "palikoi-york-isochron/1",
+                    ("seismology", "moment-tensor"): "palikoi-moment-tensor/1",
+                    ("aqueous", "flow-2d"): "palikoi-groundwater-flow-2d/1",
+                    ("section", "implicit-3d"): "palikoi-implicit-3d/1",
+                    ("research", "audit-consistency"): "palikoi-consistency-audit/1",
+                }
+                fmt = fmt_map[(args[1], args[2])]
+                Path(args[-1]).write_text(json.dumps({"format": fmt, "result": {}}), encoding="utf-8")
+                return subprocess.CompletedProcess(args, 0)
+
+            import subprocess
+            with (
+                patch("verify_research_release.subprocess.check_output", side_effect=fake_check_output),
+                patch("verify_research_release.subprocess.run", side_effect=fake_run),
+            ):
+                report = verify_round3_offline(fake_bin)
+            self.assertEqual(report["status"], "verified")
+            self.assertTrue(report["tamper_rejected"])

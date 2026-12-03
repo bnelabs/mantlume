@@ -88,6 +88,8 @@ The read-only research tools also expose `run_garnet_diffusion_geospeedometry`, 
 | `build_implicit_model_3d` | Build 3D Hermite cokriged potential-field geological models with faults and Marching Tetrahedra JSON/OBJ/glTF isosurfaces (`model_svg`) |
 | `slice_implicit_model_3d` | Extract oblique 2D cross-section horizons and `interpreted_units` polygons from a 3D implicit model (`slice_svg`) |
 | `run_geostatistics_3d` | Run 3D directional variography, ordinary/block kriging, and deterministic seeded SGS (`P10`/`P50`/`P90`, exceedance probabilities, `krige3d_svg`) |
+| `audit_study_consistency` | Audit cross-disciplinary physical consistency across P–T, thermochronology, gravity/restoration, paleomag/APWP, isotopes, faults/seismicity, geochronology, thermal, geodesy, and QA (`palikoi-consistency-audit/1`) |
+| `verify_saved_bundle` | Verify SHA-256 digests and offline deterministic replay of saved receipts, evidence JSONs, or paper/pack directories (`palikoi-bundle-verification/1`) |
 
 The server negotiates protocol versions 2025-03-26, 2025-06-18 and 2025-11-25. On all three versions, successful tool calls return the complete result in `structuredContent` and as serialized JSON in `content[0].text`, even for large results. The June and November versions advertise an object `outputSchema` for each tool. Versioned scientific documents carry their own format and model identifiers inside that object. Failed tool calls return diagnostic text and set `isError`. The server caps each request at 64 MiB and resumes at the next line after a malformed or oversized message. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 

@@ -96,12 +96,22 @@ fn output_schema(name: &str) -> Value {
         | "analyze_paleomag_directions"
         | "build_implicit_model_3d"
         | "slice_implicit_model_3d"
-        | "run_geostatistics_3d" => &[
+        | "run_geostatistics_3d"
+        | "audit_study_consistency" => &[
             ("format", "string"),
             ("app_version", "string"),
             ("request", "object"),
             ("request_sha256", "string"),
             ("result", "object"),
+        ],
+        "verify_saved_bundle" => &[
+            ("format", "string"),
+            ("status", "string"),
+            ("files_checked", "integer"),
+            ("digests_verified", "integer"),
+            ("replays_verified", "integer"),
+            ("failures", "array"),
+            ("report_sha256", "string"),
         ],
         "audit_data_quality" => &[
             ("format", "string"),
@@ -945,6 +955,19 @@ fn tool_list(protocol: &str) -> Value {
             ),
         ),
         tool(
+            "verify_saved_bundle",
+            "Verify SHA-256 digests and offline deterministic replay of a saved Palikoi receipt, paper evidence, or bundle directory.",
+            required_schema(
+                [
+                    path(),
+                    ("pack_paths", Value::object([
+                        ("type", "array".into()), ("items", Value::object([("type", "string".into())])),
+                    ])),
+                ],
+                &["path"],
+            ),
+        ),
+        tool(
             "extract_external_data",
             "Delegate MiniSEED, SAC, SEG-Y, NetCDF-4/HDF5, Parquet, DuckDB, SQL, XLSX, SQLite, GeoPackage, Shapefile, PostgreSQL or multi-band/projected GeoTIFF extraction to palikoi-ingest.",
             required_schema(
@@ -1358,6 +1381,30 @@ fn invoke(atlas: &mut Atlas, name: &str, args: &Value) -> Result<Value, String> 
         return workflow.run(request, &installed);
     }
     match name {
+        "verify_saved_bundle" => {
+            experiment::fields(
+                args,
+                "bundle verification arguments",
+                &["path", "pack_paths"],
+            )?;
+            let path = std::path::Path::new(experiment::label(args, "path")?);
+            let supplied;
+            let packs = if let Some(paths) = args.get("pack_paths") {
+                let paths = experiment::list(paths, "bundle verification packs", 0, 48)?
+                    .iter()
+                    .map(|p| {
+                        p.text()
+                            .map(PathBuf::from)
+                            .ok_or("Choose atlas pack paths.")
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                supplied = packs::open_manifests(&paths)?;
+                supplied.iter().collect::<Vec<_>>()
+            } else {
+                atlas.load().ok().unwrap_or(&[]).iter().collect::<Vec<_>>()
+            };
+            crate::project::bundle_verify::verify(path, &packs)
+        }
         "audit_data_quality" => {
             experiment::fields(
                 args,

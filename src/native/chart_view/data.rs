@@ -1078,6 +1078,41 @@ pub(super) fn from_receipt(receipt: &Value) -> Result<Vec<Chart>, String> {
             }
             charts.push(chart);
         }
+        crate::research::consistency::FORMAT => {
+            let mut chart = Chart::new(
+                "Cross-disciplinary consistency |z| separation",
+                "Evaluated pair index",
+                "|z| separation (sigma)",
+                "index",
+            );
+            let mut items = Vec::new();
+            for row in rows(result, "verified_agreements")
+                .iter()
+                .chain(rows(result, "quantitative_tensions").iter())
+            {
+                if let (Some(id), Some(z)) = (
+                    row.get("id").and_then(Value::text),
+                    row.get("abs_z_score").and_then(Value::number),
+                ) {
+                    items.push((id.to_owned(), z));
+                }
+            }
+            chart.push(
+                "|z| (sigma)",
+                items
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (id, z))| Sample {
+                        x: i as f64 + 1.0,
+                        y: z,
+                        error: Some(2.0),
+                        id,
+                    })
+                    .collect(),
+                false,
+            );
+            charts.push(chart);
+        }
         _ => return Err("The saved evidence has no interactive chart template.".into()),
     }
     charts.retain(|chart| !chart.series.is_empty());

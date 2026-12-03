@@ -149,6 +149,138 @@ fn cite(records: &[Reference], key: &str, locator: &str) -> String {
     }
 }
 
+fn clean_cell(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.replace(['\t', '\n', '\r'], " "),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        Value::Null => "—".into(),
+        Value::Array(arr) => arr
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(" / ")
+            .replace(['\t', '\n', '\r'], " "),
+        Value::Object(_) => "—".into(),
+    }
+}
+
+fn consistency_blocks(audit: &Value) -> Vec<Block> {
+    let result = audit.get("result").unwrap_or(audit);
+    let status = result["overall_status"].as_str().unwrap_or("unknown");
+    let agreements = result["verified_agreements"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let tensions = result["quantitative_tensions"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let steps = result["ranked_falsifiable_next_steps"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    let mut prose = format!(
+        "The cross-disciplinary consistency audit status is {status}, evaluating {} verified agreement(s) and {} open quantitative tension(s).",
+        agreements.len(),
+        tensions.len(),
+    );
+    if !tensions.is_empty() {
+        let ids: Vec<String> = tensions
+            .iter()
+            .filter_map(|t| {
+                let id = t["id"].as_str()?;
+                let z = t["abs_z_score"].as_f64()?;
+                let sev = t["severity"].as_str().unwrap_or("open");
+                Some(format!("{id} ({sev} tension, {z:.2} σ discrepancy)"))
+            })
+            .collect();
+        if !ids.is_empty() {
+            prose.push_str(" Unresolved cross-disciplinary discrepancies remain in tension: ");
+            prose.push_str(&ids.join("; "));
+            prose.push('.');
+        }
+    }
+
+    let mut blocks = vec![Block::section(
+        "Cross-Disciplinary Consistency & Open Tensions",
+        prose,
+    )];
+
+    if !agreements.is_empty() {
+        let mut rows = vec!["Check\tDomains\tObserved\tExpected\tUnit\t|z| (σ)".to_owned()];
+        for row in agreements.iter().take(64) {
+            rows.push(format!(
+                "{}\t{}\t{}\t{}\t{}\t{:.2}",
+                clean_cell(&row["id"]),
+                clean_cell(&row["domains"]),
+                clean_cell(&row["observed_value"]),
+                clean_cell(&row["expected_value"]),
+                clean_cell(&row["unit"]),
+                row["abs_z_score"].as_f64().unwrap_or(0.0),
+            ));
+        }
+        blocks.push(Block::new(
+            "custom_table",
+            "Cross-disciplinary verified agreements",
+            rows.join("\n"),
+            "",
+        ));
+    }
+
+    if !tensions.is_empty() {
+        let mut rows = vec![
+            "Check\tDomains\tSeverity\tObserved\tExpected\tResidual\tUnit\t|z| (σ)".to_owned(),
+        ];
+        for row in tensions.iter().take(64) {
+            rows.push(format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.2}",
+                clean_cell(&row["id"]),
+                clean_cell(&row["domains"]),
+                clean_cell(&row["severity"]),
+                clean_cell(&row["observed_value"]),
+                clean_cell(&row["expected_value"]),
+                clean_cell(&row["residual"]),
+                clean_cell(&row["unit"]),
+                row["abs_z_score"].as_f64().unwrap_or(0.0),
+            ));
+        }
+        blocks.push(Block::new(
+            "custom_table",
+            "Cross-disciplinary quantitative tensions",
+            rows.join("\n"),
+            "",
+        ));
+    }
+
+    if !steps.is_empty() {
+        let mut rows = vec![
+            "Rank\tTension\tPriority (σ)\tRecommended test\tPalikoi workflow\tFalsification criterion"
+                .to_owned(),
+        ];
+        for row in steps.iter().take(64) {
+            rows.push(format!(
+                "{}\t{}\t{:.2}\t{}\t{}\t{}",
+                clean_cell(&row["rank"]),
+                clean_cell(&row["tension_id"]),
+                row["priority_sigma"].as_f64().unwrap_or(0.0),
+                clean_cell(&row["recommended_test"]),
+                clean_cell(&row["palikoi_workflow"]),
+                clean_cell(&row["falsification_criterion"]),
+            ));
+        }
+        blocks.push(Block::new(
+            "custom_table",
+            "Ranked falsifiable next steps",
+            rows.join("\n"),
+            "",
+        ));
+    }
+
+    blocks
+}
+
 pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> {
     if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
         return analysis_template(evidence, options);
@@ -357,6 +489,9 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
     blocks.extend(table_block("results"));
     blocks.extend(table_block("hypothesis-comparison"));
     blocks.extend(table_block("hypothesis-inference"));
+    if !evidence["consistency_audit"].is_null() {
+        blocks.extend(consistency_blocks(&evidence["consistency_audit"]));
+    }
     for (index, (title, caption)) in figures::outline(evidence)?.into_iter().enumerate() {
         let is_assay = title == "Measured sample composition";
         blocks.push(Block::new(
@@ -433,6 +568,15 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
         });
     let title = if iodp {
         "Illustrative Miocene backstripping at IODP Hole M0027A".to_owned()
+    } else if format == "palikoi-consistency-audit/1" {
+        let status = result["overall_status"].as_str().unwrap_or("unknown");
+        let n_agree = result["verified_agreements"].as_array().map_or(0, Vec::len);
+        let n_tens = result["quantitative_tensions"]
+            .as_array()
+            .map_or(0, Vec::len);
+        format!(
+            "The cross-disciplinary consistency audit returned status {status} with {n_agree} verified agreement(s) and {n_tens} open quantitative tension(s)."
+        )
     } else if format == "geochronology-weighted-mean/v1" {
         "Weighted mean of analytical ages".to_owned()
     } else {
@@ -468,6 +612,15 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
             "Calculated Airy tectonic subsidence spans {low:.1}–{high:.1} m across {} archived frames.",
             values.len()
         )
+    } else if format == "palikoi-consistency-audit/1" {
+        let status = result["overall_status"].as_str().unwrap_or("unknown");
+        let n_agree = result["verified_agreements"].as_array().map_or(0, Vec::len);
+        let n_tens = result["quantitative_tensions"]
+            .as_array()
+            .map_or(0, Vec::len);
+        format!(
+            "The cross-disciplinary consistency audit returned status {status} with {n_agree} verified agreement(s) and {n_tens} open quantitative tension(s)."
+        )
     } else if format == "geochronology-weighted-mean/v1" {
         format!(
             "The included analyses give a weighted age of {:.2} ± {:.2} Ma at 2σ (expanded uncertainty). The MSWD is {:.2} across {} included measurements.",
@@ -481,11 +634,13 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
     };
     let mut blocks = vec![
         Block::section("Abstract", if iodp {
-            "We backstrip an illustrative Miocene column at IODP Hole M0027A and report how the prescribed paleowater and sediment loads shape the Airy subsidence record."
+            "We backstrip an illustrative Miocene column at IODP Hole M0027A and report how the prescribed paleowater and sediment loads shape the Airy subsidence record.".to_string()
+        } else if format == "palikoi-consistency-audit/1" {
+            findings.clone()
         } else if format == "geochronology-weighted-mean/v1" {
-            "We combine the archived analytical ages using their stated uncertainties and assess the dispersion of the included measurements."
+            "We combine the archived analytical ages using their stated uncertainties and assess the dispersion of the included measurements.".to_string()
         } else {
-            method
+            method.to_string()
         }),
         Block::section("Research question", options.question.as_deref().unwrap_or(if iodp {
             "How much Airy subsidence is implied by the prescribed shallow-shelf column and paleowater history?"
@@ -627,6 +782,11 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
     }
     for (index, (title, caption)) in figures::outline(evidence)?.into_iter().enumerate() {
         blocks.push(Block::new("figure", title, caption, index.to_string()));
+    }
+    if format == "palikoi-consistency-audit/1" {
+        blocks.extend(consistency_blocks(&evidence["analysis"]));
+    } else if !evidence["consistency_audit"].is_null() {
+        blocks.extend(consistency_blocks(&evidence["consistency_audit"]));
     }
     blocks.push(Block::section("Discussion", if iodp {
         "The backstripped history depends on the prescribed paleowater depth, assumed ages where direct control is absent, zero eustatic correction and the lumped shallow section. The model treats composite depth as approximate depth below seafloor."

@@ -62,16 +62,26 @@ jobs:
         run: python -B tools/check_markdown_links.py
 
   paper:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
       - name: Set Cargo scratch directory
-        run: printf 'CARGO_TARGET_DIR=%s/palikoi-paper\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+        run: |
+          scratch="$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then scratch=$(cygpath -m "$scratch"); fi
+          printf 'CARGO_TARGET_DIR=%s/palikoi-paper\n' "$scratch" >> "$GITHUB_ENV"
       - name: Install Rust and quality tools
         run: rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt --component clippy
       - name: Check formatting for the Paper crate
@@ -81,6 +91,7 @@ jobs:
       - name: Run Clippy for the Paper crate
         run: cargo +"$RUST_VERSION" clippy --manifest-path tools/palikoi-paper/Cargo.toml --all-targets --locked --offline -- -D warnings
       - name: Compile the AppKit manuscript editor
+        if: runner.os == 'macOS'
         run: |
           xcrun swiftc -swift-version 5 -parse-as-library -framework AppKit \
             tools/palikoi-paper/macos/Editor.swift -o "$RUNNER_TEMP/palikoi-paper-editor"

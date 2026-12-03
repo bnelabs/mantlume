@@ -1,5 +1,6 @@
 //! Formation, assay and simulation provenance for a restorable offline project.
 
+pub(crate) mod bundle_verify;
 pub(crate) mod paper_evidence;
 pub(crate) mod study;
 pub(crate) mod transect_csv;

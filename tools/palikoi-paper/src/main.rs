@@ -85,6 +85,8 @@ impl<'a> Evidence<'a> {
                 analysis: &'a RawValue,
                 #[serde(borrow, default)]
                 geological_history: Option<&'a RawValue>,
+                #[serde(borrow, default)]
+                consistency_audit: Option<&'a RawValue>,
             }
             let input: Analysis = serde_json::from_slice(bytes)?;
             let primary_bytes = input.analysis.get();
@@ -96,6 +98,11 @@ impl<'a> Evidence<'a> {
                 && text(&json, "/geological_history_sha256")? != digest(history.get().as_bytes())
             {
                 return Err("The geological history differs from its evidence digest.".into());
+            }
+            if let Some(audit) = input.consistency_audit
+                && text(&json, "/consistency_audit_sha256")? != digest(audit.get().as_bytes())
+            {
+                return Err("The consistency audit differs from its evidence digest.".into());
             }
             for figure in array(&json, "/figures")? {
                 if text(figure, "/svg_sha256")? != digest(text(figure, "/svg")?.as_bytes()) {
@@ -116,6 +123,8 @@ impl<'a> Evidence<'a> {
             study_area: Option<&'a RawValue>,
             #[serde(borrow, default)]
             hypothesis_comparison: Option<&'a RawValue>,
+            #[serde(borrow, default)]
+            consistency_audit: Option<&'a RawValue>,
         }
         let project: Project = serde_json::from_slice(bytes)?;
         let project_bytes = project.project.get();
@@ -142,6 +151,11 @@ impl<'a> Evidence<'a> {
                     != digest(comparison.get().as_bytes()))
         {
             return Err("The hypothesis comparison differs from its evidence digest.".into());
+        }
+        if let Some(audit) = project.consistency_audit
+            && text(&json, "/consistency_audit_sha256")? != digest(audit.get().as_bytes())
+        {
+            return Err("The consistency audit differs from its evidence digest.".into());
         }
         Ok(Self {
             json,
@@ -222,6 +236,7 @@ impl Bundle {
             "pinned_project_canonical_sha256": evidence["pinned_project_canonical_sha256"],
             "analysis_sha256": evidence["analysis_sha256"],
             "study_area_sha256": evidence["study_area_sha256"],
+            "consistency_audit_sha256": evidence["consistency_audit_sha256"],
             "pack_pins": evidence["project"]["pack_pins"],
             "citation_style": style.name(),
             "ai_draft": ai,

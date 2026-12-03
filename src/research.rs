@@ -1,6 +1,7 @@
 //! Dispatch for explicit-input, read-only scientific calculations.
 
 mod calibration;
+pub(crate) mod consistency;
 mod diagnose;
 
 use crate::{
@@ -86,6 +87,35 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
             ("delta_log_f_o2", "number"),
         ],
         calculate: Calculation::PackBound(calibration::run, calibration::needs_packs),
+    },
+    Workflow {
+        command: "research",
+        action: "audit-consistency",
+        tool: "audit_study_consistency",
+        format: consistency::FORMAT,
+        description: "Audit cross-disciplinary consistency across P–T, thermochronology, gravity/restoration, paleomagnetism/APWP, isotopes, structural/seismicity, geochronology, thermal, geodesy, and QA receipts, ranking falsifiable next steps.",
+        required: &[("source", "string")],
+        optional: &[
+            ("study_id", "string"),
+            ("z_moderate_threshold", "number"),
+            ("z_major_threshold", "number"),
+            ("qa_report", "object"),
+            ("geological_map", "object"),
+            ("geochronology", "object"),
+            ("thermochronology", "object"),
+            ("pt_history", "object"),
+            ("paleomagnetism", "object"),
+            ("plate_reconstruction", "object"),
+            ("section_restoration", "object"),
+            ("gravity", "object"),
+            ("thermal", "object"),
+            ("isotopes", "object"),
+            ("structural", "object"),
+            ("seismicity", "object"),
+            ("geodesy", "object"),
+            ("receipts", "array"),
+        ],
+        calculate: Calculation::Local(consistency::run),
     },
     Workflow {
         command: "study",

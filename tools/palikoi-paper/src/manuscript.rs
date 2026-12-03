@@ -835,4 +835,113 @@ mod tests {
             r"\textsuperscript{2}\textsuperscript{0}\textsuperscript{6}Pb and H\textsubscript{2}O in \textquoteleft{}\ensuremath{\Delta}\ensuremath{\sigma}\textquoteright{}"
         );
     }
+
+    #[test]
+    fn exports_consistency_manuscript_with_orcid_credit_and_all_citation_styles() {
+        let evidence = json!({
+            "format": crate::ANALYSIS_FORMAT,
+            "generator": "Palikoi test",
+            "analysis_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "summary": "Cross-disciplinary consistency audit",
+            "method_description": "The audit quantifies cross-disciplinary sigma separation.",
+            "references": [
+                {
+                    "key": "methods",
+                    "citation": "Palikoi methods",
+                    "url": "https://github.com/bnelabs/palikoi/blob/main/docs/wiki/Methods.md"
+                }
+            ],
+            "analysis": {
+                "format": "palikoi-consistency-audit/1",
+                "result": {
+                    "overall_status": "major_tensions",
+                    "verified_agreements": [
+                        {
+                            "id": "qa-blockers-vs-models",
+                            "domains": ["qa_report", "modeling_inputs"],
+                            "observed_value": 0.0,
+                            "expected_value": 0.0,
+                            "unit": "count",
+                            "abs_z_score": 0.0
+                        }
+                    ],
+                    "quantitative_tensions": [
+                        {
+                            "id": "isotopes-vs-dry-petrology",
+                            "domains": ["isotopes", "pt_history"],
+                            "severity": "major",
+                            "observed_value": -6.5,
+                            "expected_value": 0.0,
+                            "residual": -6.5,
+                            "unit": "‰",
+                            "abs_z_score": 14.2
+                        }
+                    ],
+                    "ranked_falsifiable_next_steps": [
+                        {
+                            "rank": 1,
+                            "tension_id": "isotopes-vs-dry-petrology",
+                            "priority_sigma": 14.2,
+                            "recommended_test": "Couple Taylor water-rock trajectory with hydrous phase equilibria",
+                            "palikoi_workflow": "palikoi isotopes stable",
+                            "falsification_criterion": "Falsify dry closure if shift exceeds protolith scatter."
+                        }
+                    ],
+                    "consistency_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 180\" width=\"720\" height=\"180\"><rect width=\"720\" height=\"180\" fill=\"#ffffff\"/><rect x=\"240\" y=\"62\" width=\"120\" height=\"20\" fill=\"#b34926\"/></svg>"
+                }
+            }
+        });
+        for style in [
+            references::Style::Harvard,
+            references::Style::Agu,
+            references::Style::Gsa,
+            references::Style::Nature,
+            references::Style::Elsevier,
+        ] {
+            let options = crate::Options {
+                citation_style: Some(style),
+                ..crate::Options::default()
+            };
+            let mut layout = crate::layout::template(&evidence, &options)
+                .unwrap()
+                .manuscript;
+            layout.authors = vec![crate::layout::Contributor {
+                name: "Ada Lovelace".into(),
+                affiliations: vec!["Palikoi Earth Lab".into()],
+                orcid: Some("https://orcid.org/0000-0001-5109-3700".into()),
+                credit_roles: vec!["Conceptualization".into(), "Formal analysis".into()],
+            }];
+            let dir = std::env::temp_dir().join(format!(
+                "palikoi-paper-ms-{:?}-{}",
+                style,
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            let mut bundle = Bundle::new(dir.clone()).unwrap();
+            let figs = crate::figures::export(&evidence, &mut bundle).unwrap();
+            let prose_text = write(
+                &evidence,
+                &mut layout,
+                &dir,
+                &figs,
+                Output::Both,
+                &mut bundle,
+            )
+            .unwrap();
+            let prose_check = crate::verify_prose::manuscript(&evidence, &layout).unwrap();
+            assert_eq!(
+                prose_check["status"], "checks-passed",
+                "warnings for {style:?}: {prose_check}"
+            );
+            assert!(prose_text.contains("Cross-Disciplinary Consistency & Open Tensions"));
+            assert!(prose_text.contains("CRediT author contributions"));
+            assert!(dir.join("paper.docx").is_file());
+            assert!(dir.join("paper.pdf").is_file());
+            assert!(dir.join("references.bib").is_file());
+            assert!(dir.join("references.ris").is_file());
+            assert!(dir.join("references.csl.json").is_file());
+            drop(bundle);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 }

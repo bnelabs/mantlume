@@ -27,6 +27,7 @@ Palikoi is an offline geoscience workbench. It brings source maps, observations 
 | [Scenario Experiments](Scenario-Experiments.md) | Compare temperatures and shallow displacement with manual or MCP inputs |
 | [Research Workflows](Research-Workflows.md) | Design comparative, field and planetary studies |
 | [Research papers](Research-Papers.md) | Export editable papers, scientific figures and a replay supplement |
+| [Consistency audit and release verification](Consistency-Audit-and-Release.md) | Cross-disciplinary audit, composite manuscript synthesis, and `bundle verify` |
 | [Agent Integration](Agent-Integration.md) | Connect the CLI and compatible MCP clients |
 | [Compatibility](Compatibility.md) | Check supported records and reproduce release verification |
 | [Downloads and first launch](Downloads.md) | Check verified builds, the proposed platform matrix, and first-launch steps |

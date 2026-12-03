@@ -33,6 +33,9 @@ Palikoi — offline geoscience workbench
   palikoi qa export-paper INPUT [PACK...] [--out EVIDENCE.json]
   palikoi research diagnose INPUT.json      Diagnose a published capsule or field control
   palikoi research calibrate INPUT.json     Attribute water, redox buffer, bulk domain, and minor-oxide residuals
+  palikoi research audit-consistency INPUT.json [RESULT.json]
+                                            Audit cross-disciplinary agreements, sigma-tensions, and falsifiable next steps
+  palikoi bundle verify PATH [PACK...]      Verify cold-host SHA-256 digests and replay saved bundles offline
   palikoi compositional analyze INPUT.json  Compute log-ratio transforms, simplex algebra or PCA
   palikoi section build INPUT.json          Assemble a pinned geological transect
   palikoi section gravity INPUT.json        Calculate Talwani polygon gravity
@@ -354,6 +357,23 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
         Some("sources") if arguments.len() == 1 => println!("{}", agent::sources().encode()),
         Some("geochron") => run_geochron(arguments)?,
         Some("ingest") => run_ingest(arguments)?,
+        Some("bundle") if arguments.len() >= 3 && arguments[1].to_str() == Some("verify") => {
+            let locations = arguments[3..]
+                .iter()
+                .map(std::path::PathBuf::from)
+                .collect::<Vec<_>>();
+            let packs = if locations.is_empty() {
+                open_registered_packs().unwrap_or_default()
+            } else {
+                packs::open_manifests(&locations)?
+            };
+            let refs = packs.iter().collect::<Vec<_>>();
+            let report = project::bundle_verify::verify(Path::new(&arguments[2]), &refs)?;
+            println!("{}", report.encode());
+            if report.get("status").and_then(json::Value::text) != Some("verified") {
+                return Err("Bundle verification failed.".into());
+            }
+        }
         Some("qa")
             if arguments.len() >= 3
                 && matches!(arguments[1].to_str(), Some("check" | "export-paper")) =>
@@ -855,59 +875,84 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
         }
         Some("study") => {
             use project::study;
-            let registered = open_registered_packs()?;
-            let installed: Vec<_> = registered.iter().collect();
+            let packs_for_saved = |saved: &json::Value| -> Result<Vec<packs::Pack>, String> {
+                if crate::research::saved_needs_packs(saved) == Some(false) {
+                    Ok(Vec::new())
+                } else {
+                    open_registered_packs()
+                }
+            };
             let (value, output) = match (
                 arguments.get(1).and_then(|arg| arg.to_str()),
                 arguments.len(),
             ) {
-                (Some("read"), 3 | 4) => (
-                    study::read(
-                        &experiment::read_request(Path::new(&arguments[2]))?,
-                        &installed,
-                    )?,
-                    arguments.get(3),
-                ),
-                (Some("preview"), 4 | 5) => (
-                    study::approval_preview_for(
-                        &project::read(Path::new(&arguments[2]))?,
-                        options
-                            .value("--parameter")
-                            .map_or(Ok("h2o_g_per_100g_dry"), |value| {
-                                value.to_str().ok_or("Enter a Study parameter key.")
-                            })?,
-                        arguments[3]
-                            .to_str()
-                            .ok_or("Enter the proposed parameter value.")?
-                            .parse()?,
-                        &installed,
-                    )?,
-                    arguments.get(4),
-                ),
-                (Some("preview-suite"), 4 | 5) => (
-                    study::preview_suite(
-                        &project::read(Path::new(&arguments[2]))?,
-                        &project::read(Path::new(&arguments[3]))?,
-                        &installed,
-                    )?,
-                    arguments.get(4),
-                ),
-                (Some("analyze"), 4 | 5) => (
-                    study::analyze(
-                        &project::read(Path::new(&arguments[2]))?,
-                        &project::read(Path::new(&arguments[3]))?,
-                        &installed,
-                    )?,
-                    arguments.get(4),
-                ),
-                (Some("cooling-ages"), 4 | 5) => (
-                    study::orogenic(
-                        &project::read(Path::new(&arguments[2]))?,
-                        &project::read(Path::new(&arguments[3]))?,
-                        &installed,
-                    )?,
-                    arguments.get(4),
-                ),
+                (Some("read"), 3 | 4) => {
+                    let registered = open_registered_packs()?;
+                    let installed: Vec<_> = registered.iter().collect();
+                    (
+                        study::read(
+                            &experiment::read_request(Path::new(&arguments[2]))?,
+                            &installed,
+                        )?,
+                        arguments.get(3),
+                    )
+                }
+                (Some("preview"), 4 | 5) => {
+                    let registered = open_registered_packs()?;
+                    let installed: Vec<_> = registered.iter().collect();
+                    (
+                        study::approval_preview_for(
+                            &project::read(Path::new(&arguments[2]))?,
+                            options
+                                .value("--parameter")
+                                .map_or(Ok("h2o_g_per_100g_dry"), |value| {
+                                    value.to_str().ok_or("Enter a Study parameter key.")
+                                })?,
+                            arguments[3]
+                                .to_str()
+                                .ok_or("Enter the proposed parameter value.")?
+                                .parse()?,
+                            &installed,
+                        )?,
+                        arguments.get(4),
+                    )
+                }
+                (Some("preview-suite"), 4 | 5) => {
+                    let registered = open_registered_packs()?;
+                    let installed: Vec<_> = registered.iter().collect();
+                    (
+                        study::preview_suite(
+                            &project::read(Path::new(&arguments[2]))?,
+                            &project::read(Path::new(&arguments[3]))?,
+                            &installed,
+                        )?,
+                        arguments.get(4),
+                    )
+                }
+                (Some("analyze"), 4 | 5) => {
+                    let registered = open_registered_packs()?;
+                    let installed: Vec<_> = registered.iter().collect();
+                    (
+                        study::analyze(
+                            &project::read(Path::new(&arguments[2]))?,
+                            &project::read(Path::new(&arguments[3]))?,
+                            &installed,
+                        )?,
+                        arguments.get(4),
+                    )
+                }
+                (Some("cooling-ages"), 4 | 5) => {
+                    let registered = open_registered_packs()?;
+                    let installed: Vec<_> = registered.iter().collect();
+                    (
+                        study::orogenic(
+                            &project::read(Path::new(&arguments[2]))?,
+                            &project::read(Path::new(&arguments[3]))?,
+                            &installed,
+                        )?,
+                        arguments.get(4),
+                    )
+                }
                 (Some("execute"), 5 | 6) => {
                     let project = project::read(Path::new(&arguments[2]))?;
                     let preview = project::read(Path::new(&arguments[3]))?;
@@ -917,6 +962,8 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
                     if experiment::label(&preview, "plan_sha256")? != approved {
                         return Err("The preview file has a different SHA-256.".into());
                     }
+                    let registered = open_registered_packs()?;
+                    let installed: Vec<_> = registered.iter().collect();
                     (
                         study::execute(
                             &project,
@@ -927,12 +974,16 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
                         arguments.get(5),
                     )
                 }
-                (Some("replay"), 3) => (
-                    study::replay(&project::read(Path::new(&arguments[2]))?, &installed)?,
-                    None,
-                ),
+                (Some("replay"), 3) => {
+                    let saved = project::read(Path::new(&arguments[2]))?;
+                    let registered = packs_for_saved(&saved)?;
+                    let installed: Vec<_> = registered.iter().collect();
+                    (study::replay(&saved, &installed)?, None)
+                }
                 (Some("export-paper"), 3 | 4) => {
                     let saved = project::read(Path::new(&arguments[2]))?;
+                    let registered = packs_for_saved(&saved)?;
+                    let installed: Vec<_> = registered.iter().collect();
                     let evidence = if experiment::label(&saved, "format")? == study::COMPARISON {
                         project::paper_evidence::comparison(&saved, &installed)?
                     } else {

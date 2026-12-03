@@ -46,6 +46,28 @@ const UNITS: &[(&str, &str, f64)] = &[
     ("kg", "kg", 1.0),
     ("g", "kg", 0.001),
     ("°", "°", 1.0),
+    ("‰", "‰", 1.0),
+    ("permil", "‰", 1.0),
+    ("m/s", "m/s", 1.0),
+    ("m2/s", "m²/s", 1.0),
+    ("m²/s", "m²/s", 1.0),
+    ("m3/s", "m³/s", 1.0),
+    ("m³/s", "m³/s", 1.0),
+    ("nat", "nat", 1.0),
+    ("nats", "nat", 1.0),
+    ("cm-2", "cm⁻²", 1.0),
+    ("cm⁻²", "cm⁻²", 1.0),
+    ("atoms/g", "atoms/g", 1.0),
+    ("yr-1", "yr⁻¹", 1.0),
+    ("yr⁻¹", "yr⁻¹", 1.0),
+    ("nT", "nT", 1.0),
+    ("km/s", "km/s", 1.0),
+    ("N·m", "N·m", 1.0),
+    ("N*m", "N·m", 1.0),
+    ("mm/yr", "mm/yr", 1.0),
+    ("nstr/yr", "nstr/yr", 1.0),
+    ("σ", "σ", 1.0),
+    ("sigma", "σ", 1.0),
 ];
 
 fn trim_end(text: &str) -> &str {
@@ -89,6 +111,21 @@ fn field_unit(field: &str) -> Option<Unit> {
         ("_g_per_100g_dry", "g/100g_dry"),
         ("_deg", "°"),
         ("_kg", "kg"),
+        ("_permil", "‰"),
+        ("_m_s", "m/s"),
+        ("_m2_s", "m²/s"),
+        ("_m3_s", "m³/s"),
+        ("_nat", "nat"),
+        ("_nt", "nT"),
+        ("_km_s", "km/s"),
+        ("_n_m", "N·m"),
+        ("_mm_yr", "mm/yr"),
+        ("_nstr_yr", "nstr/yr"),
+        ("_atoms_g", "atoms/g"),
+        ("_z_score", "σ"),
+        ("z_score", "σ"),
+        ("priority_sigma", "σ"),
+        ("_sigma_separation", "σ"),
     ];
     terms
         .into_iter()
@@ -171,6 +208,12 @@ impl Facts {
                 {
                     self.discrepancies.insert(id.into());
                 }
+                if field == "quantitative_tensions"
+                    && let Some(id) = fields.get("id").and_then(Value::as_str)
+                {
+                    self.discrepancies.insert(id.into());
+                    self.identifiers.insert(id.to_ascii_lowercase());
+                }
                 for (key, value) in fields {
                     let local = matches!(
                         key.as_str(),
@@ -178,6 +221,12 @@ impl Facts {
                             | "values"
                             | "observed"
                             | "predicted"
+                            | "observed_value"
+                            | "expected_value"
+                            | "residual"
+                            | "observed_sigma"
+                            | "expected_sigma"
+                            | "combined_sigma"
                             | "sigma"
                             | "uncertainty"
                             | "standard_uncertainty"
@@ -328,6 +377,12 @@ fn disputes(draft: &str, id: &str) -> (bool, bool) {
             "unresolved",
             "not reproduce",
             "no agreement",
+            "tension",
+            "conflict",
+            "inconsisten",
+            "unreset",
+            "offset",
+            "exceed",
         ]
         .into_iter()
         .any(|cue| clause.contains(cue));
@@ -344,6 +399,7 @@ pub(crate) fn verify(evidence: &Value, draft: &str) -> Result<Value> {
         "hypothesis_comparison",
         "analysis",
         "quality",
+        "consistency_audit",
     ] {
         let scope = evidence[field]
             .pointer("/request/sample_id")
@@ -467,5 +523,48 @@ mod tests {
                 ["kind"],
             "unacknowledged-disconfirming-observation"
         );
+    }
+
+    #[test]
+    fn audits_round3_units_and_cross_disciplinary_consistency_tensions() {
+        let evidence = json!({
+            "references": [],
+            "analysis": {
+                "format": "palikoi-consistency-audit/1",
+                "result": {
+                    "verified_agreements": [
+                        {"id": "paleomag-vs-plate-model", "observed_value": 32.0, "expected_value": 33.5, "unit": "°", "abs_z_score": 0.35}
+                    ],
+                    "quantitative_tensions": [
+                        {"id": "isotopes-vs-dry-petrology", "observed_value": -6.5, "expected_value": 0.0, "unit": "‰", "abs_z_score": 14.2},
+                        {"id": "geodesy-vs-seismicity", "observed_value": 180.0, "expected_value": 100.0, "unit": "nstr/yr", "abs_z_score": 5.3}
+                    ],
+                    "ranked_falsifiable_next_steps": [
+                        {"rank": 1, "tension_id": "isotopes-vs-dry-petrology", "priority_sigma": 14.2}
+                    ]
+                }
+            }
+        });
+        let ok = verify(
+            &evidence,
+            "The isotopes-vs-dry-petrology record shows -6.5 ‰ and remains an open quantitative tension at 14.2σ. The geodesy-vs-seismicity strain rate of 180.0 nstr/yr (5.3σ) also remains in tension.",
+        )
+        .unwrap();
+        assert_eq!(ok["status"], "checks-passed", "unexpected warnings: {ok}");
+
+        let hiding = verify(
+            &evidence,
+            "The isotopes-vs-dry-petrology test confirms equilibrium and yields -9.1 ‰.",
+        )
+        .unwrap();
+        let kinds: Vec<_> = hiding["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|w| w["kind"].as_str())
+            .collect();
+        assert!(kinds.contains(&"unmatched-quantity-and-unit"));
+        assert!(kinds.contains(&"unacknowledged-disconfirming-observation"));
+        assert!(kinds.contains(&"unmentioned-disconfirming-observation"));
     }
 }

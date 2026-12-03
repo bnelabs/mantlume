@@ -53,6 +53,8 @@ An `isograds` entry declares a reaction, source, reference temperature and press
 
 `palikoi section implicit-3d`, `palikoi section slice`, and `palikoi spatial krige-3d` add 3D Hermite cokriging potential-field modeling with fault discontinuities, Marching Tetrahedra JSON/OBJ/glTF meshes, oblique 2D cross-section polygons (`interpreted_units`), 3D anisotropic variography/block kriging, and deterministic seeded Sequential Gaussian Simulation, paired with an interactive HTML5 workstation viewer (`export-viewer`) and native macOS VoiceOver accessibility audit coverage. [3D implicit modeling and geostatistics](Implicit-3D-and-Geostatistics.md)
 
+`palikoi research audit-consistency` and `palikoi bundle verify` audit cross-disciplinary physical agreements/tensions across all models (`palikoi-consistency-audit/1`) and perform cold-host offline SHA-256 + deterministic replay verification (`palikoi-bundle-verification/1`). [Consistency audit and release verification](Consistency-Audit-and-Release.md)
+
 ## Scientific claim audit
 
 `palikoi study claim-audit INPUT.json` replays an approved comparison between distinct null and alternative hypotheses. A request states the quantitative claim, the minimum standardized squared-error reduction, the maximum standardized residual and the required number of independent evidence streams. Every reserved observation belongs to exactly one declared stream.

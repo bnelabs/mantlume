@@ -9,8 +9,10 @@ import math
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 from statistics import mean
+import tempfile
 
 from local_reference import reference_directory, required_reference
 from validate_16lzwx2 import capsule_report
@@ -372,13 +374,230 @@ def verify(binary, stage, output, portable=None):
     print(f"Verified {candidate} on {platform.system()} {platform.machine()}")
 
 
+def verify_round3_offline(binary=None):
+    """Run an offline cold-host Round 1-3 workflow, viewer, paper-evidence, and bundle-verify check."""
+    with tempfile.TemporaryDirectory(prefix="palikoi-release-verify-") as tmp:
+        root = Path(tmp)
+        target_dir = root / "target"
+        work_dir = root / "work"
+        work_dir.mkdir()
+        env = {
+            **os.environ,
+            "CARGO_TARGET_DIR": str(target_dir),
+            "PALIKOI_ATLAS_PACKS": "",
+            "PALIKOI_REFERENCE_DATA": "",
+        }
+        if binary is None:
+            subprocess.run(
+                ["cargo", "build", "--locked", "--offline"],
+                cwd=ROOT,
+                env=env,
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
+            exe = target_dir / "debug" / ("palikoi.exe" if platform.system() == "Windows" else "palikoi")
+        else:
+            exe = Path(binary).resolve()
+
+        version = subprocess.check_output([exe, "--version"], env=env, text=True).strip()
+        cases = {
+            "coords": (
+                ["ingest", "coordinates"],
+                {
+                    "system": "crs",
+                    "from_epsg": 2154,
+                    "to_epsg": 32631,
+                    "easting_m": 652409.0,
+                    "northing_m": 6862035.0,
+                },
+                "palikoi-coordinate-conversion/1",
+            ),
+            "nested": (
+                ["uq", "nested"],
+                {
+                    "source": "Release check",
+                    "seed": 42,
+                    "live_points": 120,
+                    "evidence_tolerance": 0.05,
+                    "model": {
+                        "kind": "multivariate-gaussian",
+                        "means": [0.0, 0.0],
+                        "sigmas": [0.4, 0.4],
+                        "correlation": 0.0,
+                    },
+                    "parameters": [
+                        {"name": "a", "minimum": -4.0, "maximum": 4.0, "prior": {"kind": "uniform"}},
+                        {"name": "b", "minimum": -4.0, "maximum": 4.0, "prior": {"kind": "uniform"}},
+                    ],
+                },
+                "palikoi-nested-sampling/1",
+            ),
+            "structural": (
+                ["structural", "fabric"],
+                {
+                    "source": "Release check",
+                    "projection": "schmidt",
+                    "hemisphere": "lower",
+                    "planes": [
+                        {"id": "P1", "strike_deg": 45, "dip_deg": 55},
+                        {"id": "P2", "strike_deg": 225, "dip_deg": 35},
+                    ],
+                },
+                "palikoi-structural-fabric/1",
+            ),
+            "york": (
+                ["isotopes", "isochron"],
+                {
+                    "source": "York 2004 release check",
+                    "system": "rb-sr",
+                    "points": [
+                        {"id": "a", "x": 0.2, "y": 0.7062, "x_sigma": 0.01, "y_sigma": 0.0001, "rho": 0.4},
+                        {"id": "b", "x": 1.5, "y": 0.7145, "x_sigma": 0.02, "y_sigma": 0.0001, "rho": 0.5},
+                        {"id": "c", "x": 3.2, "y": 0.7254, "x_sigma": 0.03, "y_sigma": 0.00015, "rho": 0.6},
+                    ],
+                },
+                "palikoi-york-isochron/1",
+            ),
+            "moment_tensor": (
+                ["seismology", "moment-tensor"],
+                {
+                    "source": "Release check",
+                    "convention": "use",
+                    "m_rr": 1.0e17,
+                    "m_tt": -1.0e17,
+                    "m_pp": 0.0,
+                    "m_rt": 0.0,
+                    "m_rp": 0.0,
+                    "m_tp": 0.0,
+                },
+                "palikoi-moment-tensor/1",
+            ),
+            "flow2d": (
+                ["aqueous", "flow-2d"],
+                {
+                    "source": "Release check",
+                    "nx": 6,
+                    "ny": 4,
+                    "dx_m": 10.0,
+                    "dy_m": 10.0,
+                    "hydraulic_conductivity_m_s": 1e-4,
+                    "thickness_m": 10.0,
+                    "boundaries": {
+                        "west": {"kind": "dirichlet", "head_m": 20.0},
+                        "east": {"kind": "dirichlet", "head_m": 12.0},
+                        "south": {"kind": "neumann", "flux_m2_s": 0.0},
+                        "north": {"kind": "neumann", "flux_m2_s": 0.0},
+                    },
+                },
+                "palikoi-groundwater-flow-2d/1",
+            ),
+            "implicit3d": (
+                ["section", "implicit-3d"],
+                {
+                    "source": "Release check",
+                    "bounds": {"x_min_m": 0, "x_max_m": 400, "y_min_m": 0, "y_max_m": 400, "z_min_m": -100, "z_max_m": 200},
+                    "resolution": [5, 5, 5],
+                    "contacts": [
+                        {"id": "C1", "horizon": "Top", "x_m": 50, "y_m": 50, "z_m": 100},
+                        {"id": "C2", "horizon": "Top", "x_m": 350, "y_m": 50, "z_m": 40},
+                        {"id": "C3", "horizon": "Top", "x_m": 50, "y_m": 350, "z_m": 100},
+                        {"id": "C4", "horizon": "Top", "x_m": 350, "y_m": 350, "z_m": 40},
+                    ],
+                    "orientations": [{"id": "O1", "x_m": 200, "y_m": 200, "z_m": 70, "dip_direction_deg": 90, "dip_deg": 11.31}],
+                },
+                "palikoi-implicit-3d/1",
+            ),
+            "consistency": (
+                ["research", "audit-consistency"],
+                {
+                    "source": "Release consistency check",
+                    "pt_history": {"peak_temp_c": 620.0, "peak_temp_sigma_c": 20.0, "peak_pressure_gpa": 0.85, "peak_age_ma": 45.0, "peak_age_sigma_ma": 1.5, "assumed_dry": True, "h2o_wt_percent": 0.02},
+                    "thermochronology": {"chronometer": "AHe", "cooling_age_ma": 120.0, "cooling_age_sigma_ma": 3.0, "closure_temp_c": 70.0, "closure_temp_sigma_c": 10.0, "reset_observed": False},
+                    "isotopes": {"delta18o_shift_permil": -6.5, "delta18o_sigma_permil": 0.4},
+                },
+                "palikoi-consistency-audit/1",
+            ),
+        }
+
+        receipts = {}
+        for name, (cmd, payload, expected_fmt) in cases.items():
+            req_path = work_dir / f"{name}-req.json"
+            out_path = work_dir / f"{name}-receipt.json"
+            req_path.write_text(json.dumps(payload), encoding="utf-8")
+            subprocess.run([exe, *cmd, req_path, out_path], env=env, check=True, stdout=subprocess.DEVNULL)
+            parsed = read_json(out_path)
+            require(parsed["format"] == expected_fmt, f"{name} returned wrong format: {parsed.get('format')}")
+            verified = json.loads(subprocess.check_output([exe, "bundle", "verify", out_path], env=env, text=True))
+            require(verified["status"] == "verified", f"bundle verify failed on {name}: {verified}")
+            receipts[name] = out_path
+
+        evidence_path = work_dir / "consistency-evidence.json"
+        subprocess.run(
+            [exe, "study", "export-paper", receipts["consistency"], evidence_path],
+            env=env,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        verified_ev = json.loads(
+            subprocess.check_output([exe, "bundle", "verify", evidence_path], env=env, text=True)
+        )
+        require(verified_ev["status"] == "verified", f"bundle verify failed on evidence: {verified_ev}")
+
+        viewer_html = work_dir / "viewer.html"
+        subprocess.run(
+            [exe, "project", "export-viewer", receipts["implicit3d"], viewer_html],
+            env=env,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        html_text = viewer_html.read_text(encoding="utf-8")
+        require("Content-Security-Policy" in html_text and "palikoi-implicit-3d/1" in html_text,
+                "Offline viewer output missing expected CSP or embedded implicit3d receipt.")
+
+        # Negative tamper check must fail loudly
+        tampered_path = work_dir / "tampered.json"
+        tampered_path.write_text(
+            receipts["consistency"].read_text(encoding="utf-8").replace("major_tensions", "tampered!!!!!!"),
+            encoding="utf-8",
+        )
+        tamper_proc = subprocess.run(
+            [exe, "bundle", "verify", tampered_path],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        require(tamper_proc.returncode != 0, "Tampered receipt unexpectedly passed bundle verify.")
+        tamper_report = json.loads(tamper_proc.stdout)
+        require(tamper_report["status"] == "failed", "Tampered receipt report did not mark status=failed.")
+
+        report = {
+            "format": "palikoi-round3-offline-verification/1",
+            "candidate": version,
+            "host": {"system": platform.system(), "machine": platform.machine()},
+            "workflows_verified": list(cases.keys()),
+            "evidence_verified": True,
+            "viewer_verified": True,
+            "tamper_rejected": True,
+            "status": "verified",
+        }
+        print(json.dumps(report, indent=2))
+        return report
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path)
-    parser.add_argument("staged_controls", type=Path)
-    parser.add_argument("new_output_directory", type=Path)
+    parser.add_argument("binary", type=Path, nargs="?")
+    parser.add_argument("staged_controls", type=Path, nargs="?")
+    parser.add_argument("new_output_directory", type=Path, nargs="?")
     parser.add_argument("--portable-projects", type=Path,
                         help="Verify v2 Earth project copies and archived planetary projects on this host.")
+    parser.add_argument("--round3-offline", action="store_true",
+                        help="Run cold-host offline Round 1-3 workflow and bundle verification without staged controls.")
     args = parser.parse_args()
-    portable = args.portable_projects.resolve() if args.portable_projects else None
-    verify(args.binary.resolve(), args.staged_controls.resolve(), args.new_output_directory.resolve(), portable)
+    if args.round3_offline or (args.staged_controls is None and args.new_output_directory is None):
+        verify_round3_offline(args.binary)
+    elif args.binary is None or args.staged_controls is None or args.new_output_directory is None:
+        parser.error("Supply either no positional arguments (--round3-offline) or BINARY STAGED_CONTROLS NEW_OUTPUT_DIRECTORY.")
+    else:
+        portable = args.portable_projects.resolve() if args.portable_projects else None
+        verify(args.binary.resolve(), args.staged_controls.resolve(), args.new_output_directory.resolve(), portable)

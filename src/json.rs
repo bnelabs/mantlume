@@ -128,7 +128,11 @@ impl Value {
             Self::Bool(true) => out.push_str("true"),
             Self::Bool(false) => out.push_str("false"),
             Self::Number(x) if x.is_finite() => {
+                let start = out.len();
                 let _ = write!(out, "{x}");
+                if x.abs() > MAX_SAFE_INTEGER as f64 && !out[start..].contains(['.', 'e', 'E']) {
+                    out.push_str(".0");
+                }
             }
             Self::Number(_) => out.push_str("null"),
             Self::ExactInteger(digits) => out.push_str(digits),
@@ -495,5 +499,21 @@ mod tests {
             parse(&format!("{largest}9")).unwrap_err(),
             format!("Line 1, column 1. JSON integer exceeds {MAX_INTEGER_DIGITS} decimal digits.")
         );
+    }
+
+    #[test]
+    fn roundtrips_large_scientific_floats_without_reclassifying_as_exact_integers() {
+        let doc = parse(r#"{"id":18446744073709551615,"m_rr":1.0e17,"m_tt":-1.0e17,"big":1.0e22}"#)
+            .unwrap();
+        let encoded = doc.encode();
+        let reparsed = parse(&encoded).unwrap();
+        assert_eq!(reparsed.get("id").and_then(Value::number), None);
+        assert_eq!(
+            reparsed.get("id").and_then(Value::exact_integer),
+            Some("18446744073709551615")
+        );
+        assert_eq!(reparsed.get("m_rr").and_then(Value::number), Some(1.0e17));
+        assert_eq!(reparsed.get("m_tt").and_then(Value::number), Some(-1.0e17));
+        assert_eq!(reparsed.get("big").and_then(Value::number), Some(1.0e22));
     }
 }

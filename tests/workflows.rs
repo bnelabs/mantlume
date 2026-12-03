@@ -2326,3 +2326,70 @@ fn sprint23_implicit3d_krige3d_and_offline_workstation_viewer() {
 
     mcp.finish();
 }
+
+#[test]
+fn consistency_audit_and_bundle_verification_workflow() {
+    let scratch = Scratch::new();
+    let mut mcp = scratch.mcp();
+
+    let tools_list = mcp.exchange("tools/list", "{}");
+    for tool_name in ["audit_study_consistency", "verify_saved_bundle"] {
+        assert!(
+            tools_list.contains(tool_name),
+            "missing MCP tool schema for {tool_name}"
+        );
+    }
+
+    let req = r#"{
+        "source":"Sprint 24 integration audit",
+        "pt_history":{"peak_temp_c":620,"peak_temp_sigma_c":20,"peak_pressure_gpa":0.85,"peak_age_ma":45,"peak_age_sigma_ma":1.5,"assumed_dry":true,"h2o_wt_percent":0.02},
+        "thermochronology":{"chronometer":"apatite (U-Th)/He","cooling_age_ma":120,"cooling_age_sigma_ma":3,"closure_temp_c":70,"closure_temp_sigma_c":10,"reset_observed":false},
+        "section_restoration":{"is_balanced":false,"max_bed_length_mismatch_fraction":0.14,"crustal_thickness_change_km":10,"crustal_thickness_sigma_km":0.5,"density_contrast_kg_m3":-400},
+        "gravity":{"bouguer_residual_mgal":45,"bouguer_sigma_mgal":5},
+        "isotopes":{"delta18o_shift_permil":-6.5,"delta18o_sigma_permil":0.4}
+    }"#;
+    let audit_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["research", "audit-consistency"],
+        "audit_study_consistency",
+        "request",
+        req,
+    );
+    assert!(audit_cli.contains("palikoi-consistency-audit/1"));
+    assert!(audit_cli.contains("major_tensions"));
+    assert!(audit_cli.contains("ranked_falsifiable_next_steps"));
+    assert!(audit_cli.contains("consistency_svg"));
+
+    fs::write(scratch.0.join("audit-receipt.json"), &audit_cli).unwrap();
+    let evidence = scratch.cli(&["study", "export-paper", "audit-receipt.json"]);
+    assert!(evidence.contains("palikoi-analysis-evidence/1"));
+    fs::write(scratch.0.join("audit-evidence.json"), &evidence).unwrap();
+
+    let verified_receipt = scratch.cli(&["bundle", "verify", "audit-receipt.json"]);
+    assert!(verified_receipt.contains("palikoi-bundle-verification/1"));
+    assert!(verified_receipt.contains(r#""status":"verified""#));
+
+    let verified_evidence = scratch.cli(&["bundle", "verify", "audit-evidence.json"]);
+    assert!(verified_evidence.contains(r#""status":"verified""#));
+
+    // Verify via MCP verify_saved_bundle as well
+    let mcp_verify = mcp.call("verify_saved_bundle", r#"{"path":"audit-evidence.json"}"#);
+    assert_tool_result(&mcp_verify, &verified_evidence);
+
+    // Negative test: tamper one byte and confirm non-zero CLI exit + status failed
+    let tampered = audit_cli.replace("major_tensions", "consistent!!!!");
+    fs::write(scratch.0.join("tampered-receipt.json"), tampered).unwrap();
+    let fail_output = Command::new(env!("CARGO_BIN_EXE_palikoi"))
+        .args(["bundle", "verify", "tampered-receipt.json"])
+        .current_dir(&scratch.0)
+        .env("PALIKOI_ATLAS_PACKS", "")
+        .env("PALIKOI_REFERENCE_DATA", "")
+        .output()
+        .unwrap();
+    assert!(!fail_output.status.success());
+    let fail_stdout = String::from_utf8(fail_output.stdout).unwrap();
+    assert!(fail_stdout.contains(r#""status":"failed""#));
+
+    mcp.finish();
+}

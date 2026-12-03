@@ -16,7 +16,7 @@ const WIDTH: f64 = 900.0;
 const HEIGHT: f64 = 485.0;
 const COLORS: [&str; 5] = ["#116686", "#B34926", "#367356", "#765591", "#7D5D18"];
 const MARGIN: [f64; 4] = [102.0, 108.0, 864.0, 405.0];
-const NAMES: [(&str, &str); 8] = [
+const NAMES: [(&str, &str); 10] = [
     ("figure-1.svg", "figure-1.png"),
     ("figure-2.svg", "figure-2.png"),
     ("figure-3.svg", "figure-3.png"),
@@ -25,6 +25,8 @@ const NAMES: [(&str, &str); 8] = [
     ("figure-6.svg", "figure-6.png"),
     ("figure-7.svg", "figure-7.png"),
     ("figure-8.svg", "figure-8.png"),
+    ("figure-9.svg", "figure-9.png"),
+    ("figure-10.svg", "figure-10.png"),
 ];
 
 pub(crate) struct Figure {
@@ -692,6 +694,298 @@ fn analysis_graphs(evidence: &Value) -> Vec<Graph> {
     }
 }
 
+fn embedded_figures(evidence: &Value) -> Result<Vec<(String, String, String)>> {
+    if evidence["format"].as_str() != Some(crate::ANALYSIS_FORMAT) {
+        if let Some(svg) = evidence
+            .pointer("/consistency_audit/result/consistency_svg")
+            .and_then(Value::as_str)
+        {
+            return Ok(vec![(
+                "Cross-disciplinary physical consistency separation".into(),
+                "Evaluated domain-pair z-score separation across verified agreements and quantitative tensions."
+                    .into(),
+                svg.into(),
+            )]);
+        }
+        return Ok(Vec::new());
+    }
+    let analysis = &evidence["analysis"];
+    let mut items: Vec<(String, String, String)> = Vec::new();
+    let push_opt = |items: &mut Vec<(String, String, String)>, spec: Option<(&str, &str, &str)>| {
+        if let Some((title, caption, svg)) = spec {
+            items.push((title.into(), caption.into(), svg.into()));
+        }
+    };
+    let primary: Option<(&str, &str, &str)> = match analysis["format"].as_str() {
+        Some("palikoi-structural-fabric/1") => analysis
+            .pointer("/result/stereonet_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Structural fabric stereonet",
+                "Equal-area or equal-angle stereonet projection with Bingham eigenvectors, Fisher mean, and contour summary.",
+                svg,
+            )),
+        Some("palikoi-paleostress/1") => analysis
+            .pointer("/result/stress_evaluation/mohr_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "3D Mohr circle and fault slip tendency",
+                "Reduced stress-tensor Mohr construction and resolved normal versus shear stress across evaluated fault planes.",
+                svg,
+            )),
+        Some("palikoi-section-restoration/1") => analysis
+            .pointer("/result/svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Balanced 2D cross-section restoration",
+                "Deformed horizon geometry compared with pin-line restored bed lengths and Epard–Groshong detachment depth.",
+                svg,
+            )),
+        Some("palikoi-stable-isotopes/1") => analysis
+            .pointer("/result/svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Stable isotope fractionation and exchange",
+                "Rayleigh vs. closed distillation, Taylor water-rock exchange trajectory, or clumped-isotope paleothermometry.",
+                svg,
+            )),
+        Some("palikoi-radiogenic-isotopes/1") => analysis
+            .pointer("/result/sr_nd_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Radiogenic Nd–Sr evolution and AFC mixing",
+                "Decay-corrected initial epsilon Nd(t) vs. 87Sr/86Sr with binary mixing hyperbolas and DePaolo AFC paths.",
+                svg,
+            )),
+        Some("palikoi-york-isochron/1") => analysis
+            .pointer("/result/isochron_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "York (2004) correlated-error isochron",
+                "Best-fit correlated-error isochron line, error ellipses, and confidence envelope.",
+                svg,
+            )),
+        Some("palikoi-cosmogenic-exposure/1") => analysis
+            .pointer("/result/banana_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Cosmogenic 26Al/10Be–10Be banana diagram",
+                "Two-nuclide zero-erosion and steady-erosion boundaries plotted against SLHL-normalized sample compositions.",
+                svg,
+            )),
+        Some("palikoi-seismic-catalog/1") => analysis
+            .pointer("/result/fmd_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Gutenberg–Richter frequency–magnitude distribution",
+                "Catalog completeness threshold Mc, Aki–Utsu b-value MLE fit, and cumulative event counts.",
+                svg,
+            )),
+        Some("palikoi-moment-tensor/1") => analysis
+            .pointer("/result/beachball_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Lower-hemisphere focal mechanism beachball",
+                "Equal-area compressional quadrants, nodal planes, and principal T/P axes.",
+                svg,
+            )),
+        Some("palikoi-crustal-seismology/1") => analysis
+            .pointer("/result/hk_stack/hk_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Receiver-function H–kappa stacking surface",
+                "Zhu–Kanamori Moho depth versus Vp/Vs ratio stack amplitude surface.",
+                svg,
+            )),
+        Some("palikoi-potential-inversion/1") => analysis
+            .pointer("/result/inversion_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Regularized 2D potential-field inversion",
+                "Depth-weighted Tikhonov subsurface density or susceptibility section selected at the L-curve corner.",
+                svg,
+            )),
+        Some("palikoi-thermal-inversion/1") => analysis
+            .pointer("/result/thermal_inv_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Uniform vs. heterogeneous 2D heat-flow inversion",
+                "Comparison of uniform basal-offset fit against unit-constrained k/A inversion on training and holdout stations.",
+                svg,
+            )),
+        Some("palikoi-gnss-strain/1") => analysis
+            .pointer("/result/strain_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "GNSS velocity field and principal strain-rate axes",
+                "Horizontal GNSS site velocities paired with Delaunay and Shen principal extension/compression axes.",
+                svg,
+            )),
+        Some("palikoi-okada-slip-inversion/1") => analysis
+            .pointer("/result/slip_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Observed vs. Okada predicted surface displacements",
+                "Bounded elastic half-space slip-inversion displacement fit across GNSS stations.",
+                svg,
+            )),
+        Some("palikoi-groundwater-flow-2d/1") => analysis
+            .pointer("/result/flow2d_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "2D hydraulic head contours and RK4 streamlines",
+                "Finite-volume 2D confined or unconfined aquifer hydraulic head distribution, equipotential contours, wells, and particle capture zones.",
+                svg,
+            )),
+        Some("palikoi-reactive-transport-kinetic/1") => analysis
+            .pointer("/result/transport_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Kinetic reactive transport and cation exchange profiles",
+                "Coupled 1D advection-dispersion with Transition-State-Theory mineral kinetics and Na-Ca-Mg cation exchange breakthrough.",
+                svg,
+            )),
+        Some("palikoi-paleomag-demag/1") => analysis
+            .pointer("/result/zijderveld_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Zijderveld orthogonal demagnetization and Kirschvink PCA",
+                "Horizontal and vertical vector demagnetization projections with anchored and unanchored Principal Component Analysis trajectories.",
+                svg,
+            )),
+        Some("palikoi-paleomag-directions/1") => analysis
+            .pointer("/result/fold_test_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Tauxe bootstrap fold-test unfolding curve",
+                "Principal orientation eigenvalue tau_1 across percent unfolding with nonparametric bootstrap confidence envelope.",
+                svg,
+            ))
+            .or_else(|| {
+                analysis.pointer("/result/paleolatitude_svg").and_then(Value::as_str).map(|svg| (
+                    "APWP / EarthByte predicted paleolatitude curve",
+                    "Expected APWP/EarthByte paleolatitude trajectory compared against site paleomagnetic inclination and uncertainty.",
+                    svg,
+                ))
+            }),
+        Some("palikoi-implicit-3d/1") => analysis
+            .pointer("/result/model_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "3D implicit geological potential-field section",
+                "Mid-Y cross-section of Hermite cokriged horizon isosurfaces and potential-field variance shading.",
+                svg,
+            )),
+        Some("palikoi-section-slice/1") => analysis
+            .pointer("/result/slice_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Oblique 2D cross-section slice from 3D implicit model",
+                "Stratigraphic horizons and cokriging standard-deviation uncertainty extracted along the prescribed azimuth.",
+                svg,
+            )),
+        Some("palikoi-krige-3d/1") => analysis
+            .pointer("/result/krige3d_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "3D directional variography and kriged/simulated slice",
+                "Experimental versus nested anisotropic model semivariograms paired with mid-Z spatial estimates.",
+                svg,
+            )),
+        Some("palikoi-consistency-audit/1") => analysis
+            .pointer("/result/consistency_svg")
+            .and_then(Value::as_str)
+            .map(|svg| (
+                "Cross-disciplinary physical consistency separation",
+                "Horizontal bar chart of evaluated domain-pair sigma separation showing verified agreements and open quantitative tensions.",
+                svg,
+            )),
+        _ => None,
+    };
+    push_opt(&mut items, primary);
+    if analysis["format"].as_str() == Some("palikoi-paleomag-directions/1")
+        && analysis
+            .pointer("/result/fold_test_svg")
+            .and_then(Value::as_str)
+            .is_some()
+        && let Some(plat_svg) = analysis
+            .pointer("/result/paleolatitude_svg")
+            .and_then(Value::as_str)
+    {
+        items.push((
+            "APWP / EarthByte predicted paleolatitude curve".into(),
+            "Expected APWP/EarthByte paleolatitude trajectory compared against site paleomagnetic inclination and uncertainty."
+                .into(),
+            plat_svg.into(),
+        ));
+    }
+    if analysis["format"].as_str() != Some("palikoi-consistency-audit/1")
+        && let Some(audit_svg) = evidence
+            .pointer("/consistency_audit/result/consistency_svg")
+            .and_then(Value::as_str)
+    {
+        items.push((
+            "Cross-disciplinary physical consistency separation".into(),
+            "Evaluated domain-pair sigma separation showing verified agreements and quantitative tensions."
+                .into(),
+            audit_svg.into(),
+        ));
+    }
+    if (2..=4).contains(&items.len()) {
+        let composite = compose_panels_svg(&items)?;
+        items.push((
+            "Composite Round 3 multi-panel synthesis".into(),
+            "Aligned publication composite of the diagnostic panels above in original units."
+                .into(),
+            composite,
+        ));
+    }
+    Ok(items)
+}
+
+fn svg_inner_and_viewbox(svg: &str) -> Result<(String, &str)> {
+    let (_, after_open) = svg
+        .split_once("<svg")
+        .ok_or("A composite panel has no <svg> root.")?;
+    let (attrs, body) = after_open
+        .split_once('>')
+        .ok_or("A composite panel has an incomplete <svg> root.")?;
+    let content = body
+        .trim_end()
+        .strip_suffix("</svg>")
+        .ok_or("A composite panel has no </svg> end.")?;
+    let viewbox = attrs
+        .split("viewBox=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .unwrap_or("0 0 680 420")
+        .to_owned();
+    Ok((viewbox, content))
+}
+
+fn compose_panels_svg(panels: &[(String, String, String)]) -> Result<String> {
+    let cols = 2usize;
+    let panel_w = 450.0;
+    let panel_h = 280.0;
+    let rows = panels.len().div_ceil(cols);
+    let height = (rows as f64) * panel_h;
+    let mut out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 900 {height:.0}\" width=\"900\" height=\"{height:.0}\" font-family=\"Arial, sans-serif\"><rect width=\"900\" height=\"{height:.0}\" fill=\"#ffffff\"/>"
+    );
+    for (idx, (_, _, svg)) in panels.iter().enumerate() {
+        let (viewbox, content) = svg_inner_and_viewbox(svg)?;
+        let x = (idx % cols) as f64 * panel_w;
+        let y = (idx / cols) as f64 * panel_h;
+        let _ = write!(
+            out,
+            "<svg x=\"{x:.0}\" y=\"{y:.0}\" width=\"{panel_w:.0}\" height=\"{panel_h:.0}\" viewBox=\"{viewbox}\">{content}<text x=\"10\" y=\"22\" font-size=\"15\" font-weight=\"bold\" fill=\"#1f2328\">({})</text></svg>",
+            char::from(b'a' + idx as u8)
+        );
+    }
+    out.push_str("</svg>");
+    Ok(out)
+}
+
 pub(crate) fn outline(evidence: &Value) -> Result<Vec<(String, String)>> {
     if section::available(evidence) {
         return Ok(vec![(section::TITLE.into(), section::CAPTION.into())]);
@@ -711,11 +1005,21 @@ pub(crate) fn outline(evidence: &Value) -> Result<Vec<(String, String)>> {
             })
             .collect();
     }
+    let embedded = embedded_figures(evidence)?;
+    if !embedded.is_empty() && evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
+        return Ok(embedded
+            .into_iter()
+            .map(|(title, caption, _)| (title, caption))
+            .collect());
+    }
     let mut items = charts(evidence)?
         .0
         .into_iter()
         .map(|chart| (chart.title, chart.caption))
         .collect::<Vec<_>>();
+    for (title, caption, _) in embedded {
+        items.push((title, caption));
+    }
     if study_map::available(evidence) {
         items.push((study_map::TITLE.into(), study_map::caption(evidence)?));
     }
@@ -806,221 +1110,21 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
         }
         return Ok(figures);
     }
-    if evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
-        let analysis = &evidence["analysis"];
-        let embedded: Option<(&str, &str, &str)> = match analysis["format"].as_str() {
-            Some("palikoi-structural-fabric/1") => analysis
-                .pointer("/result/stereonet_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Structural fabric stereonet",
-                    "Equal-area or equal-angle stereonet projection with Bingham eigenvectors, Fisher mean, and contour summary.",
-                    svg,
-                )),
-            Some("palikoi-paleostress/1") => analysis
-                .pointer("/result/stress_evaluation/mohr_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "3D Mohr circle and fault slip tendency",
-                    "Reduced stress-tensor Mohr construction and resolved normal versus shear stress across evaluated fault planes.",
-                    svg,
-                )),
-            Some("palikoi-section-restoration/1") => analysis
-                .pointer("/result/svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Balanced 2D cross-section restoration",
-                    "Deformed horizon geometry compared with pin-line restored bed lengths and Epard–Groshong detachment depth.",
-                    svg,
-                )),
-            Some("palikoi-stable-isotopes/1") => analysis
-                .pointer("/result/svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Stable isotope fractionation and exchange",
-                    "Rayleigh vs. closed distillation, Taylor water-rock exchange trajectory, or clumped-isotope paleothermometry.",
-                    svg,
-                )),
-            Some("palikoi-radiogenic-isotopes/1") => analysis
-                .pointer("/result/sr_nd_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Radiogenic Nd–Sr evolution and AFC mixing",
-                    "Decay-corrected initial epsilon Nd(t) vs. 87Sr/86Sr with binary mixing hyperbolas and DePaolo AFC paths.",
-                    svg,
-                )),
-            Some("palikoi-york-isochron/1") => analysis
-                .pointer("/result/isochron_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "York (2004) correlated-error isochron",
-                    "Best-fit correlated-error isochron line, 2-sigma error ellipses, and 95% confidence envelope.",
-                    svg,
-                )),
-            Some("palikoi-cosmogenic-exposure/1") => analysis
-                .pointer("/result/banana_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Cosmogenic 26Al/10Be–10Be banana diagram",
-                    "Two-nuclide zero-erosion and steady-erosion boundaries plotted against SLHL-normalized sample compositions.",
-                    svg,
-                )),
-            Some("palikoi-seismic-catalog/1") => analysis
-                .pointer("/result/fmd_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Gutenberg–Richter frequency–magnitude distribution",
-                    "Catalog completeness threshold Mc, Aki–Utsu b-value MLE fit, and cumulative event counts.",
-                    svg,
-                )),
-            Some("palikoi-moment-tensor/1") => analysis
-                .pointer("/result/beachball_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Lower-hemisphere focal mechanism beachball",
-                    "Equal-area compressional quadrants, nodal planes, and principal T/P axes.",
-                    svg,
-                )),
-            Some("palikoi-crustal-seismology/1") => analysis
-                .pointer("/result/hk_stack/hk_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Receiver-function H–kappa stacking surface",
-                    "Zhu–Kanamori Moho depth versus Vp/Vs ratio stack amplitude surface.",
-                    svg,
-                )),
-            Some("palikoi-potential-inversion/1") => analysis
-                .pointer("/result/inversion_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Regularized 2D potential-field inversion",
-                    "Depth-weighted Tikhonov subsurface density or susceptibility section selected at the L-curve corner.",
-                    svg,
-                )),
-            Some("palikoi-thermal-inversion/1") => analysis
-                .pointer("/result/thermal_inv_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Uniform vs. heterogeneous 2D heat-flow inversion",
-                    "Comparison of uniform basal-offset fit against unit-constrained k/A inversion on training and holdout stations.",
-                    svg,
-                )),
-            Some("palikoi-gnss-strain/1") => analysis
-                .pointer("/result/strain_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "GNSS velocity field and principal strain-rate axes",
-                    "Horizontal GNSS site velocities paired with Delaunay and Shen principal extension/compression axes.",
-                    svg,
-                )),
-            Some("palikoi-okada-slip-inversion/1") => analysis
-                .pointer("/result/slip_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Observed vs. Okada predicted surface displacements",
-                    "Bounded elastic half-space slip-inversion displacement fit across GNSS stations.",
-                    svg,
-                )),
-            Some("palikoi-groundwater-flow-2d/1") => analysis
-                .pointer("/result/flow2d_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "2D hydraulic head contours and RK4 streamlines",
-                    "Finite-volume 2D confined or unconfined aquifer hydraulic head distribution, equipotential contours, wells, and particle capture zones.",
-                    svg,
-                )),
-            Some("palikoi-reactive-transport-kinetic/1") => analysis
-                .pointer("/result/transport_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Kinetic reactive transport and cation exchange profiles",
-                    "Coupled 1D advection-dispersion with Transition-State-Theory mineral kinetics and Na-Ca-Mg cation exchange breakthrough.",
-                    svg,
-                )),
-            Some("palikoi-paleomag-demag/1") => analysis
-                .pointer("/result/zijderveld_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Zijderveld orthogonal demagnetization and Kirschvink PCA",
-                    "Horizontal and vertical vector demagnetization projections with anchored and unanchored Principal Component Analysis trajectories.",
-                    svg,
-                )),
-            Some("palikoi-paleomag-directions/1") => analysis
-                .pointer("/result/fold_test_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Tauxe bootstrap fold-test unfolding curve",
-                    "Principal orientation eigenvalue tau_1 across percent unfolding with nonparametric bootstrap 95% confidence interval.",
-                    svg,
-                ))
-                .or_else(|| {
-                    analysis.pointer("/result/paleolatitude_svg").and_then(Value::as_str).map(|svg| (
-                        "APWP / EarthByte predicted paleolatitude curve",
-                        "Expected APWP/EarthByte paleolatitude trajectory compared against site paleomagnetic inclination and uncertainty.",
-                        svg,
-                    ))
-                }),
-            Some("palikoi-implicit-3d/1") => analysis
-                .pointer("/result/model_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "3D implicit geological potential-field section",
-                    "Mid-Y cross-section of Hermite cokriged horizon isosurfaces and potential-field variance shading.",
-                    svg,
-                )),
-            Some("palikoi-section-slice/1") => analysis
-                .pointer("/result/slice_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "Oblique 2D cross-section slice from 3D implicit model",
-                    "Stratigraphic horizons and cokriging standard-deviation uncertainty extracted along the prescribed 3D azimuth.",
-                    svg,
-                )),
-            Some("palikoi-krige-3d/1") => analysis
-                .pointer("/result/krige3d_svg")
-                .and_then(Value::as_str)
-                .map(|svg| (
-                    "3D directional variography and kriged/simulated slice",
-                    "Experimental versus nested 3D anisotropic model semivariograms paired with mid-Z spatial estimates.",
-                    svg,
-                )),
-            _ => None,
-        };
-        if let Some((title, caption, svg)) = embedded {
-            let (svg_name, png_name) = NAMES[0];
-            let png = rasterize_diagnostic(svg, &options)?;
+    let embedded = embedded_figures(evidence)?;
+    if !embedded.is_empty() && evidence["format"].as_str() == Some(crate::ANALYSIS_FORMAT) {
+        for ((title, caption, svg), (svg_name, png_name)) in embedded.into_iter().zip(NAMES) {
+            let png = rasterize_diagnostic(&svg, &options)?;
             bundle.write(svg_name, svg.as_bytes())?;
             bundle.write(png_name, &png)?;
-            let mut out = vec![Figure {
-                title: title.into(),
-                caption: caption.into(),
+            figures.push(Figure {
+                title,
+                caption,
                 png,
-                svg: svg.into(),
+                svg,
                 file: png_name,
-            }];
-            if analysis["format"].as_str() == Some("palikoi-paleomag-directions/1")
-                && analysis
-                    .pointer("/result/fold_test_svg")
-                    .and_then(Value::as_str)
-                    .is_some()
-                && let Some(plat_svg) = analysis
-                    .pointer("/result/paleolatitude_svg")
-                    .and_then(Value::as_str)
-            {
-                let (svg_name2, png_name2) = NAMES[1];
-                let png2 = rasterize_diagnostic(plat_svg, &options)?;
-                bundle.write(svg_name2, plat_svg.as_bytes())?;
-                bundle.write(png_name2, &png2)?;
-                out.push(Figure {
-                    title: "APWP / EarthByte predicted paleolatitude curve".into(),
-                    caption: "Expected APWP/EarthByte paleolatitude trajectory compared against site paleomagnetic inclination and uncertainty.".into(),
-                    png: png2,
-                    svg: plat_svg.into(),
-                    file: png_name2,
-                });
-            }
-            return Ok(out);
+            });
         }
+        return Ok(figures);
     }
     for (graph, (svg_name, png_name)) in charts.iter().zip(NAMES) {
         let svg = scene(graph, None)?;
@@ -1031,6 +1135,21 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
         figures.push(Figure {
             title: graph.title.clone(),
             caption: graph.caption.clone(),
+            png,
+            svg,
+            file: png_name,
+        });
+    }
+    for (title, caption, svg) in embedded {
+        let &(svg_name, png_name) = NAMES
+            .get(figures.len())
+            .ok_or("Missing embedded diagnostic figure slot.")?;
+        let png = rasterize_diagnostic(&svg, &options)?;
+        bundle.write(svg_name, svg.as_bytes())?;
+        bundle.write(png_name, &png)?;
+        figures.push(Figure {
+            title,
+            caption,
             png,
             svg,
             file: png_name,
@@ -1137,11 +1256,13 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("palikoi-paper-figtest-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut bundle = Bundle::new(dir).unwrap();
+        let mut bundle = Bundle::new(dir.clone()).unwrap();
         let figs = export(&evidence, &mut bundle).unwrap();
         assert_eq!(figs.len(), 1);
         assert!(figs[0].svg.contains("<circle"));
         assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        drop(bundle);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1158,11 +1279,13 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("palikoi-paper-isofigtest-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut bundle = Bundle::new(dir).unwrap();
+        let mut bundle = Bundle::new(dir.clone()).unwrap();
         let figs = export(&evidence, &mut bundle).unwrap();
         assert_eq!(figs.len(), 1);
         assert!(figs[0].svg.contains("<line"));
         assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        drop(bundle);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1179,11 +1302,13 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("palikoi-paper-seismotest-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut bundle = Bundle::new(dir).unwrap();
+        let mut bundle = Bundle::new(dir.clone()).unwrap();
         let figs = export(&evidence, &mut bundle).unwrap();
         assert_eq!(figs.len(), 1);
         assert!(figs[0].svg.contains("<circle"));
         assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        drop(bundle);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1220,10 +1345,12 @@ mod tests {
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&dir);
-            let mut bundle = Bundle::new(dir).unwrap();
+            let mut bundle = Bundle::new(dir.clone()).unwrap();
             let figs = export(&evidence, &mut bundle).unwrap();
             assert_eq!(figs.len(), 1);
             assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+            drop(bundle);
+            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 
@@ -1261,10 +1388,47 @@ mod tests {
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&dir);
-            let mut bundle = Bundle::new(dir).unwrap();
+            let mut bundle = Bundle::new(dir.clone()).unwrap();
             let figs = export(&evidence, &mut bundle).unwrap();
             assert_eq!(figs.len(), 1);
             assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+            drop(bundle);
+            let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    #[test]
+    fn renders_consistency_and_multipanel_composite_figures_into_svg_and_png() {
+        let svg_a = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 380\" width=\"600\" height=\"380\"><rect width=\"600\" height=\"380\" fill=\"#ffffff\"/><polyline fill=\"none\" stroke=\"#116686\" stroke-width=\"2.5\" points=\"68,300 300,90 540,260\"/></svg>";
+        let svg_b = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 380\" width=\"600\" height=\"380\"><rect width=\"600\" height=\"380\" fill=\"#ffffff\"/><line x1=\"68\" y1=\"280\" x2=\"540\" y2=\"110\" stroke=\"#b34926\" stroke-width=\"2.5\"/></svg>";
+        let evidence = serde_json::json!({
+            "format": crate::ANALYSIS_FORMAT,
+            "analysis": {
+                "format": "palikoi-paleomag-directions/1",
+                "result": {
+                    "fold_test_svg": svg_a,
+                    "paleolatitude_svg": svg_b
+                }
+            },
+            "consistency_audit": {
+                "format": "palikoi-consistency-audit/1",
+                "result": {
+                    "consistency_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 200\" width=\"720\" height=\"200\"><rect width=\"720\" height=\"200\" fill=\"#ffffff\"/><rect x=\"240\" y=\"62\" width=\"120\" height=\"20\" fill=\"#b34926\"/></svg>"
+                }
+            }
+        });
+        let dir =
+            std::env::temp_dir().join(format!("palikoi-paper-composite-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut bundle = Bundle::new(dir.clone()).unwrap();
+        let figs = export(&evidence, &mut bundle).unwrap();
+        // fold test + APWP + consistency + composite synthesis = 4 figures
+        assert_eq!(figs.len(), 4);
+        assert!(figs[3].title.contains("Composite"));
+        assert!(figs[3].svg.contains("(a)"));
+        assert!(figs[3].svg.contains("(c)"));
+        assert!(figs[3].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        drop(bundle);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
