@@ -1971,3 +1971,153 @@ fn isotope_stable_radiogenic_isochron_and_cosmogenic_match_cli_and_mcp() {
 
     mcp.finish();
 }
+
+#[test]
+fn seismology_inversion_and_geodesy_match_cli_and_mcp() {
+    let scratch = Scratch::new();
+    let mut mcp = scratch.mcp();
+
+    let tools_list = mcp.exchange("tools/list", "{}");
+    for tool_name in [
+        "analyze_seismic_catalog",
+        "decompose_moment_tensor",
+        "analyze_crustal_seismology",
+        "invert_potential_field",
+        "invert_section_thermal",
+        "analyze_gnss_strain",
+        "invert_okada_slip",
+    ] {
+        assert!(tools_list.contains(tool_name), "missing {tool_name}");
+    }
+
+    // 1. seismology catalog
+    let cat_req = r#"{
+        "source":"CLI/MCP GR test",
+        "mc_override":2.0,
+        "bootstrap_samples":20,
+        "magnitudes":[2.0,2.0,2.1,2.1,2.2,2.3,2.5,2.7,3.0,3.4,3.8,4.2]
+    }"#;
+    let cat_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["seismology", "catalog"],
+        "analyze_seismic_catalog",
+        "request",
+        cat_req,
+    );
+    assert!(cat_cli.contains("palikoi-seismic-catalog/1"));
+    assert!(cat_cli.contains("fmd_svg"));
+
+    // 2. seismology moment-tensor
+    let mt_req = r#"{
+        "source":"CLI/MCP moment tensor",
+        "convention":"use",
+        "m_rr":1.0e17,"m_tt":-1.0e17,"m_pp":0.0,"m_rt":0.0,"m_rp":0.0,"m_tp":0.0
+    }"#;
+    let mt_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["seismology", "moment-tensor"],
+        "decompose_moment_tensor",
+        "request",
+        mt_req,
+    );
+    assert!(mt_cli.contains("palikoi-moment-tensor/1"));
+    assert!(mt_cli.contains("beachball_svg"));
+
+    // 3. seismology crustal (1D travel_times + wadati)
+    let cr_req = r#"{
+        "source":"CLI/MCP crustal",
+        "travel_times":{"layers":[{"thickness_km":25,"vp_km_s":6.0,"vs_km_s":3.5},{"vp_km_s":8.0,"vs_km_s":4.6}],"source_depth_km":5,"distances_km":[20,250]},
+        "wadati":[{"station":"A","tp_s":10,"ts_s":17.5},{"station":"B","tp_s":14,"ts_s":24.5}]
+    }"#;
+    let cr_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["seismology", "crustal"],
+        "analyze_crustal_seismology",
+        "request",
+        cr_req,
+    );
+    assert!(cr_cli.contains("palikoi-crustal-seismology/1"));
+    assert!(cr_cli.contains("vp_vs"));
+
+    // 4. section invert-potential
+    let grav_req = r#"{
+        "source":"CLI/MCP gravity inv",
+        "mode":"gravity",
+        "nx":4,"nz":3,"dx_m":1000,"dz_m":500,
+        "lambdas":[0.01,0.1,1.0,10.0],
+        "stations":[
+            {"id":"S1","distance_m":500,"observed":2.5},
+            {"id":"S2","distance_m":1500,"observed":6.0},
+            {"id":"S3","distance_m":2500,"observed":6.0},
+            {"id":"S4","distance_m":3500,"observed":2.5}
+        ]
+    }"#;
+    let grav_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "invert-potential"],
+        "invert_potential_field",
+        "request",
+        grav_req,
+    );
+    assert!(grav_cli.contains("palikoi-potential-inversion/1"));
+    assert!(grav_cli.contains("l_curve_best_lambda"));
+
+    // 5. section invert-thermal (Balfour CV preset)
+    let th_req = r#"{"source":"CLI/MCP Balfour thermal CV","preset":"balfour-cross-validation"}"#;
+    let th_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "invert-thermal"],
+        "invert_section_thermal",
+        "request",
+        th_req,
+    );
+    assert!(th_cli.contains("palikoi-thermal-inversion/1"));
+    assert!(th_cli.contains("heterogeneous_inversion"));
+
+    // 6. tectonics strain
+    let str_req = r#"{
+        "source":"CLI/MCP GNSS strain",
+        "stations":[
+            {"id":"G1","east_m":0,"north_m":0,"ve_m_yr":0.01,"vn_m_yr":0.0},
+            {"id":"G2","east_m":20000,"north_m":0,"ve_m_yr":0.014,"vn_m_yr":0.002},
+            {"id":"G3","east_m":0,"north_m":20000,"ve_m_yr":0.008,"vn_m_yr":-0.002}
+        ]
+    }"#;
+    let str_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["tectonics", "strain"],
+        "analyze_gnss_strain",
+        "request",
+        str_req,
+    );
+    assert!(str_cli.contains("palikoi-gnss-strain/1"));
+    assert!(str_cli.contains("strain_svg"));
+
+    // 7. tectonics invert-slip
+    let slp_req = r#"{
+        "source":"CLI/MCP Okada slip inv",
+        "patches":[{"id":"P1","center_east_m":0,"center_north_m":0,"strike_deg":0,"dip_deg":60,"top_depth_m":2000,"length_m":12000,"width_m":8000}],
+        "stations":[
+            {"id":"D1","east_m":-5000,"north_m":0,"ue_m":0.1,"un_m":0.4,"uz_m":0.05},
+            {"id":"D2","east_m":5000,"north_m":0,"ue_m":-0.1,"un_m":-0.4,"uz_m":-0.05}
+        ]
+    }"#;
+    let slp_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["tectonics", "invert-slip"],
+        "invert_okada_slip",
+        "request",
+        slp_req,
+    );
+    assert!(slp_cli.contains("palikoi-okada-slip-inversion/1"));
+    assert!(slp_cli.contains("slip_svg"));
+
+    mcp.finish();
+}

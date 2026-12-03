@@ -16,4 +16,4 @@ A fault may select a pinned atlas trace by manifest and layer hashes, feature ID
 
 The alternate `grid` input selects a contiguous rectangle allowed by a pinned numerical elevation layer. Geographic grids use source spacing and the named body's radius to report metric spacing. The Apollo 15 LROC control used 48 × 48 native cells starting at column 1450 and row 5310. Its hypsometric integral was 0.464. [Apollo terrain sources](Planetary-Projects.md#moon)
 
-`palikoi atlas plate-kinematics PACK POINTS.json` derives finite stage motion and nearest paleotrenches and ridges from a pinned EarthByte model. [Plate kinematics](Plate-Reconstruction.md#stage-kinematics)
+`palikoi atlas plate-kinematics PACK POINTS.json` derives finite stage motion and nearest paleotrenches and ridges from a pinned EarthByte model. [Plate kinematics](Plate-Reconstruction.md#stage-kinematics) · [Seismology, regularized inversion and geodesy](Seismology-and-Inversion.md)

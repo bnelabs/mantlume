@@ -69,7 +69,12 @@ palikoi-ingest netcdf transect.nc temperature 10000
 palikoi-ingest parquet samples.parquet 5000
 palikoi-ingest coverage response-pack bathymetry-pack m "Lowest Astronomical Tide" surface-elevation [--band N] [--reproject bilinear|nearest]
 palikoi-ingest postgresql assays-select.json
+palikoi-ingest miniseed event.mseed 10000
+palikoi-ingest sac station.sac 10000
+palikoi-ingest segy line01.sgy 50 4000
 ```
+
+- Seismic waveform adapters extract MiniSEED (SEED 2.4 Blockette 1000 int16/int32/f32/f64/Steim-1/Steim-2), SAC (auto-endian `NVHDR == 6` with `-12345` -> `null`), and SEG-Y rev 0/1 (IBM037 EBCDIC/ASCII reel headers + exact IBM 32-bit float/int/IEEE f32) with sample summary statistics and SHA-256 digests. [Seismology and inversion](Seismology-and-Inversion.md)
 
 - Excel extraction preserves sheets, original cell addresses, merge ranges, cached values and formulas. Read merged values from their recorded origin cells.
 - SQLite and GeoPackage read a bounded physical table from an immutable in-memory copy of a complete rollback-journal snapshot. GeoPackage receipts preserve CRS metadata and original geometry bytes. [SQLite snapshot format](https://sqlite.org/c3ref/deserialize.html) · [GeoPackage 1.4](https://www.geopackage.org/spec140/)

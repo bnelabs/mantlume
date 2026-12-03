@@ -47,6 +47,8 @@ An `isograds` entry declares a reaction, source, reference temperature and press
 
 `palikoi isotopes stable`, `radiogenic`, `isochron`, and `cosmogenic` add VSMOW/VPDB conversions, Rayleigh/Taylor water–rock exchange, $\Delta_{47}$ clumped thermometry, Sr–Nd–Pb/AFC/Stacey–Kramers evolution, York (2004) correlated-error isochrons, and Stone (2000) $^{10}\mathrm{Be}$/$^{26}\mathrm{Al}$ exposure–burial banana diagrams. [Isotope geochemistry](Isotope-Geochemistry.md)
 
+`palikoi section invert-potential`, `palikoi section invert-thermal`, `palikoi seismology`, and `palikoi tectonics strain` / `invert-slip` add Li–Oldenburg 2D gravity/magnetic inversion, unit-constrained heterogeneous thermal $k$/$A$ cross-validation (evaluating Balfour held-out heat flow against the 19.7 mW/m² uniform baseline), moment-tensor/crustal seismology, and GNSS strain / Okada slip inversion. [Seismology and inversion](Seismology-and-Inversion.md)
+
 ## Scientific claim audit
 
 `palikoi study claim-audit INPUT.json` replays an approved comparison between distinct null and alternative hypotheses. A request states the quantitative claim, the minimum standardized squared-error reduction, the maximum standardized residual and the required number of independent evidence streams. Every reserved observation belongs to exactly one declared stream.

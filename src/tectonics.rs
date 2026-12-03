@@ -1,4 +1,5 @@
 pub(crate) mod dislocation;
+pub(crate) mod geodesy;
 pub(crate) mod mapped_fault;
 pub(crate) mod strength;
 

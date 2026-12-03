@@ -21,6 +21,9 @@ const EXTRACT_MODES: &[&str] = &[
     "netcdf",
     "parquet",
     "postgresql",
+    "miniseed",
+    "sac",
+    "segy",
     "coverage",
 ];
 
@@ -555,6 +558,27 @@ pub(crate) fn mcp_extract_args(args: &Value) -> Result<Vec<String>, String> {
                 out.push(env_var.to_owned());
             }
             Ok(out)
+        }
+        "miniseed" | "sac" => {
+            let limit = args
+                .get("limit")
+                .and_then(Value::u64)
+                .unwrap_or(5000)
+                .to_string();
+            Ok(vec![mode.into(), path, limit])
+        }
+        "segy" => {
+            let traces = args
+                .get("trace_limit")
+                .and_then(Value::u64)
+                .unwrap_or(100)
+                .to_string();
+            let samples = args
+                .get("limit")
+                .and_then(Value::u64)
+                .unwrap_or(5000)
+                .to_string();
+            Ok(vec!["segy".into(), path, traces, samples])
         }
         "coverage" => {
             let destination = label(args, "destination")?.to_owned();

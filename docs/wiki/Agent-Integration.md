@@ -74,6 +74,13 @@ The read-only research tools also expose `run_garnet_diffusion_geospeedometry`, 
 | `run_radiogenic_isotopes` | Calculate initial Sr–Nd–Pb ratios, $\varepsilon_{\mathrm{Nd}}(t)$, CHUR/$T_{\mathrm{DM}}$ model ages, Stacey–Kramers Pb evolution, binary hyperbolic mixing, and DePaolo isotopic AFC |
 | `run_york_isochron` | Run exact York (2004) correlated-error isochron regression (slope, intercept, MSWD, Model-1/3 intervals, and Rb–Sr/Sm–Nd/Lu–Hf/Pb–Pb ages with `isochron_svg`) |
 | `run_cosmogenic_exposure` | Compute Lal (1991) / Stone (2000) $^{10}\mathrm{Be}$/$^{26}\mathrm{Al}$ production scaling, spallation/muon depth attenuation, exposure ages, steady erosion, and burial banana diagrams |
+| `analyze_seismic_catalog` | Compute Gutenberg–Richter MaxC/GFT completeness $M_c$, Aki–Utsu $b$-value MLE, Shi–Bolt & bootstrap uncertainties, and `fmd_svg` |
+| `decompose_moment_tensor` | Decompose USE/NED moment tensors into ISO/CLVD/DC percentages, $M_0$/$M_w$, $P/B/T$ axes, nodal planes, and `beachball_svg` |
+| `analyze_crustal_seismology` | Calculate 1D layered crustal P/S travel times (`Pg`/`Pn`), Wadati $V_p/V_s$ regression, and Zhu–Kanamori $H$–$\kappa$ receiver-function stacking (`hk_svg`) |
+| `invert_potential_field` | Run depth-weighted Tikhonov + IRLS 2D/2.5D gravity and magnetic susceptibility inversion with L-curve tradeoff selection (`inversion_svg`) |
+| `invert_section_thermal` | Invert heterogeneous unit thermal conductivities and radiogenic heat productions across fit vs. holdout IHFC stations (`thermal_inv_svg`) |
+| `analyze_gnss_strain` | Calculate 2D Delaunay triangle and distance-weighted Shen GNSS velocity-gradient strain tensors and principal axes (`strain_svg`) |
+| `invert_okada_slip` | Invert bounded Okada rectangular fault slip from 3-component GNSS displacement fields with moment magnitude and reduced $\chi^2$ (`slip_svg`) |
 
 The server negotiates protocol versions 2025-03-26, 2025-06-18 and 2025-11-25. On all three versions, successful tool calls return the complete result in `structuredContent` and as serialized JSON in `content[0].text`, even for large results. The June and November versions advertise an object `outputSchema` for each tool. Versioned scientific documents carry their own format and model identifiers inside that object. Failed tool calls return diagnostic text and set `isError`. The server caps each request at 64 MiB and resumes at the next line after a malformed or oversized message. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 

@@ -82,7 +82,14 @@ fn output_schema(name: &str) -> Value {
         | "analyze_stable_isotopes"
         | "run_radiogenic_isotopes"
         | "run_york_isochron"
-        | "run_cosmogenic_exposure" => &[
+        | "run_cosmogenic_exposure"
+        | "analyze_seismic_catalog"
+        | "decompose_moment_tensor"
+        | "analyze_crustal_seismology"
+        | "invert_potential_field"
+        | "invert_section_thermal"
+        | "analyze_gnss_strain"
+        | "invert_okada_slip" => &[
             ("format", "string"),
             ("app_version", "string"),
             ("request", "object"),
@@ -932,7 +939,7 @@ fn tool_list(protocol: &str) -> Value {
         ),
         tool(
             "extract_external_data",
-            "Delegate NetCDF-4/HDF5, Parquet, DuckDB, SQL, XLSX, SQLite, GeoPackage, Shapefile, PostgreSQL or multi-band/projected GeoTIFF extraction to palikoi-ingest.",
+            "Delegate MiniSEED, SAC, SEG-Y, NetCDF-4/HDF5, Parquet, DuckDB, SQL, XLSX, SQLite, GeoPackage, Shapefile, PostgreSQL or multi-band/projected GeoTIFF extraction to palikoi-ingest.",
             required_schema(
                 [
                     ("mode", Value::object([("type", "string".into())])),
@@ -955,6 +962,7 @@ fn tool_list(protocol: &str) -> Value {
                     ("quantity", Value::object([("type", "string".into())])),
                     ("band", Value::object([("type", "integer".into())])),
                     ("reproject", Value::object([("type", "string".into())])),
+                    ("trace_limit", Value::object([("type", "integer".into())])),
                 ],
                 &["mode", "path"],
             ),

@@ -6,6 +6,7 @@ mod hdf5;
 mod netcdf;
 mod parquet;
 mod postgresql;
+mod seismic;
 mod shapefile;
 mod sql;
 mod sqlite;
@@ -29,6 +30,9 @@ palikoi-ingest netcdf FILE VARIABLE VALUE_LIMIT
 palikoi-ingest parquet FILE ROW_LIMIT
 palikoi-ingest shapefile GEOMETRY.shp ATTRIBUTES.dbf CRS.prj
 palikoi-ingest postgresql REQUEST.json [CONNECTION_ENV_VAR]
+palikoi-ingest miniseed FILE SAMPLE_LIMIT
+palikoi-ingest sac FILE SAMPLE_LIMIT
+palikoi-ingest segy FILE TRACE_LIMIT SAMPLE_LIMIT
 palikoi-ingest coverage GEOTIFF_OR_RESPONSE_PACK OUTPUT_PACK UNITS DATUM [QUANTITY] [--band N] [--reproject bilinear|nearest]
 palikoi-ingest fetch URL OUTPUT_PACK [--max-bytes N] [--pagination none|ogc-features|erddap-offset|link-next] [--max-pages N] [--page-size N] [--auth-env VAR] [--auth-header NAME] [--allow-loopback-http]";
 
@@ -131,6 +135,15 @@ fn run() -> Result<()> {
                     .first()
                     .map_or("PALIKOI_DATABASE_URL", String::as_str),
             )?
+        }
+        [mode, path, limit] if mode == "miniseed" => {
+            seismic::extract_miniseed(Path::new(path), limit.parse()?)?
+        }
+        [mode, path, limit] if mode == "sac" => {
+            seismic::extract_sac(Path::new(path), limit.parse()?)?
+        }
+        [mode, path, trace_limit, sample_limit] if mode == "segy" => {
+            seismic::extract_segy(Path::new(path), trace_limit.parse()?, sample_limit.parse()?)?
         }
         [mode, rest @ ..] if mode == "coverage" => {
             let report = run_coverage(rest)?;

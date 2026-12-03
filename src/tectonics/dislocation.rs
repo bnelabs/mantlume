@@ -291,6 +291,52 @@ fn axes(strike: f64) -> [Vec3; 3] {
 fn split(v: Vec3) -> [f64; 3] {
     [v.0, v.1, v.2]
 }
+
+#[derive(Clone, Copy)]
+pub(crate) struct PatchGeometry {
+    pub(crate) center_east_m: f64,
+    pub(crate) center_north_m: f64,
+    pub(crate) strike_deg: f64,
+    pub(crate) dip_deg: f64,
+    pub(crate) top_depth_m: f64,
+    pub(crate) length_m: f64,
+    pub(crate) width_m: f64,
+}
+
+pub(crate) fn displacement_at(
+    patch: &PatchGeometry,
+    slip: [f64; 3],
+    nu: f64,
+    station: [f64; 3],
+) -> Result<[f64; 3], String> {
+    let basis = axes(patch.strike_deg.to_radians());
+    let (sin_dip, cos_dip) = sin_cos(patch.dip_deg.to_radians());
+    let alpha = 1.0 / (2.0 * (1.0 - nu));
+    let fault = Fault {
+        depth: patch.top_depth_m,
+        length: [-0.5 * patch.length_m, 0.5 * patch.length_m],
+        width: [-patch.width_m, 0.0],
+        sin_dip,
+        cos_dip: if cos_dip.abs() < 1e-8 { 0.0 } else { cos_dip },
+        slip,
+        alpha,
+    };
+    let pos = Vec3(
+        station[0] - patch.center_east_m,
+        station[1] - patch.center_north_m,
+        station[2],
+    );
+    let local = basis.map(|axis| axis.dot(pos));
+    let state = std::array::from_fn(|k| D::new(local[k], 0.0));
+    let result = fault.displacement(state)?;
+    let mut out = [0.0; 3];
+    for (component, slot) in out.iter_mut().enumerate() {
+        *slot = (0..3)
+            .map(|k| split(basis[k])[component] * result[k].val)
+            .sum();
+    }
+    Ok(out)
+}
 fn vector(values: [f64; 3]) -> Value {
     Value::Array(values.into_iter().map(Value::from).collect())
 }

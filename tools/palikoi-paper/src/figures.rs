@@ -542,7 +542,14 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
                 | "palikoi-stable-isotopes/1"
                 | "palikoi-radiogenic-isotopes/1"
                 | "palikoi-york-isochron/1"
-                | "palikoi-cosmogenic-exposure/1",
+                | "palikoi-cosmogenic-exposure/1"
+                | "palikoi-seismic-catalog/1"
+                | "palikoi-moment-tensor/1"
+                | "palikoi-crustal-seismology/1"
+                | "palikoi-potential-inversion/1"
+                | "palikoi-thermal-inversion/1"
+                | "palikoi-gnss-strain/1"
+                | "palikoi-okada-slip-inversion/1",
             ) => return Ok((Vec::new(), Vec::new())),
             _ => {}
         }
@@ -851,6 +858,62 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
                     "Two-nuclide zero-erosion and steady-erosion boundaries plotted against SLHL-normalized sample compositions.",
                     svg,
                 )),
+            Some("palikoi-seismic-catalog/1") => analysis
+                .pointer("/result/fmd_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Gutenberg–Richter frequency–magnitude distribution",
+                    "Catalog completeness threshold Mc, Aki–Utsu b-value MLE fit, and cumulative event counts.",
+                    svg,
+                )),
+            Some("palikoi-moment-tensor/1") => analysis
+                .pointer("/result/beachball_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Lower-hemisphere focal mechanism beachball",
+                    "Equal-area compressional quadrants, nodal planes, and principal T/P axes.",
+                    svg,
+                )),
+            Some("palikoi-crustal-seismology/1") => analysis
+                .pointer("/result/hk_stack/hk_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Receiver-function H–kappa stacking surface",
+                    "Zhu–Kanamori Moho depth versus Vp/Vs ratio stack amplitude surface.",
+                    svg,
+                )),
+            Some("palikoi-potential-inversion/1") => analysis
+                .pointer("/result/inversion_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Regularized 2D potential-field inversion",
+                    "Depth-weighted Tikhonov subsurface density or susceptibility section selected at the L-curve corner.",
+                    svg,
+                )),
+            Some("palikoi-thermal-inversion/1") => analysis
+                .pointer("/result/thermal_inv_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Uniform vs. heterogeneous 2D heat-flow inversion",
+                    "Comparison of uniform basal-offset fit against unit-constrained k/A inversion on training and holdout stations.",
+                    svg,
+                )),
+            Some("palikoi-gnss-strain/1") => analysis
+                .pointer("/result/strain_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "GNSS velocity field and principal strain-rate axes",
+                    "Horizontal GNSS site velocities paired with Delaunay and Shen principal extension/compression axes.",
+                    svg,
+                )),
+            Some("palikoi-okada-slip-inversion/1") => analysis
+                .pointer("/result/slip_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Observed vs. Okada predicted surface displacements",
+                    "Bounded elastic half-space slip-inversion displacement fit across GNSS stations.",
+                    svg,
+                )),
             _ => None,
         };
         if let Some((title, caption, svg)) = embedded {
@@ -1007,6 +1070,27 @@ mod tests {
         let figs = export(&evidence, &mut bundle).unwrap();
         assert_eq!(figs.len(), 1);
         assert!(figs[0].svg.contains("<line"));
+        assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+
+    #[test]
+    fn renders_embedded_seismology_beachball_into_svg_and_png() {
+        let evidence = serde_json::json!({
+            "format": crate::ANALYSIS_FORMAT,
+            "analysis": {
+                "format": "palikoi-moment-tensor/1",
+                "result": {
+                    "beachball_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 320\" width=\"320\" height=\"320\"><rect width=\"320\" height=\"320\" fill=\"#ffffff\"/><circle cx=\"160\" cy=\"160\" r=\"132\" fill=\"none\" stroke=\"#1f2328\" stroke-width=\"2.0\"/></svg>"
+                }
+            }
+        });
+        let dir =
+            std::env::temp_dir().join(format!("palikoi-paper-seismotest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut bundle = Bundle::new(dir).unwrap();
+        let figs = export(&evidence, &mut bundle).unwrap();
+        assert_eq!(figs.len(), 1);
+        assert!(figs[0].svg.contains("<circle"));
         assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
     }
 }

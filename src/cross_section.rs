@@ -271,6 +271,10 @@ pub(crate) fn build(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
     Ok(receipt(SECTION, request, result))
 }
 
+pub(crate) fn polygon_gravity(vertices: &[(f64, f64)], station: (f64, f64), contrast: f64) -> f64 {
+    polygon(vertices, station, contrast)
+}
+
 fn polygon(vertices: &[Point], station: Point, contrast: f64) -> f64 {
     let origin = vertices[0];
     let edges = vertices.iter().zip(vertices.iter().cycle().skip(1));
@@ -460,20 +464,20 @@ pub(crate) fn gravity(request: &Value, packs: &[&Pack]) -> Result<Value, String>
 }
 
 #[derive(Clone)]
-struct Grid {
-    nx: usize,
-    nz: usize,
-    dx: f64,
-    dz: f64,
-    k: Vec<f64>,
-    a: Vec<f64>,
-    surface: Vec<f64>,
-    base: Vec<f64>,
-    sides: Option<[Vec<f64>; 2]>,
+pub(crate) struct Grid {
+    pub(crate) nx: usize,
+    pub(crate) nz: usize,
+    pub(crate) dx: f64,
+    pub(crate) dz: f64,
+    pub(crate) k: Vec<f64>,
+    pub(crate) a: Vec<f64>,
+    pub(crate) surface: Vec<f64>,
+    pub(crate) base: Vec<f64>,
+    pub(crate) sides: Option<[Vec<f64>; 2]>,
 }
 
 impl Grid {
-    fn surface_flux(&self, temperature: &[f64]) -> Vec<f64> {
+    pub(crate) fn surface_flux(&self, temperature: &[f64]) -> Vec<f64> {
         let (_, vertical) = self.coefficients();
         (0..self.nx)
             .map(|x| (temperature[x + self.nx] - temperature[x]) * vertical[x] * self.dz)
@@ -498,7 +502,7 @@ impl Grid {
         (wx, wz)
     }
 
-    fn solve(&self) -> Result<(Vec<f64>, f64, usize), String> {
+    pub(crate) fn solve(&self) -> Result<(Vec<f64>, f64, usize), String> {
         let nx = self.nx;
         let nz = self.nz;
         let (wx, wz) = self.coefficients();

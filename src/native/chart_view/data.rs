@@ -113,6 +113,13 @@ pub(in crate::native) fn supports(format: &str) -> bool {
             | crate::isotopes::RADIOGENIC_FORMAT
             | crate::isotopes::ISOCHRON_FORMAT
             | crate::isotopes::COSMOGENIC_FORMAT
+            | crate::seismology::CATALOG_FORMAT
+            | crate::seismology::MOMENT_TENSOR_FORMAT
+            | crate::seismology::CRUSTAL_FORMAT
+            | crate::geophysics_inv::POTENTIAL_INV_FORMAT
+            | crate::geophysics_inv::THERMAL_INV_FORMAT
+            | crate::tectonics::geodesy::STRAIN_FORMAT
+            | crate::tectonics::geodesy::SLIP_INV_FORMAT
     )
 }
 
@@ -731,20 +738,187 @@ pub(super) fn from_receipt(receipt: &Value) -> Result<Vec<Chart>, String> {
                 "al26_be10_ratio",
                 "",
             );
-            chart.push(
-                "Samples",
-                rows(result, "samples")
-                    .iter()
-                    .filter_map(|row| {
-                        Some(Sample {
-                            x: row.get("be10_slhl_normalized_atoms_g")?.number()?,
-                            y: row.get("al26_be10_normalized_ratio")?.number()?,
-                            error: None,
-                            id: row.get("id")?.text()?.into(),
-                        })
-                    })
-                    .collect(),
-                false,
+            charts.push(chart);
+        }
+        crate::seismology::CATALOG_FORMAT => {
+            let mut chart = Chart::new(
+                "Gutenberg-Richter frequency-magnitude",
+                "Magnitude",
+                "Cumulative count N(>=M)",
+                "magnitude",
+            );
+            chart.line(
+                "Observed",
+                rows(result, "fmd_bins"),
+                "magnitude",
+                "cumulative_count",
+                "",
+            );
+            chart.line(
+                "Aki-Utsu MLE fit",
+                rows(result, "fmd_bins"),
+                "magnitude",
+                "predicted_cumulative",
+                "",
+            );
+            charts.push(chart);
+        }
+        crate::seismology::CRUSTAL_FORMAT => {
+            if !rows(result, "travel_times").is_empty() {
+                let mut chart = Chart::new(
+                    "1D crustal P/S travel-time curves",
+                    "Epicentral distance (km)",
+                    "Arrival time (s)",
+                    "distance-km",
+                );
+                chart.line(
+                    "First P",
+                    rows(result, "travel_times"),
+                    "distance_km",
+                    "tp_s",
+                    "",
+                );
+                chart.line(
+                    "First S",
+                    rows(result, "travel_times"),
+                    "distance_km",
+                    "ts_s",
+                    "",
+                );
+                charts.push(chart);
+            }
+            if let Some(wad) = result.get("wadati") {
+                let mut chart =
+                    Chart::new("Wadati diagram", "P arrival (s)", "Ts - Tp (s)", "wadati");
+                chart.line(
+                    "Stations",
+                    rows(wad, "stations"),
+                    "tp_s",
+                    "ts_minus_tp_s",
+                    "",
+                );
+                charts.push(chart);
+            }
+        }
+        crate::seismology::MOMENT_TENSOR_FORMAT => {
+            let mut chart = Chart::new(
+                "Moment tensor decomposition (%)",
+                "Eigenvalue index / component",
+                "Percent / Moment",
+                "moment",
+            );
+            let mut pts = Vec::new();
+            for (i, (lbl, key)) in [
+                (1.0, "iso_percent"),
+                (2.0, "clvd_percent"),
+                (3.0, "dc_percent"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if let Some(v) = result.get(key).and_then(Value::number) {
+                    pts.push(Sample {
+                        x: lbl,
+                        y: v,
+                        error: None,
+                        id: format!("Component {} ({key})", i + 1),
+                    });
+                }
+            }
+            chart.push("Decomposition (%)", pts, false);
+            charts.push(chart);
+        }
+        crate::geophysics_inv::POTENTIAL_INV_FORMAT => {
+            let mut fit = Chart::new(
+                "2D potential inversion fit",
+                "Station distance (m)",
+                "Anomaly",
+                "distance",
+            );
+            fit.line(
+                "Observed",
+                rows(result, "predicted_stations"),
+                "distance_m",
+                "observed",
+                "",
+            );
+            fit.line(
+                "Predicted",
+                rows(result, "predicted_stations"),
+                "distance_m",
+                "predicted",
+                "",
+            );
+            charts.push(fit);
+            let mut lcurve = Chart::new("Tikhonov L-curve", "Data misfit", "Model norm", "l-curve");
+            lcurve.line(
+                "L-curve",
+                rows(result, "l_curve"),
+                "data_misfit",
+                "model_norm",
+                "",
+            );
+            charts.push(lcurve);
+        }
+        crate::geophysics_inv::THERMAL_INV_FORMAT => {
+            let mut chart = Chart::new(
+                "Heat-flow fit vs. holdout stations",
+                "Model column",
+                "Surface heat flow (mW/m2)",
+                "column",
+            );
+            chart.line(
+                "Observed",
+                rows(result, "stations"),
+                "column",
+                "observed_mw_m2",
+                "",
+            );
+            chart.line(
+                "Uniform baseline",
+                rows(result, "stations"),
+                "column",
+                "uniform_predicted_mw_m2",
+                "",
+            );
+            chart.line(
+                "Heterogeneous inversion",
+                rows(result, "stations"),
+                "column",
+                "heterogeneous_predicted_mw_m2",
+                "",
+            );
+            charts.push(chart);
+        }
+        crate::tectonics::geodesy::STRAIN_FORMAT => {
+            let mut chart = Chart::new(
+                "Delaunay triangle maximum shear strain rate",
+                "Centroid East (m)",
+                "Max shear (per yr)",
+                "east",
+            );
+            chart.line(
+                "Triangles",
+                rows(result, "triangles"),
+                "centroid_east_m",
+                "max_shear_per_yr",
+                "",
+            );
+            charts.push(chart);
+        }
+        crate::tectonics::geodesy::SLIP_INV_FORMAT => {
+            let mut chart = Chart::new(
+                "Fault patch inverted slip magnitude",
+                "Strike (deg)",
+                "Slip magnitude (m)",
+                "patches",
+            );
+            chart.line(
+                "Patches",
+                rows(result, "slip_patches"),
+                "strike_deg",
+                "slip_magnitude_m",
+                "",
             );
             charts.push(chart);
         }

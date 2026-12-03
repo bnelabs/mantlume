@@ -26,7 +26,7 @@ Palikoi — offline geoscience workbench
   palikoi ingest gpx FILE OUTPUT_PACK        Import field waypoints and traverses
   palikoi ingest kml FILE OUTPUT_PACK        Import geographic placemark geometry
   palikoi ingest las FILE OUTPUT_PACK        Import a well log with its original null sentinel
-  palikoi ingest extract MODE [ARGS...]      Delegate NetCDF-4, Parquet, DuckDB, SQL, GeoTIFF, XLSX or PostGIS extraction to palikoi-ingest
+  palikoi ingest extract MODE [ARGS...]      Delegate MiniSEED, SAC, SEG-Y, NetCDF-4, Parquet, DuckDB, SQL, GeoTIFF, XLSX or PostGIS extraction to palikoi-ingest
   palikoi ingest fetch HTTPS_URL OUTPUT_PACK [--max-bytes N] [--pagination MODE] [--max-pages N] [--page-size N] [--auth-env VAR] [--auth-header NAME]
                                              Save a single or paginated HTTPS publisher response up to 256 MiB
   palikoi qa check INPUT [PACK...] [--out REPORT.json] [--plots DIR]
@@ -38,6 +38,8 @@ Palikoi — offline geoscience workbench
   palikoi section gravity INPUT.json        Calculate Talwani polygon gravity
   palikoi section thermal INPUT.json        Solve steady 2D conduction with explicit boundaries
   palikoi section restore INPUT.json        Restore and balance 2D horizons with Epard–Groshong excess area
+  palikoi section invert-potential INPUT.json Regularized 2D/2.5D gravity & magnetic inversion with L-curve
+  palikoi section invert-thermal INPUT.json   Heterogeneous 2D thermal k/A inversion with IHFC holdout CV
   palikoi structural fabric INPUT.json      Project stereonets and compute Bingham, Vollmer, Fisher, and Kamb fabric stats
   palikoi structural paleostress INPUT.json Invert Angelier/Bott paleostress tensors and 3D slip/dilation tendencies
   palikoi spatial krige INPUT.json           Predict a field within independent terranes
@@ -78,6 +80,11 @@ Palikoi — offline geoscience workbench
   palikoi tectonics seismicity CATALOG.csv [RESULT.json] --magnitude-type TYPE [--bin-width WIDTH]
   palikoi tectonics strength INPUT.json [RESULT.json]
   palikoi tectonics fault-stress INPUT.json [RESULT.json]
+  palikoi tectonics strain INPUT.json [RESULT.json]       Delaunay & Shen GNSS velocity-gradient strain tensor
+  palikoi tectonics invert-slip INPUT.json [RESULT.json]  Bounded Okada rectangular fault-slip inversion
+  palikoi seismology catalog INPUT.json [RESULT.json]     Gutenberg-Richter Mc/b-value MLE & bootstrap CI
+  palikoi seismology moment-tensor INPUT.json [RESULT.json] ISO/DC/CLVD moment tensor & nodal beachball
+  palikoi seismology crustal INPUT.json [RESULT.json]     1D layered P/S arrivals, Wadati Vp/Vs & H-kappa stack
   palikoi geomorph drainage INPUT.json [RESULT.json]
   palikoi geomorph flexure INPUT.json [RESULT.json]
   palikoi spectra unmix INPUT.json [RESULT.json]
