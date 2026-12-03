@@ -8,5 +8,11 @@ publish = false
 
 [dependencies]
 craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "58cc5b81edbfaaea017e72936f219cb3be603657" }
-serde_json = "1"
+native-tls = "0.2"
+palikoi = { path = "../.." }
+postgres = "0.19"
+postgres-native-tls = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
 sha2 = "0.11"
+tiff = { version = "=0.11.3", default-features = false, features = ["deflate", "lzw"] }

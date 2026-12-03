@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added SHA-256-pinned OSTN15 horizontal datum conversion, geographic GeoTIFF coverage import with floating-point atlas grids, and a read-only PostgreSQL/PostGIS extraction workflow.
+
 - Added push and pull-request checks across Linux, macOS and Windows. Added offline synthetic thermodynamic controls, native CLI and MCP replay tests, and checks for the independent Paper crate and Swift editor.
 - Aligned Linux package names with the published archives, added lifecycle checks for published-version upgrades, and corrected Arch prerelease ordering.
 - Split the native workspace controllers, shortened modal state borrows, fixed Intel macOS structure-return dispatch and surfaced Foundation transfer errors.

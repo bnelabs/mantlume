@@ -1,6 +1,7 @@
 //! Offline source ingestion with byte-preserving, replayable mappings.
 
 pub(crate) mod coords;
+pub(crate) mod coverage;
 mod erddap;
 pub(crate) mod formats;
 mod las;

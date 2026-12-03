@@ -1,5 +1,8 @@
 //! Geographic parsing and inverse projections with explicit datum metadata.
 
+#[path = "ostn15.rs"]
+mod ostn15;
+
 use crate::{
     experiment::{field, fields, label},
     json::Value,
@@ -107,9 +110,13 @@ fn utm(easting: f64, northing: f64, zone: usize, south: bool, ellipsoid: (f64, f
     )
 }
 
-fn british_grid(easting: f64, northing: f64) -> Result<(f64, f64), String> {
+fn national_grid_inverse(
+    easting: f64,
+    northing: f64,
+    ellipsoid: (f64, f64),
+) -> Result<(f64, f64), String> {
     // Ordnance Survey, A Guide to Coordinate Systems in Great Britain, Annex C.
-    let (a, inverse_flattening) = AIRY_1830;
+    let (a, inverse_flattening) = ellipsoid;
     let b = a * (1.0 - 1.0 / inverse_flattening);
     let e2 = eccentricity_squared(inverse_flattening);
     let scale = 0.999_601_271_7;
@@ -152,7 +159,14 @@ fn british_grid(easting: f64, northing: f64) -> Result<(f64, f64), String> {
         - (61.0 + 662.0 * t + 1320.0 * t * t + 720.0 * t.powi(3)) * d.powi(7)
             / (5040.0 * cosine * nu.powi(7));
 
+    Ok((lat, lon))
+}
+
+fn british_grid(easting: f64, northing: f64) -> Result<(f64, f64), String> {
+    let (lat, lon) = national_grid_inverse(easting, northing, AIRY_1830)?;
     // OSGB36 to WGS84, using the Ordnance Survey position-vector convention.
+    let (a, inverse_flattening) = AIRY_1830;
+    let e2 = eccentricity_squared(inverse_flattening);
     let (sine, cosine) = lat.sin_cos();
     let nu = a / (1.0 - e2 * sine.powi(2)).sqrt();
     let (x, y, z) = (
@@ -250,8 +264,11 @@ pub(crate) fn convert(request: &Value) -> Result<Value, String> {
             fields(
                 request,
                 "British National Grid coordinates",
-                &["system", "easting_m", "northing_m"],
+                &["system", "easting_m", "northing_m", "ostn15"],
             )?;
+            if let Some(pin) = request.get("ostn15") {
+                return ostn15::convert(request, pin);
+            }
             let easting = bounded(request, "easting_m", 0.0, 700_000.0)?;
             let northing = bounded(request, "northing_m", 0.0, 1_300_000.0)?;
             let (lat, lon) = british_grid(easting, northing)?;

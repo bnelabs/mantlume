@@ -47,6 +47,8 @@ mod toluca_mixing;
 mod uq;
 mod whole_rock;
 
+pub use ingest::coverage::{CoverageSource, GeographicCoverage};
+
 #[cfg(target_os = "macos")]
 mod native;
 

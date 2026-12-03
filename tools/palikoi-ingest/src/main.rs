@@ -1,6 +1,8 @@
 //! Optional offline extractors for before geoscience normalization.
 
+mod coverage;
 mod netcdf;
+mod postgresql;
 mod shapefile;
 mod sqlite;
 #[path = "../../workbook_cells.rs"]
@@ -13,7 +15,7 @@ use std::{fs::File, io::Read, path::Path};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const MAX_SOURCE: u64 = 40_000_000;
-const USAGE: &str = "palikoi-ingest sqlite DATABASE TABLE ROW_LIMIT\npalikoi-ingest geopackage DATABASE TABLE ROW_LIMIT\npalikoi-ingest xlsx WORKBOOK FIRST_ROW LAST_ROW [SHEET ...]\npalikoi-ingest netcdf FILE VARIABLE VALUE_LIMIT\npalikoi-ingest shapefile GEOMETRY.shp ATTRIBUTES.dbf CRS.prj";
+const USAGE: &str = "palikoi-ingest sqlite DATABASE TABLE ROW_LIMIT\npalikoi-ingest geopackage DATABASE TABLE ROW_LIMIT\npalikoi-ingest xlsx WORKBOOK FIRST_ROW LAST_ROW [SHEET ...]\npalikoi-ingest netcdf FILE VARIABLE VALUE_LIMIT\npalikoi-ingest shapefile GEOMETRY.shp ATTRIBUTES.dbf CRS.prj\npalikoi-ingest postgresql REQUEST.json [CONNECTION_ENV_VAR]\npalikoi-ingest coverage GEOTIFF_OR_RESPONSE_PACK OUTPUT_PACK UNITS DATUM [QUANTITY]";
 
 fn source(path: &Path) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
@@ -59,6 +61,27 @@ fn run() -> Result<()> {
         }
         [mode, shp, dbf, prj] if mode == "shapefile" => {
             shapefile::extract(Path::new(shp), Path::new(dbf), Path::new(prj))?
+        }
+        [mode, path, setting @ ..] if mode == "postgresql" && setting.len() <= 1 => {
+            postgresql::extract(
+                Path::new(path),
+                setting
+                    .first()
+                    .map_or("PALIKOI_DATABASE_URL", String::as_str),
+            )?
+        }
+        [mode, path, destination, units, datum, quantity @ ..]
+            if mode == "coverage" && quantity.len() <= 1 =>
+        {
+            let report = coverage::publish(
+                Path::new(path),
+                Path::new(destination),
+                units,
+                datum,
+                quantity.first().cloned(),
+            )?;
+            println!("{report}");
+            return Ok(());
         }
         [help] if matches!(help.as_str(), "--help" | "-h") => {
             println!("{USAGE}");

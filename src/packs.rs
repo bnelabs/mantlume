@@ -28,6 +28,7 @@ use std::time::SystemTime;
 
 const VECTOR_MAGIC: &[u8; 8] = b"MTLV001\n";
 const GRID_MAGIC: &[u8; 8] = b"MTLG001\n";
+pub(crate) const FLOAT_GRID_MAGIC: &[u8; 8] = b"MTLG002\n";
 const MIB: u64 = 1024 * 1024;
 const MAX_LAYER_BYTES: u64 = 960 * MIB;
 const MAX_PACK_BYTES: u64 = 2 * 1024 * MIB;
@@ -190,6 +191,7 @@ impl Extent {
 
 pub struct Grid {
     bytes: Vec<u8>,
+    floating_samples: bool,
     bounds: Option<Extent>,
     pub width: usize,
     pub height: usize,
@@ -1098,9 +1100,11 @@ impl Grid {
             bytes: &bytes,
             pos: 0,
         };
-        if reader.take(8)? != GRID_MAGIC {
-            return Err("Unrecognized grid layer format.".into());
-        }
+        let floating_samples = match reader.take(8)? {
+            magic if magic == GRID_MAGIC => false,
+            magic if magic == FLOAT_GRID_MAGIC => true,
+            _ => return Err("Unrecognized grid layer format.".into()),
+        };
         let width = reader.u32()? as usize;
         let height = reader.u32()? as usize;
         let bounds = entry.get("bounds_east_degrees").map(|value| {
@@ -1122,7 +1126,7 @@ impl Grid {
             || (bounds.is_none() && width != height.saturating_mul(2))
             || width
                 .checked_mul(height)
-                .and_then(|p| p.checked_mul(2))
+                .and_then(|p| p.checked_mul(if floating_samples { 8 } else { 2 }))
                 .and_then(|s| s.checked_add(16))
                 != Some(bytes.len())
         {
@@ -1144,6 +1148,7 @@ impl Grid {
         }
         Ok(Self {
             bytes,
+            floating_samples,
             bounds,
             width,
             height,
@@ -1187,12 +1192,20 @@ impl Grid {
         if column >= self.width || row >= self.height {
             return None;
         }
-        let start = 16 + 2 * (row * self.width + column);
-        let value = i16::from_le_bytes(*self.bytes.get(start..)?.first_chunk::<2>()?);
+        let index = row * self.width + column;
+        let value = if self.floating_samples {
+            let start = 16 + 8 * index;
+            let value = f64::from_le_bytes(*self.bytes.get(start..)?.first_chunk::<8>()?);
+            value.is_finite().then_some(value)
+        } else {
+            let start = 16 + 2 * index;
+            let value = i16::from_le_bytes(*self.bytes.get(start..)?.first_chunk::<2>()?);
+            (value != i16::MIN).then_some(f64::from(value))
+        };
         Some(GridCell {
             column,
             row,
-            value: (value != i16::MIN).then_some(f64::from(value) * self.scale + self.offset),
+            value: value.map(|value| value * self.scale + self.offset),
         })
     }
 
