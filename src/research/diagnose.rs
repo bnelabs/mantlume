@@ -511,7 +511,7 @@ pub(super) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
     fields(
         request,
         "reference diagnosis",
-        &["case", "project", "capsule_contrasts"],
+        &["case", "project", "capsule_contrasts", "attribution"],
     )?;
     let case = label(request, "case")?;
     let contrasts = match request.get("capsule_contrasts") {
@@ -519,10 +519,29 @@ pub(super) fn run(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
         None => false,
         _ => return Err("Use true or false for capsule_contrasts.".into()),
     };
-    let report = match case {
+    let attribution = match request.get("attribution") {
+        Some(Value::Bool(value)) => *value,
+        None => false,
+        _ => return Err("Use true or false for attribution.".into()),
+    };
+    let mut report = match case {
         "acebuches" | "16lzwx2" if request.get("project").is_none() => capsule(case, contrasts)?,
         "whetstone" | "west-buchan" if !contrasts => field_case(case, request.get("project"), packs)?,
-        _ => return Err("Choose acebuches, 16lzwx2, whetstone or west-buchan. Supply an optional project only for field comparisons.".into()),
+        "lascar" if request.get("project").is_none() && !contrasts => {
+            field(&super::calibration::run(&Value::object([("case", "lascar".into())]), packs)?, "result")?.clone()
+        }
+        _ => return Err("Choose acebuches, 16lzwx2, lascar, whetstone or west-buchan. Supply an optional project only for field comparisons.".into()),
     };
+    if attribution
+        && matches!(case, "acebuches" | "whetstone")
+        && let Value::Object(ref mut fields) = report
+    {
+        let attr_req = Value::object([("case", case.into())]);
+        let attr_receipt = super::calibration::run(&attr_req, packs)?;
+        fields.insert(
+            "calibration_attribution".into(),
+            field(&attr_receipt, "result")?.clone(),
+        );
+    }
     Ok(receipt(FORMAT, request, report))
 }

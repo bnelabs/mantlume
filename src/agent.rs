@@ -72,10 +72,15 @@ fn output_schema(name: &str) -> Value {
             ("data", "object"),
         ],
         "fetch_remote_dataset" => &[("format", "string")],
-        "convert_coordinates" => &[
+        "convert_coordinates"
+        | "run_calibration_attribution"
+        | "run_nested_sampling"
+        | "run_joint_inversion" => &[
             ("format", "string"),
-            ("result", "object"),
+            ("app_version", "string"),
+            ("request", "object"),
             ("request_sha256", "string"),
+            ("result", "object"),
         ],
         "audit_data_quality" => &[
             ("format", "string"),

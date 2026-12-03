@@ -1,5 +1,7 @@
 mod forward;
+pub(crate) mod joint;
 pub(crate) mod mcmc;
+pub(crate) mod nested;
 mod sobol;
 
 use crate::{
@@ -35,7 +37,7 @@ pub(crate) struct Range {
 }
 
 impl Range {
-    fn read(row: &Value, domain: Self) -> Result<Self, String> {
+    pub(crate) fn read(row: &Value, domain: Self) -> Result<Self, String> {
         let low = bounded(row, "minimum", domain.low, domain.high)?;
         let high = bounded(row, "maximum", low, domain.high)?;
         if low == high {
@@ -75,20 +77,20 @@ pub(crate) fn quantile(sorted: &[f64], fraction: f64) -> f64 {
     sorted[lo] + (index - lo as f64) * (sorted[hi] - sorted[lo])
 }
 
-fn seed(request: &Value) -> Result<u64, String> {
+pub(crate) fn seed(request: &Value) -> Result<u64, String> {
     request
         .get("seed")
         .and_then(Value::u64)
         .ok_or_else(|| "Supply an unsigned 64-bit seed.".into())
 }
 
-enum Prior {
+pub(crate) enum Prior {
     Uniform,
     Gaussian { mean: f64, sigma: f64, log: bool },
 }
 
 impl Prior {
-    fn read(row: &Value, range: Range) -> Result<Self, String> {
+    pub(crate) fn read(row: &Value, range: Range) -> Result<Self, String> {
         let input = field(row, "prior")?;
         let kind = label(input, "kind")?;
         if kind == "uniform" {
@@ -111,7 +113,7 @@ impl Prior {
         })
     }
 
-    fn log_density(&self, value: f64) -> f64 {
+    pub(crate) fn log_density(&self, value: f64) -> f64 {
         match *self {
             Self::Uniform => 0.0,
             Self::Gaussian { mean, sigma, log } => {

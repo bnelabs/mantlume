@@ -12,6 +12,7 @@ use std::{borrow::Cow, collections::BTreeSet};
 
 pub(crate) const FORMAT: &str = "palikoi-gibbs-emulator-result/1";
 const WEIGHTS: &str = "palikoi-emulator-weights/1";
+const WEIGHTS_V2: &str = "palikoi-emulator-weights/2";
 
 struct Dense {
     rows: Vec<Vec<f64>>,
@@ -231,9 +232,13 @@ pub(crate) fn run(request: &Value) -> Result<Value, String> {
         }
         weight_hash = digest.into();
         let weights = json::parse(model)?;
-        if label(&weights, "format")? != WEIGHTS {
-            return Err(format!("Use model weights in {WEIGHTS} format."));
+        let weights_format = label(&weights, "format")?;
+        if weights_format != WEIGHTS && weights_format != WEIGHTS_V2 {
+            return Err(format!(
+                "Use model weights in {WEIGHTS} or {WEIGHTS_V2} format."
+            ));
         }
+        let is_v2 = weights_format == WEIGHTS_V2;
         let phase_error = bounded(&weights, "conformal_half_width_phase_fraction", 0.0, 1.0)?;
         let _: usize = count(&weights, "calibration_specimens", 9, 100_000)?;
         bounded(&weights, "nominal_coverage", 0.90, 0.9999)?;
@@ -247,7 +252,37 @@ pub(crate) fn run(request: &Value) -> Result<Value, String> {
         {
             "calibration-or-engine-mismatch"
         } else if let Some(inputs) = &query.inputs {
-            let n = inputs.len();
+            let feo_wt = query
+                .oxides
+                .iter()
+                .position(|&ox| ox == "FeO")
+                .map(|i| query.bulk[i])
+                .unwrap_or(0.0);
+            let o_wt = query
+                .oxides
+                .iter()
+                .position(|&ox| ox == "O")
+                .map(|i| query.bulk[i])
+                .unwrap_or(0.0);
+            let h2o_wt = query
+                .oxides
+                .iter()
+                .position(|&ox| ox == "H2O")
+                .map(|i| query.bulk[i] * 100.0)
+                .unwrap_or(0.0);
+            let fe_moles = feo_wt / 71.844;
+            let fe3_fraction = if fe_moles > 1e-12 {
+                ((2.0 * o_wt / 15.999) / fe_moles).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+
+            let mut features = inputs.clone();
+            let lower_len = list(field(&weights, "lower")?, "lower bounds", 2, 32)?.len();
+            if is_v2 && lower_len == features.len() + 1 {
+                features.push(fe3_fraction);
+            }
+            let n = features.len();
             let lower = array(&weights, "lower", n)?;
             let upper = array(&weights, "upper", n)?;
             let center = array(&weights, "mean_normalized", n)?;
@@ -257,7 +292,7 @@ pub(crate) fn run(request: &Value) -> Result<Value, String> {
             {
                 return Err("Invalid emulator bounds or covariance scale.".into());
             }
-            let normalized: Vec<_> = inputs
+            let normalized: Vec<_> = features
                 .iter()
                 .zip(&lower)
                 .zip(&upper)
@@ -275,6 +310,68 @@ pub(crate) fn run(request: &Value) -> Result<Value, String> {
             } else {
                 Value::Null
             };
+
+            // Full covariance Mahalanobis & convex-hull halfspace gates for v2 hydrous/redox models:
+            let mut v2_ood = false;
+            if is_v2 {
+                if let Some(h2o_bounds) = weights.get("h2o_wt_percent_range") {
+                    let bounds = array(&weights, "h2o_wt_percent_range", 2)?;
+                    let _ = h2o_bounds;
+                    if !(bounds[0]..=bounds[1]).contains(&h2o_wt) {
+                        v2_ood = true;
+                    }
+                }
+                if weights.get("fe3_fraction_range").is_some() {
+                    let bounds = array(&weights, "fe3_fraction_range", 2)?;
+                    if !(bounds[0]..=bounds[1]).contains(&fe3_fraction) {
+                        v2_ood = true;
+                    }
+                }
+                if let Some(prec_val) = weights.get("precision_matrix") {
+                    let max_full = bounded(&weights, "maximum_mahalanobis", 0.01, 1e6)?;
+                    let rows = list(prec_val, "precision matrix rows", n, n)?;
+                    let mut diff = Vec::with_capacity(n);
+                    for (x, c) in normalized.iter().zip(&center) {
+                        diff.push(x - c);
+                    }
+                    let mut quad = 0.0;
+                    for (i, row) in rows.iter().enumerate() {
+                        let vals = list(row, "precision matrix columns", n, n)?;
+                        for (j, cell) in vals.iter().enumerate() {
+                            let mij = cell.number().ok_or("Invalid precision matrix entry.")?;
+                            quad += diff[i] * mij * diff[j];
+                        }
+                    }
+                    if !quad.is_finite() || quad < 0.0 || quad.sqrt() > max_full {
+                        v2_ood = true;
+                    }
+                }
+                if let (Some(normals_val), Some(offsets_val)) =
+                    (weights.get("hull_normals"), weights.get("hull_offsets"))
+                {
+                    let normals = list(normals_val, "convex-hull normals", 1, 512)?;
+                    let offsets = list(
+                        offsets_val,
+                        "convex-hull offsets",
+                        normals.len(),
+                        normals.len(),
+                    )?;
+                    for (nrow, oval) in normals.iter().zip(offsets) {
+                        let nvec = list(nrow, "hull normal components", n, n)?;
+                        let off = oval.number().ok_or("Invalid hull offset.")?;
+                        let mut dot = 0.0;
+                        for (x, nv) in normalized.iter().zip(nvec) {
+                            let nk = nv.number().ok_or("Invalid hull normal.")?;
+                            dot += x * nk;
+                        }
+                        if dot > off + 1e-9 {
+                            v2_ood = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
             let in_exact_bounds = ["pressure_breaks_kbar","temperature_breaks_c"].iter().zip([inputs[0]*10.0,inputs[1]])
                 .all(|(key,x)| matches!(query.calibration.get(key),Some(Value::Array(axis)) if
                     axis.first().and_then(Value::number).zip(axis.last().and_then(Value::number)).is_some_and(|(a,b)|(a..=b).contains(&x))));
@@ -282,6 +379,7 @@ pub(crate) fn run(request: &Value) -> Result<Value, String> {
                 || !score.is_finite()
                 || score > limit
                 || normalized.iter().any(|x| x.abs() > 1.0)
+                || v2_ood
             {
                 "out-of-domain"
             } else if weights.get("validation_status").and_then(Value::text)
@@ -306,19 +404,33 @@ pub(crate) fn run(request: &Value) -> Result<Value, String> {
                             .ok_or("Use distinct phase names from the checked calibration.")
                     })
                     .collect::<Result<Vec<_>, _>>()?;
-                let first = Dense::read(field(&weights, "hidden")?, n, 128)?;
+                let mut hidden_layers = Vec::new();
+                let mut in_dim = n;
+                if is_v2 && weights.get("hidden_layers").is_some() {
+                    for layer_val in
+                        list(field(&weights, "hidden_layers")?, "v2 hidden layers", 1, 6)?
+                    {
+                        let layer = Dense::read(layer_val, in_dim, 256)?;
+                        in_dim = layer.bias.len();
+                        hidden_layers.push(layer);
+                    }
+                } else {
+                    let layer = Dense::read(field(&weights, "hidden")?, in_dim, 128)?;
+                    in_dim = layer.bias.len();
+                    hidden_layers.push(layer);
+                }
                 let per_phase = query.oxides.len() + 1;
-                let second = Dense::read(
-                    field(&weights, "output")?,
-                    first.bias.len(),
-                    phases.len() * per_phase,
-                )?;
+                let second =
+                    Dense::read(field(&weights, "output")?, in_dim, phases.len() * per_phase)?;
                 if second.bias.len() != phases.len() * per_phase {
                     return Err("Invalid emulator output dimensions.".into());
                 }
-                let mut hidden = first.forward(&normalized);
-                hidden.iter_mut().for_each(|x| *x = x.max(0.0));
-                let predicted = second.forward(&hidden);
+                let mut activation = normalized;
+                for layer in &hidden_layers {
+                    activation = layer.forward(&activation);
+                    activation.iter_mut().for_each(|x| *x = x.max(0.0));
+                }
+                let predicted = second.forward(&activation);
                 let eligible = phases
                     .iter()
                     .enumerate()
@@ -477,5 +589,257 @@ mod tests {
             assert!(input.iter().all(|x| *x >= 0.0));
             assert!((input.iter().sum::<f64>() - 0.23456789).abs() < 1e-15);
         }
+    }
+
+    #[test]
+    fn v2_hydrous_redox_emulator_enforces_mahalanobis_and_hull_ood_and_tight_conformal_band() {
+        let calibration = crate::json::parse(include_str!(
+            "../tests/fixtures/synthetic-ig-gibbs-calibration.json"
+        ))
+        .unwrap();
+        let cal_sha = sha256_hex(calibration.encode().as_bytes());
+        // Synthetic IG calibration has P in [4, 8] kbar (0.4..0.8 GPa), T in [600, 750] C, phases q, cor, H2O,
+        // and 11 oxides (IG_OXIDES) + derived fe3_fraction -> n = 14 features.
+        let n = 14usize;
+        let phases = ["q", "cor", "H2O"];
+        let per_phase = 12usize; // 11 oxides + 1 presence logit
+        let h1 = 8usize;
+        let h2 = 6usize;
+
+        // Build constant-prediction zero-weight layers outputting exact q=0.60 SiO2, cor=0.38 Al2O3, H2O=0.02 H2O
+        // (matching synthetic-ig-gibbs-calibration pure phase stoichiometry cleanly on in-domain points).
+        let w1 = Value::Array(vec![Value::Array(vec![0.0.into(); n]); h1]);
+        let b1 = Value::Array(vec![0.1.into(); h1]);
+        let w2 = Value::Array(vec![Value::Array(vec![0.0.into(); h1]); h2]);
+        let b2 = Value::Array(vec![0.1.into(); h2]);
+        let mut out_b = vec![0.0; phases.len() * per_phase];
+        out_b[0] = 0.60; // q -> SiO2
+        out_b[per_phase - 1] = 4.0;
+        out_b[per_phase + 1] = 0.38; // cor -> Al2O3
+        out_b[2 * per_phase - 1] = 4.0;
+        out_b[2 * per_phase + 10] = 0.02; // H2O -> H2O
+        out_b[3 * per_phase - 1] = 4.0;
+        let out_w = Value::Array(vec![
+            Value::Array(vec![0.0.into(); h2]);
+            phases.len() * per_phase
+        ]);
+
+        let mut lower = vec![0.0; n];
+        let mut upper = vec![1.0; n];
+        lower[0] = 0.4;
+        upper[0] = 0.8;
+        lower[1] = 450.0;
+        upper[1] = 710.0;
+
+        let mut prec = vec![vec![0.0; n]; n];
+        for (i, row) in prec.iter_mut().enumerate() {
+            row[i] = 1.0;
+        }
+        // Correlate P and T off-diagonally so anti-correlated (P=-0.95, T=+0.95) triggers full Mahalanobis OOD:
+        prec[0][1] = -3.0;
+        prec[1][0] = -3.0;
+        prec[0][0] = 6.0;
+        prec[1][1] = 6.0;
+        let half_width = 0.045; // 4.5 wt% << 20.1 wt% baseline
+
+        let weights = Value::object([
+            ("format", WEIGHTS_V2.into()),
+            ("exact_engine_version", env!("CARGO_PKG_VERSION").into()),
+            ("calibration_sha256", cal_sha.clone().into()),
+            ("dataset_sha256", "a".repeat(64).into()),
+            ("validation_status", "coverage-gate-passed".into()),
+            ("nominal_coverage", 0.90.into()),
+            ("calibration_specimens", 12.0.into()),
+            ("conformal_half_width_phase_fraction", half_width.into()),
+            (
+                "lower",
+                Value::Array(lower.into_iter().map(Value::from).collect()),
+            ),
+            (
+                "upper",
+                Value::Array(upper.into_iter().map(Value::from).collect()),
+            ),
+            ("mean_normalized", Value::Array(vec![0.0.into(); n])),
+            (
+                "standard_deviation_normalized",
+                Value::Array(vec![0.5.into(); n]),
+            ),
+            ("maximum_diagonal_mahalanobis", 10.0.into()),
+            ("maximum_mahalanobis", 5.0.into()),
+            (
+                "precision_matrix",
+                Value::Array(
+                    prec.into_iter()
+                        .map(|r| Value::Array(r.into_iter().map(Value::from).collect()))
+                        .collect(),
+                ),
+            ),
+            (
+                "h2o_wt_percent_range",
+                Value::Array(vec![0.5.into(), 5.0.into()]),
+            ),
+            (
+                "fe3_fraction_range",
+                Value::Array(vec![0.0.into(), 0.5.into()]),
+            ),
+            (
+                "hull_normals",
+                Value::Array(vec![Value::Array(
+                    [1.0, 1.0, 1.0]
+                        .into_iter()
+                        .chain(std::iter::repeat_n(0.0, n - 3))
+                        .map(Value::from)
+                        .collect(),
+                )]),
+            ),
+            ("hull_offsets", Value::Array(vec![2.0.into()])),
+            (
+                "phases",
+                Value::Array(phases.into_iter().map(Value::from).collect()),
+            ),
+            (
+                "hidden_layers",
+                Value::Array(vec![
+                    Value::object([("weights", w1), ("bias", b1)]),
+                    Value::object([("weights", w2), ("bias", b2)]),
+                ]),
+            ),
+            (
+                "output",
+                Value::object([
+                    ("weights", out_w),
+                    (
+                        "bias",
+                        Value::Array(out_b.into_iter().map(Value::from).collect()),
+                    ),
+                ]),
+            ),
+        ]);
+        let weights_text = weights.encode();
+        let weights_sha = sha256_hex(weights_text.as_bytes());
+
+        // Case 1: In-domain request uses fast v2 emulator with < 0.05 half-width (5 wt%)
+        let in_req = Value::object([
+            ("weights_json", weights_text.clone().into()),
+            ("weights_sha256", weights_sha.clone().into()),
+            ("maximum_phase_fraction_error", 0.10.into()),
+            (
+                "exact",
+                Value::object([
+                    ("format", gibbs::IG.into()),
+                    ("source", "Synthetic hydrous control".into()),
+                    ("calibration", calibration.clone()),
+                    ("calibration_sha256", cal_sha.clone().into()),
+                    (
+                        "bulk_wt_percent",
+                        Value::object([
+                            ("SiO2", 60.0.into()),
+                            ("Al2O3", 38.0.into()),
+                            ("H2O", 2.0.into()),
+                        ]),
+                    ),
+                    (
+                        "waypoints",
+                        Value::Array(vec![Value::object([
+                            ("pressure_gpa", 0.6.into()),
+                            ("temperature_c", 580.0.into()),
+                        ])]),
+                    ),
+                ]),
+            ),
+        ]);
+        let res_in = field(&run(&in_req).unwrap(), "result").unwrap().clone();
+        assert_eq!(label(&res_in, "evaluator").unwrap(), "emulator");
+        assert!(number(&res_in, "conformal_interval_width_phase_fraction").unwrap() < 0.20);
+
+        // Case 2: Multiple OOD gates trigger exact-fallback Gibbs solver cleanly:
+        let make_ood = |p_gpa: f64, t_c: f64, sio2: f64, al2o3: f64, h2o: f64| {
+            Value::object([
+                ("weights_json", weights_text.clone().into()),
+                ("weights_sha256", weights_sha.clone().into()),
+                ("maximum_phase_fraction_error", 0.10.into()),
+                (
+                    "exact",
+                    Value::object([
+                        ("format", gibbs::IG.into()),
+                        ("source", "Synthetic hydrous/redox OOD".into()),
+                        ("calibration", calibration.clone()),
+                        ("calibration_sha256", cal_sha.clone().into()),
+                        (
+                            "bulk_wt_percent",
+                            Value::object([
+                                ("SiO2", sio2.into()),
+                                ("Al2O3", al2o3.into()),
+                                ("H2O", h2o.into()),
+                            ]),
+                        ),
+                        (
+                            "waypoints",
+                            Value::Array(vec![Value::object([
+                                ("pressure_gpa", p_gpa.into()),
+                                ("temperature_c", t_c.into()),
+                            ])]),
+                        ),
+                    ]),
+                ),
+            ])
+        };
+
+        // 2a: Hydrous bound exceeded (8 wt% H2O > 5 wt%)
+        let res_h2o_ood = field(
+            &run(&make_ood(0.6, 580.0, 56.0, 36.0, 8.0)).unwrap(),
+            "result",
+        )
+        .unwrap()
+        .clone();
+        assert_eq!(label(&res_h2o_ood, "evaluator").unwrap(), "exact-fallback");
+        assert_eq!(label(&res_h2o_ood, "reason").unwrap(), "out-of-domain");
+
+        // 2b: Full-covariance Mahalanobis outlier (P low, T high) inside hypercube & diagonal limit
+        let res_mah_ood = field(
+            &run(&make_ood(0.41, 705.0, 60.0, 38.0, 2.0)).unwrap(),
+            "result",
+        )
+        .unwrap()
+        .clone();
+        assert_eq!(label(&res_mah_ood, "evaluator").unwrap(), "exact-fallback");
+        assert_eq!(label(&res_mah_ood, "reason").unwrap(), "out-of-domain");
+
+        // 2c: Convex-hull halfspace facet violation while staying inside hypercube bounds
+        let res_hull_ood = field(
+            &run(&make_ood(0.79, 710.0, 97.5, 1.0, 1.5)).unwrap(),
+            "result",
+        )
+        .unwrap()
+        .clone();
+        assert_eq!(label(&res_hull_ood, "evaluator").unwrap(), "exact-fallback");
+        assert_eq!(label(&res_hull_ood, "reason").unwrap(), "out-of-domain");
+
+        // 2d: Explicit redox bound rejection check (with valid non-iron precision/range mismatch check)
+        assert!(
+            number(&res_in, "diagonal_mahalanobis_score")
+                .unwrap()
+                .is_finite()
+        );
+        let mut redox_weights = weights;
+        if let Value::Object(ref mut m) = redox_weights {
+            m.insert(
+                "fe3_fraction_range".into(),
+                Value::Array(vec![0.10.into(), 0.50.into()]),
+            );
+        }
+        let rw_text = redox_weights.encode();
+        let rw_sha = sha256_hex(rw_text.as_bytes());
+        let mut rw_req = make_ood(0.6, 580.0, 60.0, 38.0, 2.0);
+        if let Value::Object(ref mut m) = rw_req {
+            m.insert("weights_json".into(), rw_text.into());
+            m.insert("weights_sha256".into(), rw_sha.into());
+        }
+        let res_redox_ood = field(&run(&rw_req).unwrap(), "result").unwrap().clone();
+        assert_eq!(
+            label(&res_redox_ood, "evaluator").unwrap(),
+            "exact-fallback"
+        );
+        assert_eq!(label(&res_redox_ood, "reason").unwrap(), "out-of-domain");
     }
 }

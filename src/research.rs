@@ -1,5 +1,6 @@
 //! Dispatch for explicit-input, read-only scientific calculations.
 
+mod calibration;
 mod diagnose;
 
 use crate::{
@@ -62,8 +63,28 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
         format: diagnose::FORMAT,
         description: "Recalculate a capsule or field control and quantify supported observation and sensitivity residuals.",
         required: &[("case", "string")],
-        optional: &[("project", "object"), ("capsule_contrasts", "boolean")],
+        optional: &[
+            ("project", "object"),
+            ("capsule_contrasts", "boolean"),
+            ("attribution", "boolean"),
+        ],
         calculate: Calculation::PackBound(diagnose::run, diagnose::needs_packs),
+    },
+    Workflow {
+        command: "research",
+        action: "calibrate",
+        tool: "run_calibration_attribution",
+        format: calibration::FORMAT,
+        description: "Quantify water, redox-buffer (FMQ/NNO/HM), domain-bulk, and minor-oxide residual attributions for benchmark controls.",
+        required: &[("case", "string")],
+        optional: &[
+            ("oxides_wt_percent", "object"),
+            ("pressure_gpa", "number"),
+            ("temperature_c", "number"),
+            ("buffer", "string"),
+            ("delta_log_f_o2", "number"),
+        ],
+        calculate: Calculation::PackBound(calibration::run, calibration::needs_packs),
     },
     Workflow {
         command: "study",
@@ -708,6 +729,48 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
         required: &[("source", "string"), ("model", "object")],
         optional: &[("parameter", "string"), ("value", "number")],
         calculate: Calculation::Local(uq::derivatives),
+    },
+    Workflow {
+        command: "uq",
+        action: "nested",
+        tool: "run_nested_sampling",
+        format: uq::nested::NESTED_FORMAT,
+        description: "Estimate Bayesian marginal log-evidence (log Z), information H, and pairwise Bayes factors via ellipsoidal nested sampling.",
+        required: &[("source", "string"), ("seed", "integer")],
+        optional: &[
+            ("live_points", "integer"),
+            ("evidence_tolerance", "number"),
+            ("max_iterations", "integer"),
+            ("model", "object"),
+            ("parameters", "array"),
+            ("observations", "array"),
+            ("models", "array"),
+        ],
+        calculate: Calculation::PackBound(uq::nested::nested, uq::nested::needs_packs),
+    },
+    Workflow {
+        command: "uq",
+        action: "joint",
+        tool: "run_joint_inversion",
+        format: uq::joint::JOINT_FORMAT,
+        description: "Invert shared burial depth, heat flux, exhumation rate, radiogenic heat production, and retained water across coupled petrology, thermochronology, and thermal-gravity observables.",
+        required: &[
+            ("source", "string"),
+            ("seed", "integer"),
+            ("parameters", "array"),
+            ("observations", "array"),
+        ],
+        optional: &[
+            ("walkers", "integer"),
+            ("steps", "integer"),
+            ("burn_in", "integer"),
+            ("live_points", "integer"),
+            ("evidence_tolerance", "number"),
+            ("defaults", "object"),
+            ("crust", "object"),
+            ("metapelite_bulk", "object"),
+        ],
+        calculate: Calculation::PackBound(uq::joint::joint, uq::joint::needs_packs),
     },
 ];
 

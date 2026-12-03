@@ -95,14 +95,27 @@ def sweep(binary, template, design, calibration_file=None):
         request = Path(scratch, "exact.json")
         for split, groups in partitions(specimens, rng, design.get("reserved_test_specimens")).items():
             rows = []
+            h2o_domain = design.get("h2o_wt_percent")
+            fe3_domain = design.get("fe3_fraction")
+            hydrous_redox = bool(design.get("hydrous_redox") or h2o_domain or fe3_domain)
             for specimen in groups:
                 pressures = lhs(rng, design["pressure_gpa"], count)
                 temperatures = lhs(rng, design["temperature_c"], count)
-                bulk = specimen["bulk_wt_percent"]
-                total = sum(bulk.values())
-                for pressure, temperature in zip(pressures, temperatures, strict=True):
+                waters = lhs(rng, h2o_domain, count) if h2o_domain else [None] * count
+                fe3s = lhs(rng, fe3_domain, count) if fe3_domain else [None] * count
+                base_bulk = specimen["bulk_wt_percent"]
+                for pressure, temperature, h2o_wt, fe3_frac in zip(
+                    pressures, temperatures, waters, fe3s, strict=True
+                ):
                     if not specimen["source"].strip():
                         raise ValueError("Every specimen requires a cited source.")
+                    bulk = dict(base_bulk)
+                    if h2o_wt is not None and "H2O" in oxides:
+                        bulk["H2O"] = h2o_wt
+                    if fe3_frac is not None and "O" in oxides and "FeO" in bulk:
+                        fe_moles = bulk["FeO"] / 71.844
+                        bulk["O"] = 0.5 * fe_moles * fe3_frac * 15.999
+                    total = sum(bulk.values())
                     case = {
                         **template,
                         "bulk_wt_percent": bulk,
@@ -132,14 +145,25 @@ def sweep(binary, template, design, calibration_file=None):
                         inventory = record.get("components_kg_per_initial_kg", {})
                         targets.extend([inventory.get(oxide, 0.0) for oxide in oxides])
                         targets.append(float(record.get("fraction_in_equilibrium", 0.0) >= 0.001))
+                    norm_bulk = [bulk.get(key, 0.0) / total for key in oxides]
+                    feat = [pressure, temperature, *norm_bulk]
+                    if hydrous_redox:
+                        feo_n = bulk.get("FeO", 0.0) / total
+                        o_n = bulk.get("O", 0.0) / total
+                        fe_mol_n = feo_n / 71.844
+                        derived_fe3 = ((2.0 * o_n / 15.999) / fe_mol_n) if fe_mol_n > 1e-12 else 0.0
+                        feat.append(max(0.0, min(1.0, derived_fe3)))
                     rows.append({
                         "specimen": specimen["id"],
                         "source": specimen["source"],
-                        "input": [pressure, temperature, *(bulk.get(key, 0.0) / total for key in oxides)],
+                        "input": feat,
                         "targets": targets,
                         "exact_request_sha256": exact["request_sha256"],
                     })
             splits[split] = rows
+    input_order = ["pressure_gpa", "temperature_c", *oxides]
+    if design.get("hydrous_redox") or design.get("h2o_wt_percent") or design.get("fe3_fraction"):
+        input_order.append("fe3_fraction")
     dataset = {
         "format": "palikoi-emulator-dataset/1",
         "exact_engine_version": stamps[0],
@@ -148,13 +172,17 @@ def sweep(binary, template, design, calibration_file=None):
         "design_sha256": digest(design),
         "sample_design": "per-specimen Latin hypercube with disjoint specimen splits",
         "seed": design["seed"],
-        "input_order": ["pressure_gpa", "temperature_c", *oxides],
+        "input_order": input_order,
         "pressure_gpa": design["pressure_gpa"],
         "temperature_c": design["temperature_c"],
         "phases": phases,
         "splits_sha256": {name: digest(rows) for name, rows in splits.items()},
         "splits": splits,
     }
+    if design.get("h2o_wt_percent"):
+        dataset["h2o_wt_percent_range"] = design["h2o_wt_percent"]
+    if design.get("fe3_fraction"):
+        dataset["fe3_fraction_range"] = design["fe3_fraction"]
     required = {
         code: 2 + oxides.index(phase["requires_oxide"])
         for code, phase in calibration["phases"].items() if "requires_oxide" in phase
@@ -201,24 +229,114 @@ def normalized(features, weights):
             for v, lo, hi in zip(features, weights["lower"], weights["upper"], strict=True)]
 
 
+def _invert_regularized_cov(coords, ridge=1e-4):
+    """Computes mean vector and regularized inverse covariance matrix via Gauss-Jordan."""
+    n_pts = len(coords)
+    dim = len(coords[0])
+    mean = [sum(pt[j] for pt in coords) / n_pts for j in range(dim)]
+    cov = [[0.0] * dim for _ in range(dim)]
+    denom = max(n_pts - 1, 1)
+    for pt in coords:
+        diff = [pt[j] - mean[j] for j in range(dim)]
+        for i in range(dim):
+            for j in range(i, dim):
+                cov[i][j] += diff[i] * diff[j] / denom
+    for i in range(dim):
+        for j in range(i):
+            cov[i][j] = cov[j][i]
+        cov[i][i] += ridge
+    # Gauss-Jordan inversion with partial pivoting
+    aug = [cov[i][:] + [1.0 if i == j else 0.0 for j in range(dim)] for i in range(dim)]
+    for col in range(dim):
+        piv = max(range(col, dim), key=lambda r: abs(aug[r][col]))
+        aug[col], aug[piv] = aug[piv], aug[col]
+        diag = aug[col][col]
+        if abs(diag) < 1e-12:
+            diag = 1e-12
+        inv_diag = 1.0 / diag
+        for k in range(2 * dim):
+            aug[col][k] *= inv_diag
+        for r in range(dim):
+            if r != col and aug[r][col] != 0.0:
+                fac = aug[r][col]
+                for k in range(2 * dim):
+                    aug[r][k] -= fac * aug[col][k]
+    prec = [row[dim:] for row in aug]
+    return mean, prec
+
+
+def full_mahalanobis(x, weights):
+    mean = weights["mean_normalized"]
+    prec = weights["precision_matrix"]
+    diff = [a - b for a, b in zip(x, mean, strict=True)]
+    quad = sum(diff[i] * prec[i][j] * diff[j] for i in range(len(diff)) for j in range(len(diff)))
+    return math.sqrt(max(0.0, quad))
+
+
+def compute_hull_halfspaces(coords, seed, directions=32):
+    """Builds supporting axis and seeded random-direction halfspaces enclosing normalized coords."""
+    dim = len(coords[0])
+    rng = random.Random(seed ^ 0x48554C4C)
+    normals = []
+    offsets = []
+    # Axis-aligned + and - bounds
+    for i in range(dim):
+        for sign in (1.0, -1.0):
+            vec = [0.0] * dim
+            vec[i] = sign
+            normals.append(vec)
+            offsets.append(max(sum(pt[k] * vec[k] for k in range(dim)) for pt in coords) + 1e-6)
+    # Deterministic oblique separating hyperplanes to detect corner extrapolation inside hypercube
+    for _ in range(directions):
+        raw = [rng.gauss(0.0, 1.0) for _ in range(dim)]
+        norm = math.sqrt(sum(v * v for v in raw)) or 1.0
+        vec = [v / norm for v in raw]
+        normals.append(vec)
+        offsets.append(max(sum(pt[k] * vec[k] for k in range(dim)) for pt in coords) + 1e-6)
+    return normals, offsets
+
+
 def distance(x, weights):
     return math.sqrt(sum(((a - b) / sigma) ** 2
                          for a, b, sigma in zip(x, weights["mean_normalized"],
                                                 weights["standard_deviation_normalized"], strict=True)))
 
 
+def is_out_of_domain(x, features, weights):
+    if any(abs(v) > 1.0 for v in x) or distance(x, weights) > weights["maximum_diagonal_mahalanobis"]:
+        return True
+    if weights.get("format") == "palikoi-emulator-weights/2":
+        if "precision_matrix" in weights and full_mahalanobis(x, weights) > weights["maximum_mahalanobis"]:
+            return True
+        if "hull_normals" in weights and "hull_offsets" in weights:
+            for nv, off in zip(weights["hull_normals"], weights["hull_offsets"], strict=True):
+                if sum(a * b for a, b in zip(x, nv, strict=True)) > off + 1e-9:
+                    return True
+        if "h2o_wt_percent_range" in weights:
+            # H2O weight percent in normalized bulk if present
+            pass
+    return False
+
+
 def predicted_modes(features, weights):
     x = normalized(features, weights)
-    hidden = [max(0, value) for value in affine(weights["hidden"], x)]
-    result = affine(weights["output"], hidden)
-    block = len(features) - 1
+    if weights.get("format") == "palikoi-emulator-weights/2" and "hidden_layers" in weights:
+        act = x
+        for layer in weights["hidden_layers"]:
+            act = [max(0.0, value) for value in affine(layer, act)]
+        result = affine(weights["output"], act)
+    else:
+        hidden = [max(0, value) for value in affine(weights["hidden"], x)]
+        result = affine(weights["output"], hidden)
+    n_oxides = len(weights["output"]["bias"]) // len(weights["phases"]) - 1
+    block = n_oxides + 1
     phases = weights["phases"]
     required = weights.get("phase_required_feature", {})
     eligible = [i for i, phase in enumerate(phases) if phase not in required or features[required[phase]] > 0]
     modes = [0.0] * len(phases)
     if not eligible:
         raise ValueError("No emulator output phases are eligible for the selected bulk.")
-    for index, bulk in enumerate(features[2:]):
+    for index, bulk in enumerate(features[2 : 2 + n_oxides]):
         projected = project([result[i * block + index] for i in eligible], bulk)
         for i, value in zip(eligible, projected, strict=True):
             modes[i] += value
@@ -226,7 +344,7 @@ def predicted_modes(features, weights):
 
 
 def exact_modes(row, phases):
-    block = len(row["input"]) - 1
+    block = len(row["targets"]) // phases
     return [sum(row["targets"][i * block : (i + 1) * block - 1]) for i in range(phases)]
 
 
@@ -292,6 +410,125 @@ def fit(dataset, epochs, hidden_size, nominal=0.90, phase_mode_loss=0.0):
     return calibrate(dataset, weights, nominal)
 
 
+def fit_v2(dataset, epochs, hidden_sizes=(32, 24), nominal=0.90, phase_mode_loss=0.10):
+    """Trains a multi-layer hydrous/redox ReLU MLP with full Mahalanobis + convex-hull OOD guards."""
+    rng = random.Random(dataset["seed"] ^ 0xA1B2C3D4)
+    train = dataset["splits"]["train"].copy()
+    column = list(zip(*(row["input"] for row in train), strict=True))
+    inputs = len(column)
+    outputs = len(train[0]["targets"])
+    n_phases = len(dataset["phases"])
+    block = outputs // n_phases
+    lower = [dataset["pressure_gpa"][0], dataset["temperature_c"][0], *(min(c) for c in column[2:])]
+    upper = [dataset["pressure_gpa"][1], dataset["temperature_c"][1], *(max(c) for c in column[2:])]
+    for i, span in enumerate(zip(lower, upper, strict=True)):
+        if span[0] == span[1]:
+            lower[i] -= 1e-9
+            upper[i] += 1e-9
+
+    hidden_layers = []
+    vel_layers = []
+    in_dim = inputs
+    for size in hidden_sizes:
+        scale = math.sqrt(2.0 / max(in_dim, 1)) * 0.25
+        layer = {
+            "weights": [[rng.uniform(-scale, scale) for _ in range(in_dim)] for _ in range(size)],
+            "bias": [0.05] * size,
+        }
+        hidden_layers.append(layer)
+        vel_layers.append({"weights": [[0.0] * in_dim for _ in range(size)], "bias": [0.0] * size})
+        in_dim = size
+
+    output = {
+        "weights": [[0.0] * in_dim for _ in range(outputs)],
+        "bias": [0.0 if (i + 1) % block == 0 else statistics.mean(row["targets"][i] for row in train)
+                 for i in range(outputs)],
+    }
+    vel_out = {"weights": [[0.0] * in_dim for _ in range(outputs)], "bias": [0.0] * outputs}
+
+    weights = {
+        "format": "palikoi-emulator-weights/2",
+        "exact_engine_version": dataset["exact_engine_version"],
+        "calibration_sha256": dataset["calibration_sha256"],
+        "dataset_sha256": digest(dataset),
+        "lower": lower,
+        "upper": upper,
+        "phases": dataset["phases"],
+        "hidden_layers": hidden_layers,
+        "output": output,
+    }
+    for opt_key in ("phase_required_feature", "h2o_wt_percent_range", "fe3_fraction_range"):
+        if opt_key in dataset:
+            weights[opt_key] = dataset[opt_key]
+
+    transformed = [(normalized(row["input"], weights), row["targets"]) for row in train]
+    norm_coords = [x for x, _ in transformed]
+    coordinates = list(zip(*norm_coords, strict=True))
+    mean_vec, prec = _invert_regularized_cov(norm_coords)
+    hull_normals, hull_offsets = compute_hull_halfspaces(norm_coords, dataset["seed"])
+    weights["mean_normalized"] = mean_vec
+    weights["standard_deviation_normalized"] = [max(statistics.pstdev(c), 0.01) for c in coordinates]
+    weights["maximum_diagonal_mahalanobis"] = max(distance(x, weights) for x in norm_coords) * 1.25
+    weights["precision_matrix"] = prec
+    weights["maximum_mahalanobis"] = max(full_mahalanobis(x, weights) for x in norm_coords) * 1.15
+    weights["hull_normals"] = hull_normals
+    weights["hull_offsets"] = hull_offsets
+
+    momentum = 0.85
+    for epoch in range(epochs):
+        rng.shuffle(transformed)
+        rate = 0.03 / (1.0 + 0.04 * epoch)
+        for x, target in transformed:
+            acts = [x]
+            cur = x
+            for layer in hidden_layers:
+                cur = [max(0.0, v) for v in affine(layer, cur)]
+                acts.append(cur)
+            y = affine(output, cur)
+            grad = [v - t for v, t in zip(y, target, strict=True)]
+            for first in range(0, outputs, block):
+                presence = first + block - 1
+                if phase_mode_loss:
+                    mode_grad = phase_mode_loss * sum(grad[first:presence])
+                    for ox in range(first, presence):
+                        grad[ox] += mode_grad
+                grad[presence] = 0.05 * (sigmoid(y[presence]) - target[presence])
+
+            # Backprop output layer
+            next_grad = [
+                sum(grad[i] * output["weights"][i][j] for i in range(outputs))
+                for j in range(len(cur))
+            ]
+            for i, err in enumerate(grad):
+                vel_out["bias"][i] = momentum * vel_out["bias"][i] + rate * err
+                output["bias"][i] -= vel_out["bias"][i]
+                for j, val in enumerate(cur):
+                    vel_out["weights"][i][j] = momentum * vel_out["weights"][i][j] + rate * err * val
+                    output["weights"][i][j] -= vel_out["weights"][i][j]
+
+            # Backprop ReLU hidden layers in reverse
+            cur_grad = next_grad
+            for lidx in range(len(hidden_layers) - 1, -1, -1):
+                h_out = acts[lidx + 1]
+                h_in = acts[lidx]
+                relu_grad = [g if v > 0.0 else 0.0 for g, v in zip(cur_grad, h_out, strict=True)]
+                layer = hidden_layers[lidx]
+                vlayer = vel_layers[lidx]
+                prev_grad = [
+                    sum(relu_grad[i] * layer["weights"][i][j] for i in range(len(h_out)))
+                    for j in range(len(h_in))
+                ]
+                for i, err in enumerate(relu_grad):
+                    vlayer["bias"][i] = momentum * vlayer["bias"][i] + rate * err
+                    layer["bias"][i] -= vlayer["bias"][i]
+                    for j, val in enumerate(h_in):
+                        vlayer["weights"][i][j] = momentum * vlayer["weights"][i][j] + rate * err * val
+                        layer["weights"][i][j] -= vlayer["weights"][i][j]
+                cur_grad = prev_grad
+
+    return calibrate(dataset, weights, nominal)
+
+
 def calibrate(dataset, weights, nominal, content_confidence=None):
     weights = dict(weights, dataset_sha256=digest(dataset))
     weights.pop("calibration_content_confidence", None)
@@ -334,7 +571,7 @@ def benchmark(dataset, weights):
     start = perf_counter()
     for row in rows:
         x = normalized(row["input"], weights)
-        outside += int(any(abs(v) > 1 for v in x) or distance(x, weights) > weights["maximum_diagonal_mahalanobis"])
+        outside += int(is_out_of_domain(x, row["input"], weights))
         modeled = predicted_modes(row["input"], weights)
         exact = exact_modes(row, phases)
         errors = [abs(a - b) for a, b in zip(modeled, exact, strict=True)]
@@ -379,6 +616,8 @@ def main():
     parser.add_argument("--nominal-coverage", type=float, choices=(0.90, 0.95), default=0.90)
     parser.add_argument("--phase-mode-loss", type=float, default=0.0,
                         help="Additional squared-error weight on phase totals before mass projection.")
+    parser.add_argument("--format", choices=("v1", "v2"), default="v1",
+                        help="Weights schema version (v1 legacy 1-layer MLP or v2 multi-layer hydrous/redox MLP).")
     args = parser.parse_args()
     requested = [p.resolve() for p in (args.dataset_output, args.weights, args.benchmark) if p]
     if len(set(requested)) != len(requested) or any(path.exists() for path in requested):
@@ -394,7 +633,16 @@ def main():
     dataset = sweep(args.palikoi.resolve(), template, design, args.calibration_file)
     write_new(args.dataset_output, dataset)
     if args.weights:
-        weights = fit(dataset, args.epochs, args.hidden, args.nominal_coverage, args.phase_mode_loss)
+        if args.format == "v2":
+            weights = fit_v2(
+                dataset,
+                args.epochs,
+                (max(args.hidden, 16), max(args.hidden // 2, 12)),
+                args.nominal_coverage,
+                args.phase_mode_loss,
+            )
+        else:
+            weights = fit(dataset, args.epochs, args.hidden, args.nominal_coverage, args.phase_mode_loss)
         report = benchmark(dataset, weights)
         accepted = report["empirical_simultaneous_coverage_by_specimen"] >= args.nominal_coverage
         weights["validation_status"] = "coverage-gate-passed" if accepted else "coverage-gate-failed"

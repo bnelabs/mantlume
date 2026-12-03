@@ -64,6 +64,9 @@ The read-only research tools also expose `run_garnet_diffusion_geospeedometry`, 
 | `inspect_calcite` | Cell vectors in ångströms and fractional and Cartesian atom coordinates |
 | `extract_external_data` | Delegate bounded NetCDF-4/HDF5, Parquet, DuckDB, SQL, XLSX, SQLite, GeoPackage, Shapefile, PostgreSQL or multi-band/projected GeoTIFF extraction to `palikoi-ingest` |
 | `fetch_remote_dataset` | Preview a remote HTTPS capture plan (`plan_sha256`) and execute chunked/paginated capture up to 256 MiB once `approve_sha256` matches |
+| `run_calibration_attribution` | Quantify water, redox-buffer (`FMQ`/`NNO`/`HM`), bulk-domain, and minor-oxide residual attributions for `acebuches`, `lascar`, `whetstone`, or `redox-equilibrium` |
+| `run_nested_sampling` | Compute seeded ellipsoidal nested sampling marginal evidence (`log_z ± log_z_sigma`), information `H`, effective prior volume, and pairwise Bayes factors (`two_ln_b10`) |
+| `run_joint_inversion` | Couple equilibrium petrology, Dodson thermochronology, and 2D thermal-gravity observables on shared crustal parameters with MCMC (`R-hat`, `ESS`, `WAIC`, `delta_waic`) and `log_z` |
 
 The server negotiates protocol versions 2025-03-26, 2025-06-18 and 2025-11-25. On all three versions, successful tool calls return the complete result in `structuredContent` and as serialized JSON in `content[0].text`, even for large results. The June and November versions advertise an object `outputSchema` for each tool. Versioned scientific documents carry their own format and model identifiers inside that object. Failed tool calls return diagnostic text and set `isError`. The server caps each request at 64 MiB and resumes at the next line after a malformed or oversized message. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 

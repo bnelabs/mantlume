@@ -66,7 +66,7 @@ The maximum modeled oxide-balance residual across the four capsules is `7.04 × 
 
 The same sampler prepares the held-out grid and the off-grid comparison inputs. The validation tool writes all mode and oxide residuals with the measurement basis and input sensitivity.
 
-The paired capsule contrast fixture can be regenerated with `python3 -B tools/prepare_capsule_contrasts.py SAMPLER OUTPUT.json` using the [pinned Apple Silicon preparation recipe](Release-Data.md#rebuild-a-pinned-numerical-input). Run the reference diagnosis with `"capsule_contrasts": true` to include these direct calculations for both samples on their published melt bases.
+The paired capsule contrast fixture can be regenerated with `python3 -B tools/prepare_capsule_contrasts.py SAMPLER OUTPUT.json` using the [pinned Apple Silicon preparation recipe](Release-Data.md#rebuild-a-pinned-numerical-input). Run the reference diagnosis with `"capsule_contrasts": true` to include these direct calculations for both samples on their published melt bases, or run `palikoi research calibrate` (`case: "acebuches"`) to decompose the 950 °C melt gap across amphibole water budget, FMQ / reduced $\mathrm{Fe}^{3+}$ partitioning, and the remaining `tc_ds62` activity-model residual.
 
 ```sh
 python3 -B tools/prepare_metabasite_equilibria.py SAMPLER GRID.mtp MANIFEST.json --series 16lzwx2 --controls PROBES.json

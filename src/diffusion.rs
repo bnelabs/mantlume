@@ -168,6 +168,30 @@ fn dodson(kinetics: &Kinetics, geometry: Geometry, radius_m: f64, rate_k_myr: f6
     Some((lo + hi) * 0.5)
 }
 
+/// Computes Dodson closure temperature in Celsius directly without allocating a JSON receipt.
+pub(crate) fn dodson_closure_c(
+    kinetics: &Value,
+    geometry_name: &str,
+    radius_um: f64,
+    cooling_rate_k_myr: f64,
+) -> Result<f64, String> {
+    let k = Kinetics::read(kinetics)?;
+    let geometry = match geometry_name {
+        "sphere" => Geometry::Sphere,
+        "cylinder" => Geometry::Cylinder,
+        _ => return Err("Use sphere or cylinder geometry.".into()),
+    };
+    if !radius_um.is_finite() || !(0.1..=20_000.0).contains(&radius_um) {
+        return Err("radius_um must be in 0.1..=20000.".into());
+    }
+    if !cooling_rate_k_myr.is_finite() || !(1e-6..=100_000.0).contains(&cooling_rate_k_myr) {
+        return Err("cooling_rate_k_myr must be in 1e-6..=100000.".into());
+    }
+    let tc = dodson(&k, geometry, radius_um * 1e-6, cooling_rate_k_myr)
+        .ok_or("The Dodson root is outside the modeled temperature bracket.")?;
+    Ok(tc - 273.15)
+}
+
 pub(crate) fn closure(request: &Value) -> Result<Value, String> {
     fields(
         request,

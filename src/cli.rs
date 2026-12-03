@@ -32,6 +32,7 @@ Palikoi — offline geoscience workbench
   palikoi qa check INPUT [PACK...] [--out REPORT.json] [--plots DIR]
   palikoi qa export-paper INPUT [PACK...] [--out EVIDENCE.json]
   palikoi research diagnose INPUT.json      Diagnose a published capsule or field control
+  palikoi research calibrate INPUT.json     Attribute water, redox buffer, bulk domain, and minor-oxide residuals
   palikoi compositional analyze INPUT.json  Compute log-ratio transforms, simplex algebra or PCA
   palikoi section build INPUT.json          Assemble a pinned geological transect
   palikoi section gravity INPUT.json        Calculate Talwani polygon gravity
@@ -50,6 +51,8 @@ Palikoi — offline geoscience workbench
   palikoi uq sobol SETUP.json [RESULT.json]
   palikoi uq invert SETUP.json [RESULT.json]
   palikoi uq derivatives SETUP.json [RESULT.json]
+  palikoi uq nested SETUP.json [RESULT.json]
+  palikoi uq joint SETUP.json [RESULT.json]
   palikoi diffusion closure SETUP.json [RESULT.json]
   palikoi diffusion trajectory SETUP.json [RESULT.json]
   palikoi thermobarometry INPUT.json [RESULT.json]

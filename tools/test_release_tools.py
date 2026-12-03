@@ -15,6 +15,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_markdown_links import broken_links
 from package_cli import asset_name, package, positive_revision
 from prepare_arch_recipe import generate
+from prepare_emulator_sweep import (
+    benchmark as emulator_benchmark,
+    fit_v2 as emulator_fit_v2,
+    is_out_of_domain as emulator_is_ood,
+    normalized as emulator_normalized,
+)
+from calibrate_georoc_emulator import combine as emulator_combine
 from prepare_ihfc_control import SHEET, WORKBOOK, extract_rows
 from prepare_metabasite_equilibria import custom_axes, grid_axes, grid_nodes
 from setup_reference_data import main as setup_reference_data
@@ -170,3 +177,88 @@ class ReferenceInstallationTest(unittest.TestCase):
                 self.assertEqual(setup_reference_data(), 1)
             self.assertIn("second.json", errors.getvalue())
             self.assertFalse(destination.exists())
+
+
+class EmulatorV2CalibrationTest(unittest.TestCase):
+    def test_v2_hydrous_redox_emulator_tightens_band_and_blocks_specimen_leakage(self):
+        import random
+
+        rng = random.Random(2026)
+        oxides = ["SiO2", "Al2O3", "FeO", "O", "H2O"]
+        phases = ["ol", "liq"]
+        input_order = ["pressure_gpa", "temperature_c", *oxides, "fe3_fraction"]
+
+        def make_rows(prefix, start_id, count):
+            rows = []
+            for idx in range(count):
+                sid = f"{prefix}-{start_id + idx}"
+                dry_si = 0.50 + 0.08 * (idx / max(count - 1, 1))
+                dry_al = 0.16 + 0.04 * ((idx % 3) - 1)
+                dry_fe = 0.34 - (dry_si - 0.50) - (dry_al - 0.16)
+                for _ in range(4):
+                    p = rng.uniform(0.1, 0.8)
+                    t = rng.uniform(950.0, 1250.0)
+                    h2o = rng.uniform(0.01, 0.07)
+                    fe3 = rng.uniform(0.05, 0.45)
+                    o_wt = 0.01 * fe3
+                    scale = 1.0 - h2o - o_wt
+                    sio2, al2o3, feo = dry_si * scale, dry_al * scale, dry_fe * scale
+                    melt_frac = min(0.95, max(0.05, 0.25 + 0.55 * (t - 950.0) / 300.0 + 1.8 * h2o - 0.15 * fe3))
+                    liq_si = sio2 * (0.4 + 0.5 * melt_frac)
+                    ol_si = sio2 - liq_si
+                    liq_al = al2o3 * (0.4 + 0.5 * melt_frac)
+                    ol_al = al2o3 - liq_al
+                    liq_fe = feo * melt_frac
+                    ol_fe = feo - liq_fe
+                    liq_o = o_wt * melt_frac
+                    ol_o = o_wt - liq_o
+                    targets = [
+                        ol_si, ol_al, ol_fe, ol_o, 0.0, 1.0,
+                        liq_si, liq_al, liq_fe, liq_o, h2o, 1.0,
+                    ]
+                    rows.append({
+                        "specimen": sid,
+                        "source": "synthetic hydrous-redox test",
+                        "input": [p, t, sio2, al2o3, feo, o_wt, h2o, fe3],
+                        "targets": targets,
+                    })
+            return rows
+
+        dataset = {
+            "format": "palikoi-emulator-dataset/1",
+            "exact_engine_version": "0.9.0-alpha.8",
+            "exact_binary_sha256": "0" * 64,
+            "calibration_sha256": "a" * 64,
+            "seed": 42,
+            "input_order": input_order,
+            "pressure_gpa": [0.1, 0.8],
+            "temperature_c": [950.0, 1250.0],
+            "h2o_wt_percent_range": [1.0, 7.0],
+            "fe3_fraction_range": [0.05, 0.45],
+            "phases": phases,
+            "splits": {
+                "train": make_rows("TR", 0, 14),
+                "calibration": make_rows("CA", 0, 11),
+                "test": make_rows("TE", 0, 10),
+            },
+        }
+        weights = emulator_fit_v2(dataset, epochs=60, hidden_sizes=(24, 16), nominal=0.90, phase_mode_loss=0.10)
+        report = emulator_benchmark(dataset, weights)
+        self.assertEqual(weights["format"], "palikoi-emulator-weights/2")
+        self.assertGreaterEqual(report["empirical_simultaneous_coverage_by_specimen"], 0.90)
+        self.assertLess(report["max_phase_fraction_conformal_half_width"], 0.08)
+
+        # Out-of-domain Mahalanobis & convex-hull check
+        ood_feat = list(dataset["splits"]["test"][0]["input"])
+        ood_feat[-2] = 0.25  # extreme H2O outside hull & Mahalanobis
+        self.assertTrue(emulator_is_ood(emulator_normalized(ood_feat, weights), ood_feat, weights))
+
+        # Dry-oxide specimen-disjointness gate must reject a dry bulk match even with different H2O/O
+        dup_supp = json.loads(json.dumps(dataset))
+        for rows in dup_supp["splits"].values():
+            for row in rows:
+                row["specimen"] = "NEW-" + row["specimen"]
+                row["input"][-2] = 0.02
+                row["input"][-1] = 0.22
+        with self.assertRaisesRegex(ValueError, "repeats a bulk assay"):
+            emulator_combine(dataset, dup_supp)

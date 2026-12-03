@@ -1669,3 +1669,111 @@ fn subsurface_sections_match_the_cli_and_mcp() {
     );
     mcp.finish();
 }
+
+#[test]
+fn calibration_nested_and_joint_workflows_match_cli_and_mcp() {
+    let scratch = Scratch::new();
+    let mut mcp = scratch.mcp();
+
+    // Verify all 3 new Sprint 18 tools exist in tools/list with outputSchema and readOnlyHint=true
+    let tools_list = mcp.exchange("tools/list", "{}");
+    for tool_name in [
+        "run_calibration_attribution",
+        "run_nested_sampling",
+        "run_joint_inversion",
+    ] {
+        assert!(tools_list.contains(tool_name), "missing {tool_name}");
+        assert!(
+            tools_list.contains(r#""outputSchema":{"properties":{"app_version""#),
+            "missing structured outputSchema for {tool_name}"
+        );
+    }
+
+    // 1. research calibrate parity (acebuches, lascar, whetstone, redox-equilibrium)
+    for (case_name, req_json, expected_key) in [
+        (
+            "acebuches",
+            r#"{"case":"acebuches"}"#,
+            "irreducible_melt_activity_model_residual",
+        ),
+        (
+            "lascar",
+            r#"{"case":"lascar"}"#,
+            "holland_0_30_gpa_1060_c_control",
+        ),
+        (
+            "whetstone",
+            r#"{"case":"whetstone"}"#,
+            "domain_bulk_effect_made_minus_xrf_pp",
+        ),
+        (
+            "redox",
+            r#"{"case":"redox-equilibrium","pressure_gpa":0.3,"temperature_c":950,"buffer":"FMQ","delta_log_f_o2":3.56,"oxides_wt_percent":{"SiO2":58.41,"Al2O3":15.80,"FeO":6.63,"MgO":4.81,"CaO":6.82,"Na2O":3.44,"K2O":1.67}}"#,
+            "kress_carmichael_1991_fe3_fraction",
+        ),
+    ] {
+        let cli_out = scientific_round_trip(
+            &scratch,
+            &mut mcp,
+            &["research", "calibrate"],
+            "run_calibration_attribution",
+            "request",
+            req_json,
+        );
+        assert!(cli_out.contains(expected_key), "{case_name}: {cli_out}");
+    }
+
+    // 2. uq nested parity
+    let nested_req = r#"{
+        "source":"CLI/MCP nested evidence test",
+        "seed":42,
+        "live_points":240,
+        "evidence_tolerance":0.01,
+        "model":{"kind":"multivariate-gaussian","means":[0.0,0.0],"sigmas":[0.4,0.4],"correlation":0.0},
+        "parameters":[
+            {"name":"a","minimum":-4.0,"maximum":4.0,"prior":{"kind":"uniform"}},
+            {"name":"b","minimum":-4.0,"maximum":4.0,"prior":{"kind":"uniform"}}
+        ]
+    }"#;
+    let nested_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["uq", "nested"],
+        "run_nested_sampling",
+        "request",
+        nested_req,
+    );
+    assert!(nested_cli.contains("palikoi-nested-sampling/1"));
+    assert!(nested_cli.contains("primary_log_z"));
+
+    // 3. uq joint parity
+    let joint_req = r#"{
+        "source":"CLI/MCP joint inversion parity",
+        "seed":19,
+        "walkers":14,
+        "steps":300,
+        "burn_in":150,
+        "live_points":60,
+        "evidence_tolerance":0.05,
+        "parameters":[
+            {"name":"burial_depth_km","minimum":15.0,"maximum":45.0,"prior":{"kind":"uniform"}},
+            {"name":"basal_heat_flux_mw_m2","minimum":20.0,"maximum":55.0,"prior":{"kind":"uniform"}}
+        ],
+        "observations":[
+            {"id":"peak-p","domain":"petrology","kind":"peak-pressure-gpa","value":0.824,"sigma":0.05},
+            {"id":"surf-q","domain":"thermal-gravity","kind":"surface-heat-flow-mw-m2","value":50.0,"sigma":3.0}
+        ]
+    }"#;
+    let joint_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["uq", "joint"],
+        "run_joint_inversion",
+        "request",
+        joint_req,
+    );
+    assert!(joint_cli.contains("palikoi-joint-inversion/1"));
+    assert!(joint_cli.contains("delta_waic_vs_single_domain"));
+
+    mcp.finish();
+}

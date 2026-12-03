@@ -17,7 +17,15 @@ def identities(dataset):
 
 
 def bulk_fingerprints(dataset):
-    return {tuple(row["input"][2:]) for rows in dataset["splits"].values() for row in rows}
+    # Exclude volatile/redox columns (H2O, O, and derived fe3_fraction) so hydrated/oxidized variants of the
+    # same specimen still map to one dry-oxide specimen group and cannot leak across splits.
+    order = dataset.get("input_order", [])
+    drop_indices = {i for i, col in enumerate(order) if col in ("H2O", "O", "fe3_fraction")}
+    return {
+        tuple(v for idx, v in enumerate(row["input"]) if idx >= 2 and idx not in drop_indices)
+        for rows in dataset["splits"].values()
+        for row in rows
+    }
 
 
 def combine(original, supplemental):
