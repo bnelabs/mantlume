@@ -252,6 +252,7 @@ fn open(main: Obj, task: Task, start: f64) {
                 string(name)=>Obj,target=>Obj,selector("applyControl:\0")=>Sel);
             send!(button,"setFrame:"=>(),Rect::new(x,19.,width,30.)=>Rect);
             send!(button,"setTag:"=>(),index=>isize);
+            send!(button,"setAccessibilityLabel:"=>(),string(name)=>Obj);
             if index == 1 {
                 send!(button,"setKeyEquivalent:"=>(),string("\r")=>Obj);
             }

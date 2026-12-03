@@ -40,9 +40,12 @@ Palikoi — offline geoscience workbench
   palikoi section restore INPUT.json        Restore and balance 2D horizons with Epard–Groshong excess area
   palikoi section invert-potential INPUT.json Regularized 2D/2.5D gravity & magnetic inversion with L-curve
   palikoi section invert-thermal INPUT.json   Heterogeneous 2D thermal k/A inversion with IHFC holdout CV
+  palikoi section implicit-3d INPUT.json      3D Hermite cokriging implicit model & OBJ/glTF meshes
+  palikoi section slice INPUT.json            Extract oblique 2D cross-section polygons from a 3D model
   palikoi structural fabric INPUT.json      Project stereonets and compute Bingham, Vollmer, Fisher, and Kamb fabric stats
   palikoi structural paleostress INPUT.json Invert Angelier/Bott paleostress tensors and 3D slip/dilation tendencies
   palikoi spatial krige INPUT.json           Predict a field within independent terranes
+  palikoi spatial krige-3d INPUT.json        3D directional variography, block kriging & seeded SGS volumes
   palikoi whole-rock ASSAY.csv PATH.json [RESULT.json]   Import an assay and solve phase equilibria
   palikoi phase-diagram PATH.json [--adaptive] [RESULT.json]
                                          Sample P–T sections and sweep water and ferric Fe

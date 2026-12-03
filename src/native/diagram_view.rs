@@ -475,6 +475,9 @@ pub(super) fn show(result: &Value) -> Result<(), String> {
         send!(window, "setTitle:" => (), string(&title) => Obj);
         let container = send!(window, "contentView" => Obj);
         let chart = send!(allocation(view_class), "initWithFrame:" => Obj, Rect::new(16.0, 131.0, WIDTH, HEIGHT) => Rect);
+        send!(chart, "setAccessibilityElement:" => (), true => bool);
+        send!(chart, "setAccessibilityRole:" => (), string("AXImage") => Obj);
+        send!(chart, "setAccessibilityLabel:" => (), string("Pressure-temperature equilibrium phase diagram. Click or tap to inspect assemblages.") => Obj);
         send!(window, "setDelegate:" => (), chart => Obj);
         let popup = super::popup(
             Rect::new(16.0, HEIGHT + 139.0, WIDTH - 176.0, 26.0),
@@ -497,6 +500,7 @@ pub(super) fn show(result: &Value) -> Result<(), String> {
         send!(details, "setEditable:" => (), false => bool);
         send!(details, "setFont:" => (), super::ffi::font(12.0, 0.1) => Obj);
         send!(details, "setTextContainerInset:" => (), Size { width: 6.0, height: 4.0 } => Size);
+        send!(details, "setAccessibilityLabel:" => (), string("Selected phase diagram pressure, temperature, and stable minerals") => Obj);
         send!(scroll, "setHasVerticalScroller:" => (), true => bool);
         send!(scroll, "setDocumentView:" => (), details => Obj);
         let button = |title, x, width, code| {
@@ -504,6 +508,7 @@ pub(super) fn show(result: &Value) -> Result<(), String> {
                 string(title) => Obj, chart => Obj, selector("pressButton:\0") => Sel);
             send!(button, "setFrame:" => (), Rect::new(x, 11.0, width, 27.0) => Rect);
             send!(button, "setTag:" => (), code => isize);
+            send!(button, "setAccessibilityLabel:" => (), string(title) => Obj);
             button
         };
         let back = button("Back to path", 16.0, 112.0, 0);

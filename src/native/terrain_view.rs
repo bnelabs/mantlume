@@ -270,6 +270,9 @@ fn show(profile: Profile) -> Result<(), String> {
         let label = send!(class(c"NSTextField"), "wrappingLabelWithString:" => Obj, string(&summary) => Obj);
         send!(label, "setFrame:" => (), Rect::new(16., HEIGHT + 64., WIDTH, 60.) => Rect);
         let chart = send!(allocation(chart_class), "initWithFrame:" => Obj, Rect::new(16.0, 52.0, WIDTH, HEIGHT) => Rect);
+        send!(chart, "setAccessibilityElement:" => (), true => bool);
+        send!(chart, "setAccessibilityRole:" => (), string("AXImage") => Obj);
+        send!(chart, "setAccessibilityLabel:" => (), string("Elevation transect profile") => Obj);
         send!(window, "setDelegate:" => (), chart => Obj);
         for (title, x, tag) in [
             ("Save CSV…", WIDTH - 188.0, 1isize),
@@ -279,6 +282,7 @@ fn show(profile: Profile) -> Result<(), String> {
                 string(title) => Obj, chart => Obj, selector("pressTerrainButton:\0") => Sel);
             send!(control, "setFrame:" => (), Rect::new(x, 14., 98., 27.) => Rect);
             send!(control, "setTag:" => (), tag => isize);
+            send!(control, "setAccessibilityLabel:" => (), string(title) => Obj);
             send!(container, "addSubview:" => (), control => Obj);
         }
         send!(container, "addSubview:" => (), label => Obj);

@@ -1,5 +1,6 @@
-//! Ordinary kriging for hard partitions and mapped fault networks.
+//! Ordinary kriging for hard partitions and mapped fault networks, plus 3D geostatistics.
 
+pub(crate) mod krige3d;
 mod routing;
 
 use crate::{

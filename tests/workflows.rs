@@ -2228,3 +2228,101 @@ fn sprint22_hydrogeology_and_paleomagnetism_match_cli_and_mcp() {
 
     mcp.finish();
 }
+
+#[test]
+fn sprint23_implicit3d_krige3d_and_offline_workstation_viewer() {
+    let scratch = Scratch::new();
+    let mut mcp = scratch.mcp();
+
+    let tools_list = mcp.exchange("tools/list", "{}");
+    for tool_name in [
+        "build_implicit_model_3d",
+        "slice_implicit_model_3d",
+        "run_geostatistics_3d",
+    ] {
+        assert!(
+            tools_list.contains(tool_name),
+            "missing MCP tool schema for {tool_name}"
+        );
+    }
+
+    // 1. section implicit-3d
+    let imp_req = r#"{
+        "source":"CLI/MCP 3D implicit model",
+        "bounds":{"x_min_m":0,"x_max_m":400,"y_min_m":0,"y_max_m":400,"z_min_m":-100,"z_max_m":200},
+        "resolution":[6,6,6],
+        "contacts":[
+            {"id":"C1","horizon":"Top","x_m":50,"y_m":50,"z_m":100},
+            {"id":"C2","horizon":"Top","x_m":350,"y_m":50,"z_m":40},
+            {"id":"C3","horizon":"Top","x_m":50,"y_m":350,"z_m":100},
+            {"id":"C4","horizon":"Top","x_m":350,"y_m":350,"z_m":40}
+        ],
+        "orientations":[{"id":"O1","x_m":200,"y_m":200,"z_m":70,"dip_direction_deg":90,"dip_deg":11.31}]
+    }"#;
+    let imp_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "implicit-3d"],
+        "build_implicit_model_3d",
+        "request",
+        imp_req,
+    );
+    assert!(imp_cli.contains("palikoi-implicit-3d/1"));
+    assert!(imp_cli.contains("gltf_metadata"));
+    assert!(imp_cli.contains("model_svg"));
+
+    // 2. section slice feeding straight into offline viewer export
+    let slice_req = format!(
+        r#"{{"source":"CLI/MCP oblique slice","model":{},"start_xy_m":[20,20],"end_xy_m":[380,380],"samples_s":12,"samples_z":10}}"#,
+        imp_req
+    );
+    let slice_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["section", "slice"],
+        "slice_implicit_model_3d",
+        "request",
+        &slice_req,
+    );
+    assert!(slice_cli.contains("palikoi-section-slice/1"));
+    assert!(slice_cli.contains("interpreted_units"));
+    assert!(slice_cli.contains("slice_svg"));
+
+    // 3. spatial krige-3d
+    let k3d_req = r#"{
+        "source":"CLI/MCP 3D geostatistics",
+        "observations":[
+            {"id":"K1","x_m":0,"y_m":0,"z_m":0,"value":10},
+            {"id":"K2","x_m":100,"y_m":0,"z_m":0,"value":20},
+            {"id":"K3","x_m":0,"y_m":100,"z_m":0,"value":15},
+            {"id":"K4","x_m":100,"y_m":100,"z_m":40,"value":28}
+        ],
+        "variogram":{"nugget":0,"structures":[{"model":"spherical","partial_sill":25,"range_major_m":120,"range_minor_m":80,"range_vertical_m":60}]},
+        "grid":{"origin_m":[0,0,0],"spacing_m":[25,25,20],"counts":[4,4,3]},
+        "sgs":{"enabled":true,"realizations":10,"seed":17,"thresholds":[15,22]}
+    }"#;
+    let k3d_cli = scientific_round_trip(
+        &scratch,
+        &mut mcp,
+        &["spatial", "krige-3d"],
+        "run_geostatistics_3d",
+        "request",
+        k3d_req,
+    );
+    assert!(k3d_cli.contains("palikoi-krige-3d/1"));
+    assert!(k3d_cli.contains("krige3d_svg"));
+
+    // 4. Cross-platform offline workstation HTML export for 3D implicit model & 3D kriging
+    fs::write(scratch.0.join("imp.json"), &imp_cli).unwrap();
+    scratch.cli(&["project", "export-viewer", "imp.json", "imp.html"]);
+    let html = fs::read_to_string(scratch.0.join("imp.html")).unwrap();
+    assert!(html.contains("Content-Security-Policy"));
+    assert!(html.contains(r#"id="ws-canvas""#));
+    assert!(html.contains("palikoi-implicit-3d/1"));
+    assert_eq!(html.matches("</script>").count(), 2);
+    for dependency in ["<script src", "<link ", "@import", "@font-face", "<iframe"] {
+        assert!(!html.contains(dependency), "{dependency}");
+    }
+
+    mcp.finish();
+}

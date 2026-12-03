@@ -93,7 +93,10 @@ fn output_schema(name: &str) -> Value {
         | "simulate_groundwater_2d"
         | "run_kinetic_reactive_transport"
         | "analyze_paleomag_demag"
-        | "analyze_paleomag_directions" => &[
+        | "analyze_paleomag_directions"
+        | "build_implicit_model_3d"
+        | "slice_implicit_model_3d"
+        | "run_geostatistics_3d" => &[
             ("format", "string"),
             ("app_version", "string"),
             ("request", "object"),

@@ -19,6 +19,7 @@ mod geometry;
 mod geomorphology;
 mod geophysics_inv;
 mod gibbs;
+mod implicit3d;
 mod ingest;
 mod isotopes;
 mod json;

@@ -8,6 +8,54 @@ use crate::{
 };
 use std::{io::Write, path::Path};
 
+fn extract_embedded_charts(document: &Value) -> Vec<Value> {
+    const KEYS: [&str; 22] = [
+        "model_svg",
+        "slice_svg",
+        "krige3d_svg",
+        "stereonet_svg",
+        "mohr_svg",
+        "hk_svg",
+        "flow2d_svg",
+        "transport_svg",
+        "zijderveld_svg",
+        "fold_test_svg",
+        "paleolatitude_svg",
+        "beachball_svg",
+        "fmd_svg",
+        "isochron_svg",
+        "sr_nd_svg",
+        "banana_svg",
+        "inversion_svg",
+        "thermal_inv_svg",
+        "strain_svg",
+        "slip_svg",
+        "svg",
+        "kamb_svg",
+    ];
+    let mut out = Vec::new();
+    let mut push_from = |obj: &Value| {
+        for key in KEYS {
+            if let Some(svg) = obj.get(key).and_then(Value::text)
+                && svg.contains("<svg")
+            {
+                out.push(Value::object([
+                    ("name", key.into()),
+                    ("sha256", sha256_hex(svg.as_bytes()).into()),
+                    ("svg", svg.into()),
+                ]));
+            }
+        }
+    };
+    if let Some(res) = document.get("result") {
+        push_from(res);
+        if let Some(hk) = res.get("hk_stack") {
+            push_from(hk);
+        }
+    }
+    out
+}
+
 pub(crate) fn save(
     input: &Path,
     destination: &Path,
@@ -18,22 +66,19 @@ pub(crate) fn save(
     let saved = json::parse(utf8.trim_start_matches('\u{feff}'))?;
     let format = label(&saved, "format")?;
     let mut map = Value::Null;
-    let mut charts = Value::Array(Vec::new());
+    let mut charts_list = Vec::new();
     let (document, verification) = match format {
         crate::qa::FORMAT => {
             if saved.get("diagnostics").is_some() {
-                charts = Value::Array(
-                    crate::qa::plot_files(&saved)?
-                        .into_iter()
-                        .map(|(name, svg)| {
-                            Value::object([
-                                ("name", name.into()),
-                                ("sha256", sha256_hex(svg.as_bytes()).into()),
-                                ("svg", svg.into()),
-                            ])
-                        })
-                        .collect(),
-                );
+                charts_list.extend(crate::qa::plot_files(&saved)?.into_iter().map(
+                    |(name, svg)| {
+                        Value::object([
+                            ("name", name.into()),
+                            ("sha256", sha256_hex(svg.as_bytes()).into()),
+                            ("svg", svg.into()),
+                        ])
+                    },
+                ));
             }
             (saved, "Archived quality report")
         }
@@ -45,21 +90,32 @@ pub(crate) fn save(
             "Geochronology replay verified",
         ),
         _ => {
-            let packs = installed()?;
-            let packs = packs.iter().collect::<Vec<_>>();
-            if matches!(format, "mantlume-project/1" | "mantlume-project/2") {
-                let project = project::reopen(&saved, &packs)?;
-                map = crate::project::paper_evidence::viewer_map(&project, &packs)?;
-                (project, "Project replay verified")
+            if let Some(false) = crate::research::saved_needs_packs(&saved)
+                && let Some(replayed) = crate::research::replay(&saved, &[])?
+            {
+                charts_list.extend(extract_embedded_charts(&replayed));
+                (replayed, "Research analysis replay verified")
             } else {
-                let study = project::study::replay(&saved, &packs)?;
-                if let Some(project) = study.get("original_project") {
-                    map = crate::project::paper_evidence::viewer_map(project, &packs)?;
+                let packs = installed()?;
+                let packs = packs.iter().collect::<Vec<_>>();
+                if matches!(format, "mantlume-project/1" | "mantlume-project/2") {
+                    let project = project::reopen(&saved, &packs)?;
+                    map = crate::project::paper_evidence::viewer_map(&project, &packs)?;
+                    (project, "Project replay verified")
+                } else if let Some(replayed) = crate::research::replay(&saved, &packs)? {
+                    charts_list.extend(extract_embedded_charts(&replayed));
+                    (replayed, "Research analysis replay verified")
+                } else {
+                    let study = project::study::replay(&saved, &packs)?;
+                    if let Some(project) = study.get("original_project") {
+                        map = crate::project::paper_evidence::viewer_map(project, &packs)?;
+                    }
+                    (study, "Study or analysis replay verified")
                 }
-                (study, "Study or analysis replay verified")
             }
         }
     };
+    let charts = Value::Array(charts_list);
     let document = document.encode();
     let map = map.encode();
     let envelope = Value::object([

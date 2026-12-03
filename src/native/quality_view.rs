@@ -34,6 +34,7 @@ impl Panel {
             let view = send!(allocation(view_class), "initWithFrame:configuration:" => Obj,
                 frame => Rect, configuration => Obj);
             release(configuration);
+            send!(view, "setAccessibilityLabel:" => (), string("Data quality findings, map, and diagnostic plots") => Obj);
             send!(view, "setAutoresizingMask:" => (), 18usize => usize);
             send!(window, "setContentView:" => (), view => Obj);
             release(view);

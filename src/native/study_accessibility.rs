@@ -227,3 +227,35 @@ pub(super) fn keyboard(view: Obj, event: Obj, key: &str) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn voiceover_accessibility_audit_covers_native_inspectors() {
+        let panels: [(&str, &str); 14] = [
+            ("basin_view.rs", include_str!("basin_view.rs")),
+            ("chart_view.rs", include_str!("chart_view.rs")),
+            ("diagram_view.rs", include_str!("diagram_view.rs")),
+            (
+                "geochronology_view.rs",
+                include_str!("geochronology_view.rs"),
+            ),
+            ("ingest_view.rs", include_str!("ingest_view.rs")),
+            ("metamorphic_view.rs", include_str!("metamorphic_view.rs")),
+            ("palette.rs", include_str!("palette.rs")),
+            ("quality_view.rs", include_str!("quality_view.rs")),
+            ("structural_view.rs", include_str!("structural_view.rs")),
+            ("study_controls.rs", include_str!("study_controls.rs")),
+            ("subsurface_view.rs", include_str!("subsurface_view.rs")),
+            ("terrain_view.rs", include_str!("terrain_view.rs")),
+            ("thin_section.rs", include_str!("thin_section.rs")),
+            ("transect_view.rs", include_str!("transect_view.rs")),
+        ];
+        for (name, src) in panels {
+            assert!(
+                src.contains("setAccessibilityLabel:"),
+                "native panel {name} is missing VoiceOver setAccessibilityLabel:"
+            );
+        }
+    }
+}

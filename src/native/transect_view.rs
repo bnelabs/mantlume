@@ -635,6 +635,7 @@ pub(super) fn show(
                 string(name) => Obj, chart => Obj, selector("pressTransectButton:\0") => Sel);
             send!(button, "setFrame:" => (), Rect::new(x, y, width, 26.0) => Rect);
             send!(button, "setTag:" => (), code => isize);
+            send!(button, "setAccessibilityLabel:" => (), string(name) => Obj);
             send!(container, "addSubview:" => (), button => Obj);
         };
         add_button("Previous", 16.0, controls_y, 80.0, -1);

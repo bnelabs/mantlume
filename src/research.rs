@@ -9,7 +9,7 @@ use crate::{
     crystal::xrd,
     diffusion, emulator,
     experiment::{field, label, number},
-    geomorphology, geophysics_inv, ingest, isotopes,
+    geomorphology, geophysics_inv, implicit3d, ingest, isotopes,
     json::Value,
     magma,
     packs::{Pack, sha256_hex},
@@ -467,6 +467,74 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
         ],
         optional: &[],
         calculate: Calculation::Local(geomorphology::flexure),
+    },
+    Workflow {
+        command: "section",
+        action: "implicit-3d",
+        tool: "build_implicit_model_3d",
+        format: implicit3d::MODEL_FORMAT,
+        description: "Build a 3D implicit potential-field geological model via Universal Hermite Cokriging with fault discontinuities and Marching Tetrahedra JSON/OBJ/glTF meshes.",
+        required: &[
+            ("source", "string"),
+            ("bounds", "object"),
+            ("resolution", "array"),
+            ("orientations", "array"),
+        ],
+        optional: &[
+            ("horizons", "array"),
+            ("contacts", "array"),
+            ("boreholes", "array"),
+            ("faults", "array"),
+            ("range_m", "number"),
+            ("sill", "number"),
+            ("contact_nugget", "number"),
+            ("gradient_nugget", "number"),
+            ("drift_order", "integer"),
+            ("evaluation_points", "array"),
+        ],
+        calculate: Calculation::Local(implicit3d::run_model),
+    },
+    Workflow {
+        command: "section",
+        action: "slice",
+        tool: "slice_implicit_model_3d",
+        format: implicit3d::SLICE_FORMAT,
+        description: "Extract an oblique 2D cross-section slice with interpreted_units polygons and cokriging uncertainty from a 3D implicit geological model.",
+        required: &[
+            ("source", "string"),
+            ("model", "object"),
+            ("start_xy_m", "array"),
+            ("end_xy_m", "array"),
+        ],
+        optional: &[
+            ("samples_s", "integer"),
+            ("samples_z", "integer"),
+            ("z_min_m", "number"),
+            ("z_max_m", "number"),
+        ],
+        calculate: Calculation::Local(implicit3d::run_slice),
+    },
+    Workflow {
+        command: "spatial",
+        action: "krige-3d",
+        tool: "run_geostatistics_3d",
+        format: spatial_stats::krige3d::FORMAT,
+        description: "Run 3D directional variography, nested anisotropic ordinary/block kriging, and deterministic seeded Sequential Gaussian Simulation (P10/P50/P90 & exceedance volumes).",
+        required: &[
+            ("source", "string"),
+            ("observations", "array"),
+            ("variogram", "object"),
+        ],
+        optional: &[
+            ("mode", "string"),
+            ("block_size_m", "array"),
+            ("block_discretization", "array"),
+            ("queries", "array"),
+            ("grid", "object"),
+            ("variogram_directions", "array"),
+            ("sgs", "object"),
+        ],
+        calculate: Calculation::Local(spatial_stats::krige3d::run),
     },
     Workflow {
         command: "spectra",
@@ -1171,6 +1239,13 @@ pub(crate) fn receipt(format: &str, request: &Value, result: Value) -> Value {
 
 pub(crate) fn replay(saved: &Value, installed: &[&Pack]) -> Result<Option<Value>, String> {
     compare_replay(saved, installed, 0.0)
+}
+
+pub(crate) fn saved_needs_packs(saved: &Value) -> Option<bool> {
+    let fmt = saved.get("format").and_then(Value::text)?;
+    let workflow = WORKFLOWS.iter().find(|entry| entry.format == fmt)?;
+    let req = saved.get("request")?;
+    Some(workflow.needs_packs(req))
 }
 
 #[cfg(target_os = "macos")]

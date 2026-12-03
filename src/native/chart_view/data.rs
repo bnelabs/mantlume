@@ -124,6 +124,9 @@ pub(in crate::native) fn supports(format: &str) -> bool {
             | crate::aqueous::transport::KINETIC_FORMAT
             | crate::paleomag::DEMAG_FORMAT
             | crate::paleomag::DIRECTION_FORMAT
+            | crate::implicit3d::MODEL_FORMAT
+            | crate::implicit3d::SLICE_FORMAT
+            | crate::spatial_stats::krige3d::FORMAT
     )
 }
 
@@ -1026,6 +1029,54 @@ pub(super) fn from_receipt(receipt: &Value) -> Result<Vec<Chart>, String> {
                 );
                 charts.push(plat);
             }
+        }
+        crate::implicit3d::MODEL_FORMAT => {
+            let mut chart = Chart::new(
+                "3D implicit horizon mid-Y elevation",
+                DISTANCE,
+                "Elevation (m)",
+                "distance",
+            );
+            chart.line(
+                "Mid-Y horizon",
+                rows(result, "mid_y_profile"),
+                "distance_m",
+                "elevation_m",
+                "",
+            );
+            charts.push(chart);
+        }
+        crate::implicit3d::SLICE_FORMAT => {
+            let mut chart = Chart::new(
+                "Oblique 2D cross-section horizons",
+                DISTANCE,
+                "Elevation (m)",
+                "distance",
+            );
+            for h in rows(result, "horizons") {
+                let name = h.get("horizon").and_then(Value::text).unwrap_or("Horizon");
+                chart.line(name, rows(h, "points"), "distance_m", "elevation_m", "");
+            }
+            charts.push(chart);
+        }
+        crate::spatial_stats::krige3d::FORMAT => {
+            let mut chart = Chart::new(
+                "3D directional variography",
+                "Lag distance (m)",
+                "Semivariance",
+                "lag",
+            );
+            for dir in rows(result, "directional_variography") {
+                let name = dir.get("name").and_then(Value::text).unwrap_or("Direction");
+                chart.line(
+                    name,
+                    rows(dir, "lags"),
+                    "lag_distance_m",
+                    "model_semivariance",
+                    "",
+                );
+            }
+            charts.push(chart);
         }
         _ => return Err("The saved evidence has no interactive chart template.".into()),
     }

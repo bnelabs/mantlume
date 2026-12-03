@@ -553,7 +553,10 @@ fn charts(evidence: &Value) -> Result<(Vec<Graph>, Vec<String>)> {
                 | "palikoi-groundwater-flow-2d/1"
                 | "palikoi-reactive-transport-kinetic/1"
                 | "palikoi-paleomag-demag/1"
-                | "palikoi-paleomag-directions/1",
+                | "palikoi-paleomag-directions/1"
+                | "palikoi-implicit-3d/1"
+                | "palikoi-section-slice/1"
+                | "palikoi-krige-3d/1",
             ) => return Ok((Vec::new(), Vec::new())),
             _ => {}
         }
@@ -957,6 +960,30 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
                         svg,
                     ))
                 }),
+            Some("palikoi-implicit-3d/1") => analysis
+                .pointer("/result/model_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "3D implicit geological potential-field section",
+                    "Mid-Y cross-section of Hermite cokriged horizon isosurfaces and potential-field variance shading.",
+                    svg,
+                )),
+            Some("palikoi-section-slice/1") => analysis
+                .pointer("/result/slice_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "Oblique 2D cross-section slice from 3D implicit model",
+                    "Stratigraphic horizons and cokriging standard-deviation uncertainty extracted along the prescribed 3D azimuth.",
+                    svg,
+                )),
+            Some("palikoi-krige-3d/1") => analysis
+                .pointer("/result/krige3d_svg")
+                .and_then(Value::as_str)
+                .map(|svg| (
+                    "3D directional variography and kriged/simulated slice",
+                    "Experimental versus nested 3D anisotropic model semivariograms paired with mid-Z spatial estimates.",
+                    svg,
+                )),
             _ => None,
         };
         if let Some((title, caption, svg)) = embedded {
@@ -1189,6 +1216,47 @@ mod tests {
             });
             let dir = std::env::temp_dir().join(format!(
                 "palikoi-paper-hydropaleo-{}-{}",
+                key,
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            let mut bundle = Bundle::new(dir).unwrap();
+            let figs = export(&evidence, &mut bundle).unwrap();
+            assert_eq!(figs.len(), 1);
+            assert!(figs[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        }
+    }
+
+    #[test]
+    fn renders_embedded_implicit3d_and_krige3d_svgs_into_svg_and_png() {
+        for (fmt, key, svg) in [
+            (
+                "palikoi-implicit-3d/1",
+                "model_svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 660 420\" width=\"660\" height=\"420\"><rect width=\"660\" height=\"420\" fill=\"#ffffff\"/><polyline fill=\"none\" stroke=\"#116686\" stroke-width=\"2.4\" points=\"68,120 350,210 620,300\"/></svg>",
+            ),
+            (
+                "palikoi-section-slice/1",
+                "slice_svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 660 420\" width=\"660\" height=\"420\"><rect width=\"660\" height=\"420\" fill=\"#ffffff\"/><polyline fill=\"none\" stroke=\"#B34926\" stroke-width=\"2.4\" points=\"68,200 350,150 620,220\"/></svg>",
+            ),
+            (
+                "palikoi-krige-3d/1",
+                "krige3d_svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 680 360\" width=\"680\" height=\"360\"><rect width=\"680\" height=\"360\" fill=\"#ffffff\"/><circle cx=\"180\" cy=\"180\" r=\"4\" fill=\"#116686\"/></svg>",
+            ),
+        ] {
+            let evidence = serde_json::json!({
+                "format": crate::ANALYSIS_FORMAT,
+                "analysis": {
+                    "format": fmt,
+                    "result": {
+                        key: svg
+                    }
+                }
+            });
+            let dir = std::env::temp_dir().join(format!(
+                "palikoi-paper-imp3d-{}-{}",
                 key,
                 std::process::id()
             ));

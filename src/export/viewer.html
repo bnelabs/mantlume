@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
-<title>Palikoi offline study</title>
+<title>Palikoi offline workstation</title>
 <style>
 :root { color-scheme: light dark; --bg: #f5f6f4; --paper: white; --ink: #172932; --muted: #536772; --line: #cbd6d9; --accent: #006d91; }
 * { box-sizing: border-box; }
@@ -17,10 +17,11 @@ p { margin: .45em 0; }
 small, #origin, .muted { color: var(--muted); }
 .panel { background: var(--paper); margin-top: 18px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-button, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .35em .6em; }
+button, select, input[type="range"] { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .35em .6em; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-svg { display: block; width: 100%; background: var(--paper); cursor: grab; touch-action: pan-y; margin-top: 12px; }
+svg, canvas { display: block; width: 100%; background: var(--paper); cursor: grab; touch-action: pan-y; margin-top: 12px; }
+canvas { max-width: 720px; height: auto; border: 1px solid var(--line); border-radius: 6px; margin-inline: auto; }
 .plot-grid { stroke: var(--line); stroke-width: 1; }
 .plot-text { fill: var(--muted); font: 13px system-ui, sans-serif; }
 .plot-trace { stroke: var(--accent); fill: none; stroke-width: 2.4; vector-effect: non-scaling-stroke; }
@@ -29,9 +30,9 @@ svg { display: block; width: 100%; background: var(--paper); cursor: grab; touch
 .plot-selection { stroke: var(--paper); stroke-width: 2; }
 .mapped-unit { fill-opacity: .32; stroke: var(--line); stroke-width: 1.1; vector-effect: non-scaling-stroke; }
 .mapped-trace { fill: none; stroke: var(--muted); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
-#quality-charts img { display: block; max-width: 100%; margin-top: 18px; background: #fff; }
+#quality-charts img, #embedded-figures img { display: block; max-width: 100%; margin-top: 18px; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
 #step { flex: 1 1 200px; }
-#reading { min-height: 1.6em; }
+#reading, #ws-reading { min-height: 1.6em; }
 pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32em; background: var(--bg); padding: 12px; }
 table { border-collapse: collapse; width: 100%; font-size: .92em; }
 th, td { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
@@ -41,7 +42,19 @@ code { overflow-wrap: anywhere; }
 </head>
 <body>
 <main>
-<header><h1 id="title">Palikoi offline study</h1><p id="origin"></p></header>
+<header><h1 id="title">Palikoi offline workstation</h1><p id="origin"></p></header>
+<section class="panel" id="workstation" hidden aria-labelledby="ws-title">
+<h2 id="ws-title">Interactive 3D &amp; stereonet workstation</h2>
+<div class="controls">
+<label for="ws-field">View</label><select id="ws-field"></select>
+<label for="ws-slice" id="ws-slice-label">Slice / Azimuth</label><input id="ws-slice" type="range" min="0" max="100" step="1" value="35">
+<button id="ws-rot-left" type="button" aria-label="Rotate view left">Rotate ◀</button>
+<button id="ws-rot-right" type="button" aria-label="Rotate view right">Rotate ▶</button>
+<button id="ws-reset" type="button">Reset 3D view</button>
+</div>
+<canvas id="ws-canvas" width="720" height="440" tabindex="0" role="img" aria-label="Interactive 3D subsurface mesh, geostatistical slice, or rotatable stereonet"></canvas>
+<p id="ws-reading" aria-live="polite"></p>
+</section>
 <section class="panel" id="plots" hidden aria-labelledby="plot-title">
 <h2 id="plot-title">Study plots</h2>
 <div class="controls">
@@ -53,6 +66,10 @@ code { overflow-wrap: anywhere; }
 <svg id="plot" viewBox="0 0 980 350" role="img" aria-label="Explore recorded scientific values"></svg>
 <div class="controls"><label for="step">Record</label><input id="step" type="range" min="0" step="1" value="0"></div>
 <p id="reading" aria-live="polite"></p>
+</section>
+<section class="panel" id="figures-panel" hidden aria-labelledby="figures-title">
+<h2 id="figures-title">Embedded vector figures</h2>
+<div id="embedded-figures"></div>
 </section>
 <section class="panel" id="quality" hidden aria-labelledby="quality-title">
 <h2 id="quality-title">Quality findings</h2>
@@ -79,7 +96,7 @@ const map = JSON.parse(archive.map);
 const project = record.project || record.original_project || record;
 const result = project.simulation || record.result || record;
 const format = record.format || "Archived record";
-element("title").textContent = project.setup?.title || (format === "palikoi-data-quality/1" ? "Data quality audit" : "Palikoi offline study");
+element("title").textContent = project.setup?.title || record.request?.source || (format === "palikoi-data-quality/1" ? "Data quality audit" : "Palikoi offline workstation");
 element("origin").textContent = archive.verification + " · " + format;
 element("source-digest").textContent = archive.source_sha256;
 element("archive-digest").textContent = archive.archive_sha256;
@@ -94,7 +111,7 @@ element("verify").addEventListener("click", async () => {
   }
   const hex = async data => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data))), byte => byte.toString(16).padStart(2, "0")).join("");
   const material = [[archive.record, archive.archive_sha256], [archive.map, archive.map_sha256],
-    ...archive.quality_charts.map(chart => [chart.svg, chart.sha256])];
+    ...(archive.quality_charts || []).map(chart => [chart.svg, chart.sha256])];
   const verified = await Promise.all(material.map(async ([data, pin]) => await hex(data) === pin));
   output.textContent = verified.every(Boolean) ? "Embedded evidence verified." : "Digest mismatch.";
 });
@@ -160,6 +177,14 @@ add("Lu–Hf evolution", ["Age (Ma)", "εHf(t)"], result.spots, "age_ma", "epsil
 add("Concordia", ["Isotope ratio x", "Isotope ratio y"], result.curve, "x", "y", true);
 add("Quality locations", ["Longitude (° east)", "Latitude (° north)"], record.diagnostics?.spatial?.points, "longitude_deg", "latitude_deg", false);
 add("Charge-balance screening", ["Sample in report order", "Charge balance error (%)"], record.diagnostics?.geochemistry?.charge_balance_percent, null, "value", false);
+add("3D horizon mid-Y profile", [axis, "Elevation (m)"], result.mid_y_profile, "distance_m", "elevation_m", true);
+for (const h of Array.isArray(result.horizons) ? result.horizons : []) {
+  add("Slice horizon · " + h.horizon, [axis, "Elevation (m)"], h.points, "distance_m", "elevation_m", true);
+}
+add("Hydraulic head centerline", [axis, "Head (m)"], result.center_profile, "x_m", "head_m", true);
+add("Cation breakthrough (Na+)", ["Pore volumes", "Na+ (mol/m³)"], result.outlet_breakthrough, "pore_volumes", "Na_mol_m3_water", true);
+add("Cation breakthrough (Ca2+)", ["Pore volumes", "Ca2+ (mol/m³)"], result.outlet_breakthrough, "pore_volumes", "Ca_mol_m3_water", true);
+add("Fold-test unfolding", ["Unfolding (%)", "Eigenvalue τ₁"], result.fold_test?.unfolding_curve, "unfolding_percent", "tau1", true);
 const site = project.assay?.location;
 if (map) {
   add("Study-area geology", ["East offset (km)", "North offset (km)"], [
@@ -176,14 +201,172 @@ if (Array.isArray(record.findings)) {
     for (const key of ["severity", "id", "explanation"]) row.insertCell().textContent = finding[key] || "";
   }
   const charts = element("quality-charts");
-  charts.hidden = !archive.quality_charts.length;
-  for (const chart of archive.quality_charts) {
+  charts.hidden = !(archive.quality_charts || []).length;
+  for (const chart of archive.quality_charts || []) {
     const img = document.createElement("img");
     img.alt = chart.name.replace(/[-.]|svg$/g, " ").trim();
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(chart.svg);
     charts.append(img);
   }
+} else if ((archive.quality_charts || []).length) {
+  element("figures-panel").hidden = false;
+  const host = element("embedded-figures");
+  for (const chart of archive.quality_charts) {
+    const img = document.createElement("img");
+    img.alt = chart.name.replace(/[_.-]|svg$/g, " ").trim();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(chart.svg);
+    host.append(img);
+  }
 }
+
+// Interactive 3D & stereonet workstation canvas
+(() => {
+  const wsPanel = element("workstation"), canvas = element("ws-canvas"), ctx = canvas.getContext("2d");
+  const wsField = element("ws-field"), wsSlice = element("ws-slice"), wsRead = element("ws-reading");
+  let mode = null, az = 35, el = 24, zLayer = 0, wsDrag = null;
+  if (format === "palikoi-implicit-3d/1" && Array.isArray(result.isosurfaces) && result.isosurfaces.length) {
+    mode = "mesh3d";
+    wsField.add(new Option("All 3D Horizons", "all"));
+    result.isosurfaces.forEach((s, idx) => wsField.add(new Option("Horizon: " + s.horizon, String(idx))));
+    element("ws-slice-label").textContent = "Elevation Tilt (°)";
+    wsSlice.min = 5; wsSlice.max = 85; wsSlice.value = el;
+  } else if (format === "palikoi-krige-3d/1" && result.grid_volume?.counts) {
+    mode = "vol3d";
+    wsField.add(new Option("OK Mean Estimate", "mean"));
+    wsField.add(new Option("Kriging Variance", "variance"));
+    if (result.sgs) {
+      for (const k of ["p10", "p50", "p90", "mean", "std_dev"]) wsField.add(new Option("SGS " + k.toUpperCase(), "sgs:" + k));
+    }
+    const nz = result.grid_volume.counts[2] || 1;
+    element("ws-slice-label").textContent = "Z Slice Index";
+    wsSlice.min = 0; wsSlice.max = Math.max(0, nz - 1); wsSlice.value = Math.floor(nz / 2); zLayer = Number(wsSlice.value);
+  } else if (["palikoi-structural-fabric/1", "palikoi-paleostress/1", "palikoi-paleomag-directions/1"].includes(format)) {
+    mode = "stereonet";
+    wsField.add(new Option("Schmidt Equal-Area", "schmidt"));
+    wsField.add(new Option("Wulff Equal-Angle", "wulff"));
+    element("ws-slice-label").textContent = "View Azimuth (°)";
+    wsSlice.min = 0; wsSlice.max = 360; wsSlice.value = 0; az = 0;
+  }
+  if (!mode) return;
+  wsPanel.hidden = false;
+
+  const projectSphere = (trendDeg, plungeDeg, equalArea) => {
+    const tr = (trendDeg - az) * Math.PI / 180, pl = Math.abs(plungeDeg) * Math.PI / 180;
+    const r = equalArea ? Math.SQRT2 * Math.sin(Math.PI / 4 - pl / 2) : Math.tan(Math.PI / 4 - pl / 2);
+    return [r * Math.sin(tr), r * Math.cos(tr)];
+  };
+
+  function drawWS() {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    if (mode === "mesh3d") {
+      const g = result.grid;
+      const cx = (g.x_min_m + g.x_max_m) / 2, cy = (g.y_min_m + g.y_max_m) / 2, cz = (g.z_min_m + g.z_max_m) / 2;
+      const span = Math.hypot(g.x_max_m - g.x_min_m, g.y_max_m - g.y_min_m, g.z_max_m - g.z_min_m) || 1;
+      const radA = az * Math.PI / 180, radE = el * Math.PI / 180;
+      const ca = Math.cos(radA), sa = Math.sin(radA), ce = Math.cos(radE), se = Math.sin(radE);
+      const proj = ([x, y, z]) => {
+        const dx = (x - cx) / span, dy = (y - cy) / span, dz = (z - cz) / span;
+        const xr = dx * ca - dy * sa, yr = dx * sa + dy * ca;
+        const y2 = yr * ce - dz * se, z2 = yr * se + dz * ce;
+        const sc = 360;
+        return [W / 2 + xr * sc, H / 2 - z2 * sc, y2];
+      };
+      const pick = wsField.value;
+      const surfs = pick === "all" ? result.isosurfaces : [result.isosurfaces[Number(pick)]].filter(Boolean);
+      const tris = [];
+      for (const s of surfs) {
+        for (const t of s.triangles || []) {
+          const p0 = s.vertices_m[t[0]], p1 = s.vertices_m[t[1]], p2 = s.vertices_m[t[2]];
+          if (!p0 || !p1 || !p2) continue;
+          const q0 = proj(p0), q1 = proj(p1), q2 = proj(p2);
+          const n = s.normals?.[t[0]] || [0, 0, 1];
+          const shade = Math.max(0.25, Math.min(1, 0.45 + 0.55 * Math.abs(n[0] * 0.4 + n[1] * 0.3 + n[2] * 0.85)));
+          tris.push({q0, q1, q2, depth: (q0[2] + q1[2] + q2[2]) / 3, color: s.color || "#116686", shade});
+        }
+      }
+      tris.sort((a, b) => a.depth - b.depth);
+      for (const tri of tris) {
+        ctx.beginPath();
+        ctx.moveTo(tri.q0[0], tri.q0[1]); ctx.lineTo(tri.q1[0], tri.q1[1]); ctx.lineTo(tri.q2[0], tri.q2[1]); ctx.closePath();
+        ctx.fillStyle = tri.color; ctx.globalAlpha = tri.shade; ctx.fill();
+        ctx.globalAlpha = 0.25; ctx.strokeStyle = "#172932"; ctx.lineWidth = 0.5; ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      wsRead.textContent = "3D Implicit Mesh · Azimuth " + az.toFixed(0) + "° · Tilt " + el.toFixed(0) + "° · " + tris.length + " triangles rendered";
+    } else if (mode === "vol3d") {
+      const gv = result.grid_volume, [nx, ny, nz] = gv.counts;
+      zLayer = Math.max(0, Math.min(nz - 1, Number(wsSlice.value)));
+      const sel = wsField.value;
+      const arr = sel.startsWith("sgs:") ? result.sgs[sel.slice(4)] : gv[sel];
+      const slice = (arr || []).slice(zLayer * nx * ny, (zLayer + 1) * nx * ny);
+      const vmin = Math.min(...slice), vmax = Math.max(...slice), span = Math.max(1e-9, vmax - vmin);
+      const ml = 60, mt = 30, pw = 560, ph = 360, cw = pw / nx, ch = ph / ny;
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          const v = slice[j * nx + i], t = (v - vmin) / span;
+          const r = Math.round(30 + 190 * t), g = Math.round(80 + 115 * (1 - Math.abs(2 * t - 1) * 0.4)), b = Math.round(165 - 115 * t);
+          ctx.fillStyle = "rgb(" + r + "," + g + "," + b + ")";
+          ctx.fillRect(ml + i * cw, mt + (ny - 1 - j) * ch, cw + 0.8, ch + 0.8);
+        }
+      }
+      ctx.strokeStyle = "#172932"; ctx.strokeRect(ml, mt, pw, ph);
+      const zVal = gv.origin_m[2] + zLayer * gv.spacing_m[2];
+      wsRead.textContent = "3D Volume Slice Z[" + zLayer + "] = " + zVal.toFixed(1) + " m · range [" + vmin.toPrecision(4) + ", " + vmax.toPrecision(4) + "]";
+    } else if (mode === "stereonet") {
+      const eq = wsField.value === "schmidt", R = 175, cx = W / 2, cy = H / 2;
+      ctx.strokeStyle = "#172932"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.stroke();
+      ctx.strokeStyle = "#cbd6d9"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+      const rawDirs = record.request?.directions || record.request?.poles || record.request?.lines || [];
+      let plotted = 0;
+      for (const d of rawDirs) {
+        const tr = d.declination_deg ?? d.trend_deg ?? d.azimuth_deg ?? (Number.isFinite(d.dip_direction_deg) ? (d.dip_direction_deg + 180) % 360 : undefined);
+        const pl = d.inclination_deg ?? d.plunge_deg ?? (Number.isFinite(d.dip_deg) ? 90 - d.dip_deg : undefined);
+        if (!Number.isFinite(tr) || !Number.isFinite(pl)) continue;
+        const [px, py] = projectSphere(tr, pl, eq);
+        ctx.beginPath(); ctx.arc(cx + px * R, cy - py * R, 4.2, 0, 2 * Math.PI);
+        ctx.fillStyle = pl < 0 ? "#ffffff" : "#116686"; ctx.fill();
+        ctx.strokeStyle = "#116686"; ctx.lineWidth = 1.4; ctx.stroke();
+        plotted++;
+      }
+      wsRead.textContent = (eq ? "Schmidt equal-area" : "Wulff equal-angle") + " · Rotation " + az.toFixed(0) + "° · " + plotted + " vectors plotted";
+    }
+  }
+  wsField.addEventListener("change", drawWS);
+  wsSlice.addEventListener("input", () => {
+    if (mode === "mesh3d") el = Number(wsSlice.value);
+    else if (mode === "stereonet") az = Number(wsSlice.value);
+    drawWS();
+  });
+  element("ws-rot-left").addEventListener("click", () => { az = (az - 15 + 360) % 360; if (mode === "stereonet") wsSlice.value = az; drawWS(); });
+  element("ws-rot-right").addEventListener("click", () => { az = (az + 15) % 360; if (mode === "stereonet") wsSlice.value = az; drawWS(); });
+  element("ws-reset").addEventListener("click", () => { az = mode === "stereonet" ? 0 : 35; el = 24; drawWS(); });
+  canvas.addEventListener("pointerdown", e => { wsDrag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointerup", () => { wsDrag = null; });
+  canvas.addEventListener("pointermove", e => {
+    if (!wsDrag) return;
+    az = (az + (e.clientX - wsDrag[0]) * 0.6 + 360) % 360;
+    el = Math.max(5, Math.min(85, el + (e.clientY - wsDrag[1]) * 0.4));
+    wsDrag = [e.clientX, e.clientY];
+    if (mode === "mesh3d") wsSlice.value = el;
+    else if (mode === "stereonet") wsSlice.value = az;
+    drawWS();
+  });
+  canvas.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") az = (az - 10 + 360) % 360;
+    else if (e.key === "ArrowRight") az = (az + 10) % 360;
+    else if (e.key === "ArrowUp") el = Math.min(85, el + 5);
+    else if (e.key === "ArrowDown") el = Math.max(5, el - 5);
+    else return;
+    e.preventDefault(); drawWS();
+  });
+  drawWS();
+})();
+
 const svg = element("plot"), selector = element("plot-kind"), step = element("step");
 const valid = point => point && Number.isFinite(point.x) && Number.isFinite(point.y);
 const bounds = (rows, field) => {

@@ -51,6 +51,8 @@ An `isograds` entry declares a reaction, source, reference temperature and press
 
 `palikoi aqueous flow-2d`, `palikoi aqueous kinetic-transport`, `palikoi paleomag demag`, and `palikoi paleomag directions` add heterogeneous 2D confined/unconfined groundwater flow with RK2/RK4 streamlines and analytical Theis verification, multi-species TST mineral kinetics & Gaines–Thomas/Vanselow cation exchange, Kirschvink (1980) PCA demagnetization, and Tauxe bootstrap fold tests, McFadden–McElhinny reversal tests, and EarthByte 3.0 APWP paleolatitude overlays. [Hydrogeology and paleomagnetism](Hydrogeology-and-Paleomagnetism.md)
 
+`palikoi section implicit-3d`, `palikoi section slice`, and `palikoi spatial krige-3d` add 3D Hermite cokriging potential-field modeling with fault discontinuities, Marching Tetrahedra JSON/OBJ/glTF meshes, oblique 2D cross-section polygons (`interpreted_units`), 3D anisotropic variography/block kriging, and deterministic seeded Sequential Gaussian Simulation, paired with an interactive HTML5 workstation viewer (`export-viewer`) and native macOS VoiceOver accessibility audit coverage. [3D implicit modeling and geostatistics](Implicit-3D-and-Geostatistics.md)
+
 ## Scientific claim audit
 
 `palikoi study claim-audit INPUT.json` replays an approved comparison between distinct null and alternative hypotheses. A request states the quantitative claim, the minimum standardized squared-error reduction, the maximum standardized residual and the required number of independent evidence streams. Every reserved observation belongs to exactly one declared stream.

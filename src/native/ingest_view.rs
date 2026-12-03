@@ -598,6 +598,7 @@ impl Panel {
                 let item = send!(class(c"NSButton"),"buttonWithTitle:target:action:"=>Obj,
                    string(name)=>Obj,target=>Obj,selector("dispatch:\0")=>Sel);
                 send!(item,"setTag:"=>(),index=>isize);
+                send!(item,"setAccessibilityLabel:"=>(),string(name)=>Obj);
                 send!(item,"setFrame:"=>(),Rect::new(x,16.,w,30.)=>Rect);
                 send!(content,"addSubview:"=>(),item=>Obj);
                 match index {

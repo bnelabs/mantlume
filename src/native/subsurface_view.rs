@@ -579,6 +579,7 @@ fn show(section: Section) -> Result<(), String> {
                 string(title) => Obj, chart => Obj, selector("pressSubsurfaceButton:\0") => Sel);
             send!(control, "setFrame:" => (), Rect::new(x, y, width, 27.0) => Rect);
             send!(control, "setTag:" => (), tag => isize);
+            send!(control, "setAccessibilityLabel:" => (), string(title) => Obj);
             send!(container, "addSubview:" => (), control => Obj);
         }
         let state = View {

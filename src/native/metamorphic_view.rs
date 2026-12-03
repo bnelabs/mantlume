@@ -680,6 +680,9 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
         let container =
             send!(allocation(class(c"NSView")), "initWithFrame:" => Obj, container_frame => Rect);
         let diagram = send!(allocation(cls), "initWithFrame:" => Obj, diagram_frame => Rect);
+        send!(diagram, "setAccessibilityElement:" => (), true => bool);
+        send!(diagram, "setAccessibilityRole:" => (), string("AXImage") => Obj);
+        send!(diagram, "setAccessibilityLabel:" => (), string(&format!("{heading}: {title}")) => Obj);
         let list_frame = Rect::new(0.0, 0.0, WIDTH, list_height);
         let scroll =
             send!(allocation(class(c"NSScrollView")), "initWithFrame:" => Obj, list_frame => Rect);
@@ -688,6 +691,7 @@ pub(super) fn show(result: &Value, title: &str) -> Action {
         send!(text, "setEditable:" => (), false => bool);
         send!(text, "setFont:" => (), font(13.0, 0.15) => Obj);
         send!(text, "setString:" => (), string(waypoints.trim()) => Obj);
+        send!(text, "setAccessibilityLabel:" => (), string("Metamorphic waypoints and phase assemblages") => Obj);
         send!(scroll, "setHasVerticalScroller:" => (), true => bool);
         send!(scroll, "setDocumentView:" => (), text => Obj);
         send!(container, "addSubview:" => (), scroll => Obj);

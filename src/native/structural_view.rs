@@ -339,6 +339,7 @@ pub(super) fn review(receipt: &Value) -> Result<(), String> {
         send!(view, "setAccessibilityElement:" => (), true => bool);
         send!(view, "setAccessibilityRole:" => (), string("AXImage") => Obj);
         send!(view, "setAccessibilityLabel:" => (), string(&details) => Obj);
+        send!(view, "setAccessibilityHelp:" => (), string("Equal-area Schmidt stereonet and principal fabric orientation plot.") => Obj);
         send!(dialog, "setAccessoryView:" => (), view => Obj);
         send!(dialog, "addButtonWithTitle:" => Obj, string("Done") => Obj);
         let outcome = with_modal(|views| {

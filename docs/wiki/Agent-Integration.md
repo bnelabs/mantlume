@@ -85,6 +85,9 @@ The read-only research tools also expose `run_garnet_diffusion_geospeedometry`, 
 | `run_kinetic_reactive_transport` | Run 1D multi-species reactive transport with TST mineral kinetics, Gaines–Thomas/Vanselow cation exchange, and Davies/EDH/Pitzer comparison (`transport_svg`) |
 | `analyze_paleomag_demag` | Compute Zijderveld orthogonal projections and Kirschvink (1980) anchored/unanchored PCA fits with MAD and DANG (`zijderveld_svg`) |
 | `analyze_paleomag_directions` | Compute Fisher (1953) stats, McElhinny & Tauxe bootstrap fold tests, reversal tests, VGP/paleolatitude, and EarthByte 3.0 APWP overlays (`fold_test_svg`, `paleolatitude_svg`) |
+| `build_implicit_model_3d` | Build 3D Hermite cokriged potential-field geological models with faults and Marching Tetrahedra JSON/OBJ/glTF isosurfaces (`model_svg`) |
+| `slice_implicit_model_3d` | Extract oblique 2D cross-section horizons and `interpreted_units` polygons from a 3D implicit model (`slice_svg`) |
+| `run_geostatistics_3d` | Run 3D directional variography, ordinary/block kriging, and deterministic seeded SGS (`P10`/`P50`/`P90`, exceedance probabilities, `krige3d_svg`) |
 
 The server negotiates protocol versions 2025-03-26, 2025-06-18 and 2025-11-25. On all three versions, successful tool calls return the complete result in `structuredContent` and as serialized JSON in `content[0].text`, even for large results. The June and November versions advertise an object `outputSchema` for each tool. Versioned scientific documents carry their own format and model identifiers inside that object. Failed tool calls return diagnostic text and set `isError`. The server caps each request at 64 MiB and resumes at the next line after a malformed or oversized message. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 
