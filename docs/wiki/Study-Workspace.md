@@ -22,6 +22,31 @@ In **Assistant**, choose **Preview sensitivity…**, select retained water, ferr
 
 For an energetic coupled project, the approved sensitivity plan carries its heat and fractionation settings. The comparison records the sequestered garnet-core mass at the peak-temperature frame and the maximum thermal energy residual for each run. [Opt-in coupled settings](Coupled-Transect.md#optional-heat-exchange-and-garnet-fractionation)
 
+## Research assistant
+
+Open **Assistant → Ask research assistant** with Palikoi Paper installed. Choose a saved profile for Ollama, LM Studio, llama.cpp, vLLM, a custom loopback service, or an OpenAI-compatible HTTPS endpoint. The selected profile saves the API root, model ID and optional name of an environment variable. Launch Palikoi with that variable available when using a remote profile. Each remote request requires a preview and separate approval. [Provider configuration](Agent-Integration.md#research-assistant-requests)
+
+**Prepare request** shows the destination, outgoing JSON and exact UTF-8 byte count. Turn off **Minimize Study coordinates, nearby records and prior turns** to include recent dialogue. **Choose action input** can add a 20-row table sample, settings from an existing research request, or editable blocks from a manuscript with its adjacent `evidence.json`. Inspect the outgoing data before choosing **Send reviewed request**.
+
+**Review reply and actions** shows cited records, prose warnings and the prompt, request and reply digests. Choose a proposed action and **Prepare action preview**. After reviewing the parameters, input evidence and any output path, choose **Approve and run locally**. Save the resulting receipt to retain the preview and result digests.
+
+| Action | Inputs and output |
+| --- | --- |
+| Sensitivity scenario | Bound coupled project. Change retained water, ferric fraction, escape rates, basal temperature or oxide weights in a separate simulated run. The pinned assay remains the baseline. |
+| Competing hypotheses | Bound coupled project and a local suite. Candidate hypotheses and their model changes can be proposed. The reserved observations and any shared fit settings come from the selected suite. |
+| Sobol sensitivity or Bayesian inversion | Existing CLI request for the chosen method. The proposal can change ranges, priors and sampling settings. The selected forward model and observed data supply the calculation. |
+| Ingest and quality audit | Local assay table. Review the proposed column, unit and CRS mapping before writing a verified pack. The approved execution normalizes and audits the full source. |
+| Edit manuscript prose | Saved manuscript layout beside its pinned evidence. Review the selected block's before-and-after diff and prose warnings. Approval saves a new layout. |
+
+The CLI can replay the calculation and ingest cards without a model. Save the `review` object from the preview response as `REVIEW.json` and use its accompanying `approval_sha256`.
+
+```sh
+palikoi assistant preview ACTION.json --project PROJECT.json --target REQUEST.json
+palikoi assistant execute REVIEW.json --approve SHA256 --project PROJECT.json --target REQUEST.json
+```
+
+For ingest, set `--target TABLE --destination NEW_PACK` when previewing and pass the same table as `--target` when executing. For manuscript edits use the companion's layout review commands. [Manuscript review](Research-Papers.md#prose-verification-and-reviewed-edits)
+
 ## Dorset and Balfour
 
 Restore Dorset at the published Ringstead coordinate. The PBDB snapshot retains all 10 returned occurrences in collection `col:1612`, including the 154.8–149.2 Ma source interval and unreported position accuracy. The reported point lies within BGS polygon `WWAK`. The source age intervals overlap. The inspection report retains both intervals and the ICS 2026/06 display edition. A measured stratigraphic section and collection precision are required to assign a bed. [Paleobiology Database methods](https://doi.org/10.1017/PAB.2015.39) · [BGS national survey](https://www.bgs.ac.uk/datasets/bgs-geology-625k/)

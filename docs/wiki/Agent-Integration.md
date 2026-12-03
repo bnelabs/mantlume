@@ -89,6 +89,17 @@ Long-running tool calls accept a string or integer `params._meta.progressToken`.
 
 `diagnose_reference_residuals` accepts the same request as `palikoi research diagnose`. It runs a pinned capsule or field control and reports the residuals, analytical bounds, sensitivity comparisons and unresolved terms. The section tools accept installed fault traces and optional pinned heat-flow calibration. [Scientific methods](Frontier-Methods.md)
 
+## Research assistant requests
+
+The native **Assistant** uses Palikoi Paper for inference. Profiles support literal loopback HTTP addresses such as `http://127.0.0.1:11434/v1` or `http://[::1]:1234/v1`, and explicitly selected HTTPS roots. The OpenAI, Claude and Gemini presets use each provider's chat-completions compatibility endpoint. Use an API key from an environment variable for HTTPS. Only the request header carries the key. The profile stores the variable name. [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat) · [Claude compatibility](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk) · [Gemini compatibility](https://ai.google.dev/gemini-api/docs/openai)
+
+```sh
+palikoi-paper preview-study ENDPOINT MODEL --key-env ENV_NAME < CONTEXT.json
+palikoi-paper ask-study ENDPOINT MODEL --key-env ENV_NAME --approve SHA256 < CONTEXT.json
+```
+
+Omit `--key-env` for loopback. Use `palikoi-assistant-context/2` for reviewed requests. Preview returns the destination, exact outgoing body, byte count and approval digest. The reply records prose warnings, cited records and prompt, request and reply digests. The deterministic local action preview verifies the selected inputs again before execution. [Study actions](Study-Workspace.md#research-assistant)
+
 ## Codex and Claude Code
 
 From a terminal, substitute your actual executable path. These commands register a local server in the client’s configuration.

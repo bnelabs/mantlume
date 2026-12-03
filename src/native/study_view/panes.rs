@@ -527,28 +527,18 @@ fn assistant(ui: &mut Ui, state: &State, area: Rect) {
         );
         if let Some(advice) = &state.study.advice {
             ui.link(
-                Rect::new(x, base - 27., 126., 25.),
+                Rect::new(x, base - 27., w, 25.),
                 if advice
                     .get("prose_verification")
                     .and_then(|prose| text(prose, "status"))
                     == Some("review-needed")
                 {
-                    "Reply has warnings…"
+                    "Review reply, warnings and actions…"
                 } else {
-                    "Review reply…"
+                    "Review reply and actions…"
                 },
                 action(Action::Advice),
             );
-            if (measure(advice, "propose_water_g_per_100g_dry").is_some()
-                || !rows(advice, "actions").is_empty())
-                && selected_project(state).is_some()
-            {
-                ui.link(
-                    Rect::new(x + 128., base - 27., w - 128., 25.),
-                    "Preview suggestion",
-                    action(Action::UseAdvice),
-                );
-            }
         }
     }
     if selected_project(state).is_none() {

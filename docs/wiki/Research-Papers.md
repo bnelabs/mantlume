@@ -55,15 +55,25 @@ New exports use `palikoi-paper-evidence/1`, `palikoi-manuscript/1` and `palikoi-
 
 When a suite includes a Bayesian run, the default Word and PDF drafts add fit WAIC, the largest split R-hat, the smallest effective sample size and any held-out log predictive density. The supplement preserves the full numerical precision and the individual calibration and validation records. The West Buchan draft shows the equal WAIC values alongside the poor mixing diagnostics. [West Buchan comparison](Study-Workspace.md#competing-hypotheses)
 
-## Optional local AI draft
+## Prose verification and reviewed edits
 
-The companion saves the manuscript's evidence summary and citations in `ai-prompt.txt`. An opt-in request can send that prompt to an existing loopback API and save a separate `ai-draft.txt` for author review. The manifest records the prompt digest, endpoint, model and request outcome. Replay and document rendering work offline. [CraftLibs AI interface](https://github.com/storytold/craft-libs/tree/58cc5b81edbfaaea017e72936f219cb3be603657/crates/ai)
+Choose **Check prose** in the editor to inspect warnings against the pinned evidence, including citation keys, record identifiers, numerical values, units and unacknowledged discrepancies. Each exported bundle archives `prose-verification.json` and records its digest and warning count in the manifest. Unresolved citation keys are marked in the rendered text. The verifier checks explicit claims it can identify in the text. Author review covers scientific interpretations, claims expressed indirectly and any warning before submission.
+
+Choose **Edit manuscript prose** from a reviewed Study action. The assistant presents the line diff for one enabled prose block and the deterministic verifier's warnings. Approval saves a new layout constrained to the reviewed evidence, original layout, replacement and destination.
 
 ```sh
-palikoi-paper EVIDENCE.json NEW_PAPER_FOLDER --ai-endpoint http://127.0.0.1:11434/v1 --model YOUR_MODEL_ID
+palikoi-paper verify-prose EVIDENCE.json DRAFT.txt
+palikoi-paper verify-layout EVIDENCE.json MANUSCRIPT.json
+palikoi-paper preview-edit EVIDENCE.json MANUSCRIPT.json NEW_LAYOUT.json < ACTION.json
+palikoi-paper apply-edit EVIDENCE.json MANUSCRIPT.json NEW_LAYOUT.json --approve SHA256 < ACTION.json
 ```
 
-The companion's `preview-study ENDPOINT MODEL` command reads `palikoi-assistant-context/2` and returns the destination, exact outgoing body and approval SHA-256. Use the returned digest with `ask-study ENDPOINT MODEL --approve SHA256` and the same context. For HTTPS providers pass `--key-env ENV_NAME` to both commands. Version 2 advice records the prompt and reply digests, proposals and prose checks. The companion also supports the two original local context editions.
+The offline export saves the evidence summary and citations in `ai-prompt.txt`. Review or redact the prompt before using a loopback service for a separate draft. `preview-draft` prints the exact request. `ask-draft` verifies that approval and returns the proposed prose, its verification report and the prompt and reply digests. For a bundled draft, use the approval digest with `--ai-endpoint`, `--model` and `--approve-ai` on a new export that generates the same prompt. [Assistant request review](Agent-Integration.md#research-assistant-requests)
+
+```sh
+palikoi-paper preview-draft http://127.0.0.1:11434/v1 MODEL PROMPT.txt
+palikoi-paper ask-draft http://127.0.0.1:11434/v1 MODEL PROMPT.txt EVIDENCE.json --approve SHA256
+```
 
 ## Build and verify
 

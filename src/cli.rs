@@ -83,6 +83,8 @@ Palikoi — offline geoscience workbench
   palikoi project export-viewer INPUT.json OUTPUT.html
                                          Verify manuscript evidence and collect local study data
   palikoi study read LOCATION.json [EVIDENCE.json]
+  palikoi assistant preview ACTION.json [--project PROJECT.json] [--target FILE] [--destination NEW_PACK]
+  palikoi assistant execute PREVIEW.json --approve SHA256 [--project PROJECT.json] [--target FILE]
   palikoi study preview PROJECT.json [--parameter KEY] VALUE [PREVIEW.json]
                                          Defaults to h2o_g_per_100g_dry. Also accepts fe3_fraction,
                                          fluid_rate_per_myr, melt_rate_per_myr and base_temperature_c.
@@ -221,7 +223,7 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
     }
     let group = matches!(
         command,
-        Some("atlas" | "project" | "study" | "geochron" | "ingest" | "qa")
+        Some("atlas" | "project" | "study" | "geochron" | "ingest" | "qa" | "assistant")
     ) || crate::research::WORKFLOWS
         .iter()
         .any(|workflow| command == Some(workflow.command) && !workflow.action.is_empty());
@@ -252,6 +254,12 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
         (Some("project"), Some("export-transect")) => &[("--table", 1)],
         (Some("project"), Some("export-paper")) => &[("--radius-km", 1)],
         (Some("study"), Some("preview")) => &[("--parameter", 1)],
+        (Some("assistant"), Some("preview")) => {
+            &[("--project", 1), ("--target", 1), ("--destination", 1)]
+        }
+        (Some("assistant"), Some("execute")) => {
+            &[("--project", 1), ("--target", 1), ("--approve", 1)]
+        }
         (Some("qa"), Some("check")) => &[("--out", 1), ("--plots", 1)],
         (Some("qa"), Some("export-paper")) => &[("--out", 1)],
         (Some("tectonics"), Some("seismicity")) => &[("--magnitude-type", 1), ("--bin-width", 1)],
@@ -775,6 +783,49 @@ pub(super) fn execute(arguments: Vec<OsString>) -> Result<(), Box<dyn std::error
                     );
                 }
             }
+        }
+        Some("assistant") => {
+            let [_, verb, input] = arguments.as_slice() else {
+                return Err(
+                    "See palikoi assistant --help for action preview and execution.".into(),
+                );
+            };
+            let project = options
+                .value("--project")
+                .map(|file| project::read(Path::new(file)))
+                .transpose()?;
+            let target = options.value("--target").map(Path::new);
+            let current = project::read(Path::new(input))?;
+            let registered = open_registered_packs()?;
+            let packs = registered.iter().collect::<Vec<_>>();
+            let value = match verb.to_str() {
+                Some("preview") => {
+                    let destination = options.value("--destination").map(Path::new);
+                    let review = crate::assistant::preview(
+                        &current,
+                        project.as_ref(),
+                        target,
+                        destination,
+                        &packs,
+                    )?;
+                    json::Value::object([
+                        ("approval_sha256", project::study::digest(&review).into()),
+                        ("review", review),
+                    ])
+                }
+                Some("execute") => crate::assistant::execute(
+                    &current,
+                    options
+                        .value("--approve")
+                        .and_then(|v| v.to_str())
+                        .ok_or("Approve the preview SHA-256.")?,
+                    project.as_ref(),
+                    target,
+                    &packs,
+                )?,
+                _ => return Err("Choose assistant preview or execute.".into()),
+            };
+            println!("{}", value.encode());
         }
         Some("study") => {
             use project::study;

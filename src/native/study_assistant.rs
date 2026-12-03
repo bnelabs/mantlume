@@ -1,6 +1,7 @@
 //! Keep local inference optional and independent of the scientific engine.
 
 pub(super) mod form;
+pub(super) mod review;
 
 use super::{study_view, with_state};
 use crate::json::{self, Value};
@@ -10,7 +11,14 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-pub(super) type Job = Receiver<(String, String, Result<Value, String>)>;
+pub(super) struct Reply {
+    scope: String,
+    question: String,
+    attachment: Option<review::Attachment>,
+    result: Result<Value, String>,
+}
+
+pub(super) type Job = Receiver<Reply>;
 
 #[derive(Clone)]
 struct Profile {
@@ -25,6 +33,7 @@ struct Pending {
     scope: String,
     context: String,
     preview: Value,
+    attachment: Option<review::Attachment>,
 }
 
 fn companion() -> Option<PathBuf> {
@@ -47,7 +56,12 @@ pub(super) fn ask() -> Result<(), String> {
     Ok(())
 }
 
-fn prepare(profile: Profile, question: String, minimize: bool) -> Result<Pending, String> {
+fn prepare(
+    profile: Profile,
+    question: String,
+    minimize: bool,
+    attachment: Option<review::Attachment>,
+) -> Result<Pending, String> {
     let executable = companion().ok_or("Install the optional Palikoi Paper companion.")?;
     let context = with_state(|state| study_view::assistant_context(state));
     let scope = study::digest(&context);
@@ -62,6 +76,10 @@ fn prepare(profile: Profile, question: String, minimize: bool) -> Result<Pending
             rows.truncate(1);
         }
     }
+    if let Some(attachment) = &attachment {
+        attachment.check()?;
+        input.insert("action_target".into(), attachment.context.clone());
+    }
     input.insert("question".into(), question.as_str().into());
     let context = Value::Object(input).encode();
     let preview = request(executable, "preview-study", &profile, &context, None)?;
@@ -74,6 +92,7 @@ fn prepare(profile: Profile, question: String, minimize: bool) -> Result<Pending
         scope,
         context,
         preview,
+        attachment,
     })
 }
 
@@ -106,7 +125,12 @@ fn submit(prepared: Pending) -> Result<(), String> {
                     Err("The companion returned an unsupported advice format.".into())
                 }
             });
-            let _ = send.send((prepared.scope, prepared.question, reply));
+            let _ = send.send(Reply {
+                scope: prepared.scope,
+                question: prepared.question,
+                attachment: prepared.attachment,
+                result: reply,
+            });
         })
         .map_err(|error| error.to_string())?;
     with_state(|state| {
@@ -131,6 +155,10 @@ fn request(
     if let Some(digest) = approval {
         command.args(["--approve", digest]);
     }
+    run_json(command, input)
+}
+
+fn run_json(mut command: Command, input: &str) -> Result<Value, String> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -162,25 +190,33 @@ fn request(
 }
 
 pub(super) fn poll() -> bool {
-    with_state(|state| {
+    let mut completion = None;
+    let model_changed = with_state(|state| {
         let Some(job) = &state.assistant_job else {
             return false;
         };
-        let (scope, question, reply) = match job.try_recv() {
+        let Reply {
+            scope,
+            question,
+            attachment,
+            result,
+        } = match job.try_recv() {
             Ok(reply) => reply,
             Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => (
-                String::new(),
-                String::new(),
-                Err("The assistant worker stopped.".into()),
-            ),
+            Err(TryRecvError::Disconnected) => Reply {
+                scope: String::new(),
+                question: String::new(),
+                attachment: None,
+                result: Err("The assistant worker stopped.".into()),
+            },
         };
         state.assistant_job = None;
         if !scope.is_empty() && scope != study::digest(&study_view::assistant_context(state)) {
             state.status = "The study selection changed while the model replied.".into();
+            completion = Some(Err(state.status.clone()));
             return true;
         }
-        match reply {
+        match result {
             Ok(advice) => {
                 let summary = study::text(&advice, "summary")
                     .unwrap_or("")
@@ -194,13 +230,20 @@ pub(super) fn poll() -> bool {
                 if state.study.assistant_turns.len() > 4 {
                     state.study.assistant_turns.remove(0);
                 }
+                completion = Some(Ok(advice.clone()));
                 state.study.advice = Some(advice);
+                state.study.assistant_target = attachment;
                 state.status = "Model advice is ready for review.".into();
             }
             Err(error) => {
                 state.status = format!("Model unavailable. {error}");
+                completion = Some(Err(state.status.clone()));
             }
         }
         true
-    })
+    });
+    if let Some(result) = completion {
+        form::received(&result);
+    }
+    review::poll() || model_changed
 }

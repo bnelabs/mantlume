@@ -3,6 +3,7 @@
 mod agent;
 mod aluminosilicate;
 mod aqueous;
+mod assistant;
 pub mod autodiff;
 mod cli;
 mod compositional;

@@ -81,7 +81,6 @@ pub(super) enum Action {
     Paper,
     AskModel,
     Advice,
-    UseAdvice,
 }
 
 pub(super) struct Workspace {
@@ -100,6 +99,7 @@ pub(super) struct Workspace {
     preview: Option<Value>,
     receipt: Option<Value>,
     pub(super) advice: Option<Value>,
+    pub(super) assistant_target: Option<super::study_assistant::review::Attachment>,
     pub(super) assistant_turns: Vec<Value>,
     frame: usize,
     first_open: bool,
@@ -123,6 +123,7 @@ impl Workspace {
             preview: None,
             receipt: None,
             advice: None,
+            assistant_target: None,
             assistant_turns: Vec::new(),
             frame: 0,
             first_open: true,
@@ -284,6 +285,7 @@ pub(super) fn refresh(state: &mut State) {
         .is_some_and(|old| (old.0, old.1, old.2) == (key.0, key.1, key.2));
     if !same_site {
         state.study.advice = None;
+        state.study.assistant_target = None;
         state.study.assistant_turns.clear();
     }
     state.study.report = report;
@@ -344,7 +346,7 @@ fn measure(object: &Value, key: &str) -> Option<f64> {
     object.get(key).and_then(Value::number)
 }
 
-fn selected_project(state: &State) -> Option<&Value> {
+pub(super) fn selected_project(state: &State) -> Option<&Value> {
     let mapped = state.mapped_study.as_ref()?;
     let selected = state.selected_coordinate();
     if mapped.body != state.body
@@ -614,6 +616,7 @@ pub(super) fn assistant_context(state: &State) -> Value {
             );
             Some(Value::object([
                 ("id", reference.into()),
+                ("pack_id", text(source, "pack")?.into()),
                 ("publisher_record_id", text(record, "id")?.into()),
                 ("citation_url", citation.into()),
                 ("label", text(record, "label")?.into()),
@@ -663,21 +666,39 @@ pub(super) fn assistant_context(state: &State) -> Value {
         ),
         (
             "preview_parameters",
-            Value::Array(if project.is_some() {
-                study::SENSITIVITIES
-                    .iter()
-                    .map(|input| {
-                        Value::object([
-                            ("name", input.key.into()),
-                            ("units", input.units.into()),
-                            ("min", input.min.into()),
-                            ("max", input.max.into()),
-                        ])
-                    })
-                    .collect()
-            } else {
-                Vec::new()
-            }),
+            Value::Array(assistant_parameters(project)),
         ),
     ])
+}
+
+fn assistant_parameters(project: Option<&Value>) -> Vec<Value> {
+    let Some(project) = project else {
+        return Vec::new();
+    };
+    let parameter = |name: &str, units: &str, minimum: f64, maximum: f64| {
+        Value::object([
+            ("name", name.into()),
+            ("units", units.into()),
+            ("min", minimum.into()),
+            ("max", maximum.into()),
+        ])
+    };
+    let mut options = study::SENSITIVITIES
+        .iter()
+        .filter(|input| input.saved_baseline(project).is_ok())
+        .map(|input| parameter(input.key, input.units, input.min, input.max))
+        .collect::<Vec<_>>();
+    if let Some(Value::Object(oxides)) = project
+        .get("simulation")
+        .and_then(|model| model.get("request"))
+        .and_then(|request| request.get("bulk"))
+        .and_then(|bulk| bulk.get("oxides_wt_percent"))
+    {
+        options.extend(
+            oxides
+                .keys()
+                .map(|oxide| parameter(&format!("oxide.{oxide}"), "wt%", 0., 100.)),
+        );
+    }
+    options
 }

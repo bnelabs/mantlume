@@ -2,6 +2,7 @@ mod draft;
 mod figures;
 mod layout;
 mod manuscript;
+mod manuscript_edit;
 mod pdf;
 mod references;
 mod study;
@@ -25,7 +26,18 @@ const EVIDENCE_FORMAT: &str = "palikoi-paper-evidence/1";
 const ANALYSIS_FORMAT: &str = "palikoi-analysis-evidence/1";
 const LEGACY_EVIDENCE_FORMAT: &str = "mantlume-paper-evidence/1";
 const LIMIT: u64 = 80_000_000;
-const USAGE: &str = "palikoi-paper template EVIDENCE.json [--title TITLE] [--author AUTHORS] [--question TEXT]\npalikoi-paper EVIDENCE.json NEW_FOLDER [--manuscript MANUSCRIPT.json] [--format docx|pdf|both] [--title TITLE] [--author AUTHORS] [--question TEXT] [--citation-style harvard|agu|gsa|nature|elsevier] [--ai-endpoint http://127.0.0.1:PORT/v1 --model ID]\npalikoi-paper verify-prose EVIDENCE.json DRAFT.txt\npalikoi-paper extract-workbook WORKBOOK.xlsx SHEET FIRST_ROW LAST_ROW\npalikoi-paper preview-study ENDPOINT MODEL [--key-env ENV_NAME] < CONTEXT.json\npalikoi-paper ask-study ENDPOINT MODEL [--key-env ENV_NAME] --approve SHA256 < CONTEXT.json";
+const USAGE: &str = "palikoi-paper template EVIDENCE.json [--title TITLE] [--author AUTHORS] [--question TEXT]
+palikoi-paper EVIDENCE.json NEW_FOLDER [--manuscript MANUSCRIPT.json] [--format docx|pdf|both] [--title TITLE] [--author AUTHORS] [--question TEXT] [--citation-style harvard|agu|gsa|nature|elsevier]
+palikoi-paper verify-prose EVIDENCE.json DRAFT.txt
+palikoi-paper verify-layout EVIDENCE.json MANUSCRIPT.json
+palikoi-paper extract-workbook WORKBOOK.xlsx SHEET FIRST_ROW LAST_ROW
+palikoi-paper preview-study ENDPOINT MODEL [--key-env ENV_NAME] < CONTEXT.json
+palikoi-paper ask-study ENDPOINT MODEL [--key-env ENV_NAME] --approve SHA256 < CONTEXT.json
+palikoi-paper preview-draft ENDPOINT MODEL PROMPT.txt
+palikoi-paper ask-draft ENDPOINT MODEL PROMPT.txt EVIDENCE.json --approve SHA256
+palikoi-paper edit-context EVIDENCE.json MANUSCRIPT.json
+palikoi-paper preview-edit EVIDENCE.json MANUSCRIPT.json NEW_LAYOUT.json < ACTION.json
+palikoi-paper apply-edit EVIDENCE.json MANUSCRIPT.json NEW_LAYOUT.json --approve SHA256 < ACTION.json";
 
 #[derive(Clone, Copy, Default)]
 enum Output {
@@ -52,6 +64,7 @@ struct Options {
     manuscript: Option<PathBuf>,
     output: Output,
     ai_endpoint: Option<String>,
+    approve_ai: Option<String>,
     model: Option<String>,
     citation_style: Option<references::Style>,
 }
@@ -198,6 +211,7 @@ impl Bundle {
         evidence: &Value,
         style: references::Style,
         ai: Option<Value>,
+        prose: &Value,
     ) -> Result<()> {
         let manifest = json!({
             "format": "palikoi-paper-bundle/1",
@@ -211,6 +225,11 @@ impl Bundle {
             "pack_pins": evidence["project"]["pack_pins"],
             "citation_style": style.name(),
             "ai_draft": ai,
+            "prose_verification": {
+                "report": "prose-verification.json",
+                "status": prose["status"],
+                "warning_count": prose["warnings"].as_array().map_or(0, Vec::len),
+            },
             "files_sha256": self.files,
         });
         self.write("manifest.json", &serde_json::to_vec_pretty(&manifest)?)?;
@@ -275,6 +294,7 @@ fn options(arguments: &[OsString]) -> Result<Options> {
             Some("--author") => &mut settings.author,
             Some("--question") => &mut settings.question,
             Some("--ai-endpoint") => &mut settings.ai_endpoint,
+            Some("--approve-ai") => &mut settings.approve_ai,
             Some("--model") => &mut settings.model,
             _ => return Err(USAGE.into()),
         };
@@ -292,10 +312,13 @@ fn options(arguments: &[OsString]) -> Result<Options> {
     if !remainder.is_empty() || settings.ai_endpoint.is_some() != settings.model.is_some() {
         return Err(USAGE.into());
     }
+    if settings.ai_endpoint.is_some() != settings.approve_ai.is_some() {
+        return Err("Use preview-draft to inspect the exact body and destination. For bundled drafts supply its digest with --approve-ai.".into());
+    }
     Ok(settings)
 }
 
-fn evidence_bytes(input: &OsString) -> Result<Vec<u8>> {
+fn evidence_bytes(input: &std::ffi::OsStr) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     if input == "-" {
         io::stdin().take(LIMIT + 1).read_to_end(&mut bytes)?;
@@ -313,6 +336,77 @@ fn run() -> Result<()> {
     if args.len() == 1 && matches!(args[0].to_str(), Some("--help" | "-h")) {
         println!("{USAGE}");
         return Ok(());
+    }
+    match args.as_slice() {
+        [action, endpoint, model, prompt] if action == "preview-draft" => {
+            println!(
+                "{}",
+                draft::preview(
+                    endpoint.to_str().ok_or("Enter a loopback provider URL.")?,
+                    model.to_str().ok_or("Enter a model ID.")?,
+                    &draft_prompt(prompt)?,
+                )?
+            );
+            return Ok(());
+        }
+        [action, endpoint, model, prompt, evidence, flag, approval]
+            if action == "ask-draft" && flag == "--approve" =>
+        {
+            let preview = draft::preview(
+                endpoint.to_str().ok_or("Enter a loopback provider URL.")?,
+                model.to_str().ok_or("Enter a model ID.")?,
+                &draft_prompt(prompt)?,
+            )?;
+            let evidence = evidence_bytes(evidence)?;
+            let evidence = Evidence::read(&evidence)?;
+            let reply = draft::complete(
+                &preview,
+                approval
+                    .to_str()
+                    .ok_or("Use the reviewed drafting SHA-256.")?,
+            )?;
+            println!(
+                "{}",
+                json!({
+                    "format":"palikoi-manuscript-advice/1",
+                    "prompt_sha256":preview["prompt_sha256"],
+                    "request_sha256":preview["approval_sha256"],
+                    "reply_sha256":digest(reply.as_bytes()),
+                    "draft":reply,
+                    "prose_verification":verify_prose::verify(&evidence.json, &reply)?,
+                })
+            );
+            return Ok(());
+        }
+        [action, evidence, layout] if action == "edit-context" || action == "verify-layout" => {
+            let reader = if action == "edit-context" {
+                manuscript_edit::context
+            } else {
+                manuscript_edit::audit
+            };
+            println!("{}", reader(Path::new(evidence), Path::new(layout))?);
+            return Ok(());
+        }
+        [action, evidence, layout, output] if action == "preview-edit" => {
+            return manuscript_edit::run(
+                Path::new(evidence),
+                Path::new(layout),
+                Path::new(output),
+                None,
+            );
+        }
+        [action, evidence, layout, output, flag, approval]
+            if action == "apply-edit" && flag == "--approve" =>
+        {
+            let approval = approval.to_str().ok_or("Use the reviewed edit SHA-256.")?;
+            return manuscript_edit::run(
+                Path::new(evidence),
+                Path::new(layout),
+                Path::new(output),
+                Some(approval),
+            );
+        }
+        _ => {}
     }
     if let [action, endpoint, model, settings @ ..] = args.as_slice()
         && matches!(action.to_str(), Some("ask-study" | "preview-study"))
@@ -446,13 +540,28 @@ fn run() -> Result<()> {
         options.output,
         &mut bundle,
     )?;
+    let prose = verify_prose::manuscript(&evidence.json, &layout)?;
+    bundle.write(
+        "prose-verification.json",
+        &serde_json::to_vec_pretty(&prose)?,
+    )?;
     let prompt = draft::prompt(&author_copy);
     bundle.write("ai-prompt.txt", prompt.as_bytes())?;
-    let ai = if let (Some(endpoint), Some(model)) = (&options.ai_endpoint, &options.model) {
+    let ai = if let (Some(endpoint), Some(model), Some(approval)) =
+        (&options.ai_endpoint, &options.model, &options.approve_ai)
+    {
+        let preview = draft::preview(endpoint, model, &prompt)?;
+        if preview["approval_sha256"] != approval.as_str() {
+            return Err(
+                "The drafting bytes changed. Review the current prompt before sending.".into(),
+            );
+        }
         let mut record = json!({"endpoint": endpoint, "model": model,
-                                "prompt_sha256": digest(prompt.as_bytes())});
-        match draft::complete(endpoint, model, &prompt) {
+                                "prompt_sha256": preview["prompt_sha256"],
+                                "request_sha256": preview["approval_sha256"]});
+        match draft::complete(&preview, approval) {
             Ok(draft) => {
+                record["reply_sha256"] = digest(draft.as_bytes()).into();
                 bundle.write("ai-draft.txt", draft.as_bytes())?;
                 let verification = verify_prose::verify(&evidence.json, &draft)?;
                 bundle.write(
@@ -471,7 +580,16 @@ fn run() -> Result<()> {
     } else {
         None
     };
-    bundle.finish(&evidence.json, layout.citation_style, ai)
+    bundle.finish(&evidence.json, layout.citation_style, ai, &prose)
+}
+
+fn draft_prompt(path: &OsString) -> Result<String> {
+    let mut prompt = String::new();
+    File::open(path)?.take(48_001).read_to_string(&mut prompt)?;
+    if prompt.len() > 48_000 {
+        return Err("Use a drafting prompt of at most 48 KB.".into());
+    }
+    Ok(prompt)
 }
 
 fn main() {

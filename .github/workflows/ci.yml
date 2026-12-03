@@ -84,3 +84,23 @@ jobs:
         run: |
           xcrun swiftc -swift-version 5 -parse-as-library -framework AppKit \
             tools/palikoi-paper/macos/Editor.swift -o "$RUNNER_TEMP/palikoi-paper-editor"
+
+  ingest:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - name: Set Cargo scratch directory
+        run: printf 'CARGO_TARGET_DIR=%s/palikoi-ingest\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Install Rust and quality tools
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt --component clippy
+      - name: Check formatting for the Ingest crate
+        run: cargo +"$RUST_VERSION" fmt --manifest-path tools/palikoi-ingest/Cargo.toml --all --check
+      - name: Test the independent Ingest crate
+        run: cargo +"$RUST_VERSION" test --manifest-path tools/palikoi-ingest/Cargo.toml --locked
+      - name: Run Clippy for the Ingest crate
+        run: cargo +"$RUST_VERSION" clippy --manifest-path tools/palikoi-ingest/Cargo.toml --all-targets --locked --offline -- -D warnings

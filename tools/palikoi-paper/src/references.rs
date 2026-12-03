@@ -319,13 +319,8 @@ impl<'a> Citations<'a> {
         }
         let mut ordered = selected
             .into_iter()
-            .map(|id| {
-                records
-                    .get(id)
-                    .copied()
-                    .ok_or_else(|| format!("Citation {id} does not match a reference."))
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+            .filter_map(|id| records.get(id).copied())
+            .collect::<Vec<_>>();
         if style == Style::Nature {
             let citations = ordered
                 .iter()
@@ -387,10 +382,10 @@ impl<'a> Citations<'a> {
             }
             let Some(tag) = tag else { continue };
             let (narrative, id, locator) = citation(tag);
-            let (source, date) = self
-                .citations
-                .get(id)
-                .ok_or_else(|| format!("Citation {id} does not match a reference."))?;
+            let Some((source, date)) = self.citations.get(id) else {
+                runs.push(Run::plain(format!("[Unverified citation: {tag}]")));
+                continue;
+            };
             let suffix = if locator.is_empty() {
                 String::new()
             } else {
@@ -592,6 +587,11 @@ mod tests {
                 .iter()
                 .any(|run| run.italic && run.text == "Example Journal")
         );
-        assert!(Citations::new(&entries, ["[[missing]]"], Style::Harvard).is_err());
+        let missing = Citations::new(&entries, ["[[missing]]"], Style::Harvard).unwrap();
+        assert!(missing.ordered.is_empty());
+        assert_eq!(
+            missing.inlines("[[missing]]").unwrap()[0].text,
+            "[Unverified citation: missing]"
+        );
     }
 }

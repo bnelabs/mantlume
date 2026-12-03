@@ -99,6 +99,16 @@ pub(crate) fn create_pinned(
     destination: &Path,
     source_sha256: Option<&str>,
 ) -> Result<Value, String> {
+    create_checked(path, recipe, destination, source_sha256, Ok)
+}
+
+pub(crate) fn create_checked(
+    path: &Path,
+    recipe: &Value,
+    destination: &Path,
+    source_sha256: Option<&str>,
+    check: impl FnOnce(Value) -> Result<Value, String>,
+) -> Result<Value, String> {
     let source = read_source(path)?;
     verify_selected_bytes(&source.bytes, source_sha256)?;
     let data = map_source(&source.bytes, recipe, None)?.encode();
@@ -122,7 +132,9 @@ pub(crate) fn create_pinned(
         return Err("Split the source into smaller tables before creating a pack.".into());
     }
 
-    write_pack(destination, &manifest, materials, || Ok(manifest.clone()))
+    write_pack(destination, &manifest, materials, || {
+        check(manifest.clone())
+    })
 }
 
 pub(crate) fn verify(path: &Path) -> Result<Value, String> {

@@ -7,6 +7,7 @@
 - Added mapped fault routing, registered section materials and gravity, held-out heat-flow checks, and pressure-dependent isograd projections. Scientific claims can report fixed-forward-model Bayes factors and paired Sobol robustness. The two capsule diagnoses can include independently regenerated water and redox contrasts.
 - Added ICS 2026/06 and EarthByte geological history figures, jointly registered section overlays, multi-panel results, posterior plots, and manuscript ORCID and CRediT author metadata.
 - Added interactive macOS scientific charts, source and mapping previews before pack creation, and nonblocking Study controls. The offline dossier now links the plots of an assembled section by distance.
+- Added persistent provider profiles, live request previews, and separately approved sensitivity, hypothesis, Sobol, inversion, ingest and manuscript actions. Manuscript and advisory prose checks report mismatched evidence and preserve their audit records.
 
 - Added push and pull-request checks across Linux, macOS and Windows. Added offline synthetic thermodynamic controls, native CLI and MCP replay tests, and checks for the independent Paper crate and Swift editor.
 - Aligned Linux package names with the published archives, added lifecycle checks for published-version upgrades, and corrected Arch prerelease ordering.

@@ -129,6 +129,14 @@ pub(crate) fn ishigami(x: &[f64]) -> f64 {
 }
 
 pub(crate) fn sensitivity(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    sensitivity_request(request, installed, true)
+}
+
+pub(crate) fn check_sensitivity(request: &Value, installed: &[&Pack]) -> Result<(), String> {
+    sensitivity_request(request, installed, false).map(|_| ())
+}
+
+fn sensitivity_request(request: &Value, installed: &[&Pack], run: bool) -> Result<Value, String> {
     fields(
         request,
         "Sobol sensitivity",
@@ -205,19 +213,21 @@ pub(crate) fn sensitivity(request: &Value, installed: &[&Pack]) -> Result<Value,
     } else {
         Vec::new()
     };
-    let output = if kind == "ishigami" && rows.len() != 3 {
+    if kind == "ishigami" && rows.len() != 3 {
         return Err("The Ishigami control has three independent inputs.".into());
-    } else {
-        sobol::evaluate(&ranges, n, b, random, |p| {
-            if let Some(model) = &forward {
-                model.scalar(&names, p)
-            } else if kind == "ishigami" {
-                Ok(ishigami(p))
-            } else {
-                Ok(p.iter().zip(&coefficients).map(|(x, w)| x * w).sum())
-            }
-        })?
-    };
+    }
+    if !run {
+        return Ok(Value::Null);
+    }
+    let output = sobol::evaluate(&ranges, n, b, random, |p| {
+        if let Some(model) = &forward {
+            model.scalar(&names, p)
+        } else if kind == "ishigami" {
+            Ok(ishigami(p))
+        } else {
+            Ok(p.iter().zip(&coefficients).map(|(x, w)| x * w).sum())
+        }
+    })?;
     Ok(receipt(
         SOBOL,
         request,
@@ -262,6 +272,14 @@ struct Predictive {
 }
 
 pub(crate) fn invert(request: &Value, installed: &[&Pack]) -> Result<Value, String> {
+    inversion_request(request, installed, true)
+}
+
+pub(crate) fn check_inversion(request: &Value, installed: &[&Pack]) -> Result<(), String> {
+    inversion_request(request, installed, false).map(|_| ())
+}
+
+fn inversion_request(request: &Value, installed: &[&Pack], run: bool) -> Result<Value, String> {
     fields(
         request,
         "Bayesian inversion",
@@ -355,6 +373,9 @@ pub(crate) fn invert(request: &Value, installed: &[&Pack]) -> Result<Value, Stri
         return Err(
             "Provide one observation per model time and at least one fit observation.".into(),
         );
+    }
+    if !run {
+        return Ok(Value::Null);
     }
     let mut cached_predictions = BTreeMap::new();
     let draw_key = |p: &[f64]| p.iter().map(|x| x.to_bits()).collect::<Vec<_>>();

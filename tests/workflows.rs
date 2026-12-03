@@ -627,6 +627,24 @@ fn prompts_templates_and_progress_work_across_supported_protocols() {
             &format!(r#"{{"protocolVersion":"{protocol}"}}"#),
         );
         assert!(initialized.contains(r#""prompts":{"listChanged":false}"#));
+        let tools = mcp.exchange("tools/list", "{}");
+        for (name, read_only, idempotent) in [
+            ("read_study_observations", true, true),
+            ("execute_study_run", false, true),
+            ("create_ingest_pack", false, false),
+        ] {
+            let before_name = tools
+                .split(&format!(r#""name":"{name}""#))
+                .next()
+                .expect("tool listed");
+            let entry = before_name.rsplit(r#""annotations":"#).next().unwrap();
+            assert!(
+                entry.starts_with(&format!(
+                    r#"{{"destructiveHint":false,"idempotentHint":{idempotent},"openWorldHint":false,"readOnlyHint":{read_only}}}"#
+                )),
+                "{name}: {entry}"
+            );
+        }
         let prompts = mcp.exchange("prompts/list", "{}");
         for name in [
             "ingest-and-audit-dataset",
@@ -635,6 +653,14 @@ fn prompts_templates_and_progress_work_across_supported_protocols() {
             "prepare-journal-manuscript",
         ] {
             assert!(prompts.contains(name));
+            let prompt = mcp.exchange(
+                "prompts/get",
+                &format!(r#"{{"name":"{name}","arguments":{{"target":"control-input"}}}}"#),
+            );
+            assert!(
+                prompt.contains("control-input") && !prompt.contains(r#""error":"#),
+                "{prompt}"
+            );
         }
         let prompt = mcp.exchange(
             "prompts/get",
@@ -677,6 +703,115 @@ fn prompts_templates_and_progress_work_across_supported_protocols() {
         assert_tool_result(&result, &expected);
         mcp.finish();
     }
+}
+
+#[test]
+fn assistant_action_requires_the_exact_selected_source_and_approval() {
+    let scratch = Scratch::new();
+    write_pack(&scratch);
+    let source = "Sample,Latitude,Longitude,SiO2 (wt%)\nS1,57.5,-2.65,55\n";
+    fs::write(scratch.0.join("assays.csv"), source).unwrap();
+    let sniff = scratch.cli(&["ingest", "sniff", "assays.csv"]);
+    let recipe = sniff
+        .split_once(r#""recipe":"#)
+        .unwrap()
+        .1
+        .split_once(r#","sample_rows":"#)
+        .unwrap()
+        .0;
+    fs::write(
+        scratch.0.join("action.json"),
+        format!(r#"{{"kind":"ingest","mapping":{recipe}}}"#),
+    )
+    .unwrap();
+    let planned = scratch.cli(&[
+        "assistant",
+        "preview",
+        "action.json",
+        "--target",
+        "assays.csv",
+        "--destination",
+        "approved-pack",
+    ]);
+    let (header, review) = planned.trim().split_once(r#","review":"#).unwrap();
+    let approval = header.split('"').nth(3).unwrap();
+    fs::write(
+        scratch.0.join("review.json"),
+        review.strip_suffix('}').unwrap(),
+    )
+    .unwrap();
+    let output = scratch.0.join("approved-pack");
+    assert!(!output.exists());
+    let denied = |digest| {
+        let result = scratch
+            .command()
+            .args([
+                "assistant",
+                "execute",
+                "review.json",
+                "--approve",
+                digest,
+                "--target",
+                "assays.csv",
+            ])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(!output.exists());
+    };
+    denied("invalid");
+    fs::write(scratch.0.join("assays.csv"), source.replace(",55", ",56")).unwrap();
+    denied(approval);
+    fs::write(scratch.0.join("assays.csv"), source).unwrap();
+    let receipt = scratch.cli(&[
+        "assistant",
+        "execute",
+        "review.json",
+        "--approve",
+        approval,
+        "--target",
+        "assays.csv",
+    ]);
+    let pack = scratch.cli(&["ingest", "verify", "approved-pack"]);
+    assert!(receipt.contains(pack.trim()));
+    assert!(receipt.contains("palikoi-data-quality/1"));
+    assert_eq!(
+        fs::read(output.join("source.bin")).unwrap(),
+        source.as_bytes()
+    );
+
+    let sobol_request = r#"{"source":"Assistant Sobol control","seed":7,"base_samples":32,"bootstrap_replicates":8,"model":{"kind":"weighted-sum","coefficients":[2]},"parameters":[{"name":"x","minimum":0,"maximum":1}]}"#;
+    fs::write(scratch.0.join("sobol-request.json"), sobol_request).unwrap();
+    fs::write(
+        scratch.0.join("sobol-action.json"),
+        r#"{"kind":"sobol","settings":{"seed":42,"base_samples":32,"bootstrap_replicates":16}}"#,
+    )
+    .unwrap();
+    let sobol_planned = scratch.cli(&[
+        "assistant",
+        "preview",
+        "sobol-action.json",
+        "--target",
+        "sobol-request.json",
+    ]);
+    let (sobol_header, sobol_review) = sobol_planned.trim().split_once(r#","review":"#).unwrap();
+    let sobol_approval = sobol_header.split('"').nth(3).unwrap();
+    fs::write(
+        scratch.0.join("sobol-review.json"),
+        sobol_review.strip_suffix('}').unwrap(),
+    )
+    .unwrap();
+    let sobol_receipt = scratch.cli(&[
+        "assistant",
+        "execute",
+        "sobol-review.json",
+        "--approve",
+        sobol_approval,
+        "--target",
+        "sobol-request.json",
+    ]);
+    assert!(sobol_receipt.contains(r#""format":"palikoi-assistant-action-result/1""#));
+    assert!(sobol_receipt.contains(r#""format":"palikoi-study-sensitivity-suite/1""#));
 }
 
 #[test]

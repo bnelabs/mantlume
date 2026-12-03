@@ -532,7 +532,7 @@ fn describe_table(
         ("preamble", table_value(&rows[..header])),
         (
             "sample_rows",
-            table_value(&rows[start..rows.len().min(start + 8)]),
+            table_value(&rows[start..rows.len().min(start + 20)]),
         ),
     ]))
 }

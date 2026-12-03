@@ -30,13 +30,19 @@ pub(crate) fn prompt(author_copy: &str) -> String {
     )
 }
 
-pub(crate) fn completion_text(endpoint: &str, model: &str, prompt: &str) -> Result<String> {
+pub(crate) fn preview(endpoint: &str, model: &str, prompt: &str) -> Result<Value> {
     loopback(endpoint)?;
-    request_payload(
-        &format!("{endpoint}/chat/completions"),
-        &payload(model, prompt)?,
-        None,
-    )
+    let destination = format!("{endpoint}/chat/completions");
+    let body = payload(model, prompt)?;
+    let approval = crate::digest(format!("{destination}\n{body}").as_bytes());
+    Ok(json!({
+        "format":"palikoi-draft-preview/1",
+        "destination":destination,
+        "body_bytes":body.len(),
+        "payload":body,
+        "approval_sha256":approval,
+        "prompt_sha256":crate::digest(prompt.as_bytes()),
+    }))
 }
 
 pub(crate) fn payload(model: &str, prompt: &str) -> Result<String> {
@@ -53,6 +59,20 @@ pub(crate) fn payload(model: &str, prompt: &str) -> Result<String> {
         "max_tokens": options.max_tokens,
         "temperature": options.temperature,
     }))?)
+}
+
+pub(crate) fn assistant_payload(model: &str, prompt: &str, destination: &str) -> Result<String> {
+    let mut body: Value = serde_json::from_str(&payload(model, prompt)?)?;
+    if destination.starts_with("https://api.openai.com/") {
+        if let Some(fields) = body.as_object_mut() {
+            fields.remove("max_tokens");
+            fields.remove("temperature");
+        }
+        body["max_completion_tokens"] = 8192.into();
+    } else {
+        body["max_tokens"] = 8192.into();
+    }
+    Ok(serde_json::to_string(&body)?)
 }
 
 pub(crate) fn request_payload(url: &str, payload: &str, api_key: Option<&str>) -> Result<String> {
@@ -93,8 +113,15 @@ pub(crate) fn request_payload(url: &str, payload: &str, api_key: Option<&str>) -
     Ok(content.to_owned())
 }
 
-pub(crate) fn complete(endpoint: &str, model: &str, prompt: &str) -> Result<String> {
-    let content = completion_text(endpoint, model, prompt)?;
+pub(crate) fn complete(preview: &Value, approved: &str) -> Result<String> {
+    if crate::text(preview, "/approval_sha256")? != approved {
+        return Err("Review and approve the exact drafting request before sending.".into());
+    }
+    let content = request_payload(
+        crate::text(preview, "/destination")?,
+        crate::text(preview, "/payload")?,
+        None,
+    )?;
     Ok(format!(
         "AI-assisted suggestions for author review\n\n{content}\n"
     ))

@@ -86,8 +86,8 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
     private let remove = NSButton(title: "Remove block", target: nil, action: nil)
     private let browse = NSButton(title: "Choose file…", target: nil, action: nil)
     private let exportMenu = NSPopUpButton()
-    private let ai = NSButton(checkboxWithTitle: "Local AI draft", target: nil, action: nil)
     private let export = NSButton(title: "Export manuscript…", target: nil, action: nil)
+    private let audit = NSButton(title: "Check prose…", target: nil, action: nil)
     private let status = NSTextField(labelWithString: "")
     private let available: [PaperBlock]
     private let companion: URL
@@ -98,6 +98,15 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
     private var busy = false
     private var updating = false
     private var exportLog: FileHandle?
+
+    private struct ProseReport: Decodable {
+        struct Warning: Decodable {
+            let line: Int
+            let kind: String
+            let text: String
+        }
+        let warnings: [Warning]
+    }
 
     private static let kinds: [(String, String)] = [
         ("Section", "section"), ("Text", "text"), ("Web link", "link"),
@@ -191,7 +200,9 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
         status.stringValue = hint
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingTail
-        let footer = horizontal([status, NSView(), ai, exportMenu, export])
+        audit.target = self
+        audit.action = #selector(checkProse)
+        let footer = horizontal([status, NSView(), audit, exportMenu, export])
         let root = vertical([header, NSBox.separator(), content, NSBox.separator(), footer], spacing: 14)
         let container = NSView()
         root.translatesAutoresizingMaskIntoConstraints = false
@@ -585,7 +596,84 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
         do {
             try writeDraft(draft, to: url)
             clean("Manuscript layout saved.")
+            verifyProse(showDetails: false)
         } catch { note(error.localizedDescription) }
+    }
+
+    @objc private func checkProse() {
+        verifyProse(showDetails: true)
+    }
+
+    private func verifyProse(showDetails: Bool) {
+        guard audit.isEnabled else { return }
+        commit()
+        let snapshot = work.appendingPathComponent("prose-review-layout.json")
+        let outlet = work.appendingPathComponent("prose-review-output.json")
+        let errors = work.appendingPathComponent("prose-review.log")
+        do {
+            try writeDraft(draft, to: snapshot)
+            let snapshotBytes = try Data(contentsOf: snapshot)
+            try Data().write(to: outlet, options: .atomic)
+            try Data().write(to: errors, options: .atomic)
+            let output = try FileHandle(forWritingTo: outlet)
+            let log = try FileHandle(forWritingTo: errors)
+            let check = Process()
+            check.executableURL = companion
+            check.arguments = ["verify-layout", work.appendingPathComponent("evidence.json").path, snapshot.path]
+            check.standardOutput = output
+            check.standardError = log
+            check.terminationHandler = { [weak self] process in
+                try? output.close()
+                try? log.close()
+                let code = process.terminationStatus
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.audit.isEnabled = true
+                    do {
+                        self.commit()
+                        try writeDraft(self.draft, to: snapshot)
+                        guard try Data(contentsOf: snapshot) == snapshotBytes else {
+                            self.status.stringValue = "The prose has changed. Check the current draft."
+                            return
+                        }
+                        guard code == 0 else {
+                            let reason = try String(contentsOf: errors, encoding: .utf8)
+                            throw EditorError(reason)
+                        }
+                        let report = try JSONDecoder().decode(ProseReport.self, from: Data(contentsOf: outlet))
+                        self.showProse(report, details: showDetails)
+                    } catch {
+                        self.status.stringValue = "Prose check could not complete."
+                        if showDetails { self.note(error.localizedDescription) }
+                    }
+                }
+            }
+            try check.run()
+            audit.isEnabled = false
+            if showDetails { status.stringValue = "Checking prose against verified evidence…" }
+        } catch { note(error.localizedDescription) }
+    }
+
+    private func showProse(_ report: ProseReport, details: Bool) {
+        let count = report.warnings.count
+        status.stringValue = count == 0 ? "Prose checks passed." : "Prose needs review · \(count) warnings"
+        guard details, count > 0 else { return }
+        let alert = NSAlert()
+        alert.messageText = status.stringValue
+        let lines = report.warnings.map {
+            let position = $0.line > 0 ? "Line \($0.line)" : "Manuscript"
+            return "\(position) · \($0.kind.replacingOccurrences(of: "-", with: " ")) · \($0.text)"
+        }
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 580, height: 220))
+        let reportView = NSTextView(frame: scroll.bounds)
+        reportView.isEditable = false
+        reportView.string = lines.joined(separator: "\n\n")
+        reportView.setAccessibilityLabel("Prose verification warnings")
+        scroll.documentView = reportView
+        scroll.hasVerticalScroller = true
+        alert.accessoryView = scroll
+        alert.addButton(withTitle: "Done")
+        alert.beginSheetModal(for: window)
     }
 
     private func clean(_ message: String) {
@@ -601,30 +689,9 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
         alert.runModal()
     }
 
-    private func checkDraftOptions() -> [String]? {
-        guard ai.state == .on else { return [] }
-        let model = NSTextField(string: "")
-        let endpoint = NSTextField(string: "http://127.0.0.1:11434/v1")
-        let layout = vertical([field("Endpoint", endpoint), field("Model ID", model)], spacing: 7)
-        endpoint.delegate = nil
-        model.delegate = nil
-        let wrapper = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 57))
-        layout.frame = wrapper.bounds
-        wrapper.addSubview(layout)
-        let dialog = NSAlert()
-        dialog.messageText = "Local drafting"
-        dialog.informativeText = "The selected loopback model receives the manuscript text and citations. Suggestions are saved for review."
-        dialog.addButton(withTitle: "Continue")
-        dialog.addButton(withTitle: "Cancel")
-        dialog.accessoryView = wrapper
-        guard dialog.runModal() == .alertFirstButtonReturn else { return nil }
-        return ["--ai-endpoint", endpoint.stringValue, "--model", model.stringValue]
-    }
-
     @objc private func exportPaper() {
         guard !busy else { return }
         commit()
-        guard let aiArguments = checkDraftOptions() else { return }
         let panel = NSSavePanel()
         panel.title = "Choose a new manuscript bundle folder"
         panel.message = "The folder will contain the selected documents and their evidence."
@@ -641,7 +708,7 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
             let exportJob = Process()
             exportJob.executableURL = companion
             exportJob.arguments = [work.appendingPathComponent("evidence.json").path, destination.path,
-                                   "--manuscript", snapshot.path, "--format", outputType] + aiArguments
+                                   "--manuscript", snapshot.path, "--format", outputType]
             exportJob.standardOutput = FileHandle.nullDevice
             exportJob.standardError = handle
             exportJob.terminationHandler = { [weak self] process in
@@ -666,7 +733,10 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
         export.isEnabled = true
         let message = (try? String(contentsOf: log, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if code == 0 {
-            status.stringValue = "Exported to \(destination.lastPathComponent)."
+            let report = destination.appendingPathComponent("prose-verification.json")
+            let count = (try? JSONDecoder().decode(ProseReport.self, from: Data(contentsOf: report)))?.warnings.count ?? 0
+            let outcome = "Exported to \(destination.lastPathComponent)"
+            status.stringValue = count == 0 ? outcome : "\(outcome) · \(count) prose warnings"
             if !message.isEmpty { note(message) }
         } else {
             status.stringValue = "Export did not finish."
