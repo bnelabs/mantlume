@@ -208,6 +208,11 @@ pub fn register(
     parent: Obj,
     methods: &[(Sel, *const (), &'static CStr)],
 ) -> Obj {
+    // Window controllers can be rebuilt while AppKit keeps their classes registered.
+    let registered = class(name);
+    if !registered.is_null() {
+        return registered;
+    }
     unsafe {
         let subclass = objc_allocateClassPair(parent, name.as_ptr(), 0);
         assert!(!subclass.is_null(), "Objective-C class allocation failed");
@@ -222,6 +227,16 @@ pub fn register(
         objc_registerClassPair(subclass);
         subclass
     }
+}
+
+#[cfg(test)]
+#[test]
+fn rebuilding_an_appkit_controller_reuses_its_registered_class() {
+    let name = c"PalikoiRepeatedRegistrationControl";
+    let parent = class(c"NSObject");
+    let initial = register(name, parent, &[]);
+    assert!(!initial.is_null());
+    assert_eq!(register(name, parent, &[]), initial);
 }
 
 pub fn string(value: &str) -> Obj {
