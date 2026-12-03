@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | macOS arm64 | `.app` ZIP | AppKit desktop, CLI and MCP | Apple Silicon on macOS 27.2.1 |
 | Windows x64 and ARM64 | `palikoi.exe` ZIP | CLI and MCP | Windows Server 2025 x64 and Windows 11 ARM64 |
-| Linux x86_64 and aarch64 | Standalone tar.gz | CLI and MCP | Ubuntu 22.04 native runners with glibc 2.35 |
-| Ubuntu amd64 and arm64 | `.deb` | CLI and MCP | Install, upgrade and remove on Ubuntu 22.04, 24.04 and 26.04 |
+| Linux x86_64 and aarch64 | Standalone tar.gz | CLI and MCP | Ubuntu 24.04 native runners with glibc 2.39 |
+| Ubuntu amd64 and arm64 | `.deb` | CLI and MCP | Install, upgrade and remove on Ubuntu 24.04 and 26.04 |
 | Fedora x86_64 and aarch64 | `.rpm` | CLI and MCP | Install, upgrade and remove on Fedora 44 and 45 |
 | Arch Linux x86_64 | `PKGBUILD` and `.SRCINFO` | CLI and MCP | Install and remove in a clean Arch x86_64 user space |
 

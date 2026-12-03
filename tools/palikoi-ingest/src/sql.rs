@@ -281,7 +281,6 @@ pub(super) fn extract_sql(request_path: &Path, target: Option<&str>) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn sql_builder_quotes_identifiers_and_escapes_literals() {
@@ -307,6 +306,7 @@ mod tests {
     #[test]
     fn duckdb_mock_and_sqlite_sql_select_preserve_truncation_and_digests() {
         use std::os::unix::fs::PermissionsExt;
+        use std::time::{SystemTime, UNIX_EPOCH};
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()

@@ -18,6 +18,7 @@ pub(super) fn extract(path: &Path, table: &str, limit: usize, geo: bool) -> Resu
     }
 }
 
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(super) struct SqlFilter<'a> {
     pub(super) column: &'a str,
     pub(super) value: Option<&'a str>,

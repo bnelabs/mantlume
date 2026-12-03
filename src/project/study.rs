@@ -114,6 +114,7 @@ pub(crate) fn sensitivity(key: &str) -> Result<&'static Sensitivity, String> {
         })
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) const ANALYSIS: &str = analysis::FORMAT;
 
 pub(crate) fn text<'a>(object: &'a Value, key: &str) -> Option<&'a str> {
