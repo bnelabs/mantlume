@@ -1,6 +1,6 @@
 # Downloads and first launch
 
-**[Download the Palikoi v0.9.0-alpha.8 preview](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.8)** for testing. GitHub's **Latest** badge points to the [v0.5.0 stable macOS archive](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0), published under the original Mantlume name. [All releases](https://github.com/bnelabs/palikoi/releases)
+**[Download Palikoi v0.9.0](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0)** (latest release). The legacy macOS archive published under the original Mantlume name remains at [v0.5.0](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0). [All releases](https://github.com/bnelabs/palikoi/releases)
 
 | Target | Archive or package | Interface | Preview verification |
 | --- | --- | --- | --- |

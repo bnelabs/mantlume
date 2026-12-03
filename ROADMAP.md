@@ -17,7 +17,7 @@ The released projects establish offline replay with pinned maps, assays and mode
 | Study and manuscript | The Study workspace binds map features and measured values to explicit evidence roles, sensitivity previews and digest-approved receipts. The optional Paper companion exports editable Word and PDF from replayed project evidence. [Study workflow](docs/wiki/Study-Workspace.md) · [Paper workflow](docs/wiki/Research-Papers.md) |
 | Source inventories and acquisition | A frozen researcher and dataset inventory, cited zircon pack and Toluca model supplement local imports of survey, fossil, borehole, fault, thin-section, spectral and petrology data. Public imports retain publisher records and checksums. [Sources and coverage](docs/wiki/Literature-Sources.md) |
 
-[Download the latest published testing preview](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0-alpha.8). The stable macOS archive is [v0.5.0](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0).
+[Download the latest release (v0.9.0)](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0). The legacy Mantlume macOS archive is [v0.5.0](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0).
 
 ## Unreleased coupled models
 

@@ -1,7 +1,7 @@
 {
   "format": "mantlume-release-data-sources/1",
-  "snapshot": "0.9.0-alpha.8",
-  "review_date": "2026-12-02",
+  "snapshot": "0.9.0",
+  "review_date": "2026-12-03",
   "sources": [
     {
       "id": "palikoi-icon",

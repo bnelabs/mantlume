@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 · 2026-12-03
 
 - Added pure-Rust cross-disciplinary consistency auditor (`src/research/consistency.rs`: `palikoi research audit-consistency` / `audit_study_consistency`, format `palikoi-consistency-audit/1`) quantifying `verified_agreements`, moderate/major `quantitative_tensions`, `unmodeled_degrees_of_freedom`, `ranked_falsifiable_next_steps`, and `consistency_svg` across $P$–$T$ vs. thermochronology, Bouguer gravity vs. section restoration, paleomagnetism vs. EarthByte/APWP paleolatitude, isotopic water–rock exchange vs. dry petrology, fault slip tendency $T_s$ vs. seismicity, geochronology vs. mapped stratigraphy, thermal vs. lithostatic $P$–$T$, geodesy vs. seismicity, and QA blockers.
 - Added cold-host offline `palikoi bundle verify` (`src/project/bundle_verify.rs`, MCP `verify_saved_bundle`, format `palikoi-bundle-verification/1`), upgraded `palikoi-paper` Round 3 multi-panel composite SVG/PNG synthesis, automatic **Cross-Disciplinary Consistency & Open Tensions** section/tables, and strict Round 3 unit/tension `verify-prose` checks, expanded Linux/macOS/Windows CI parity for `palikoi-paper`, and added standalone offline Round 1–3 verification to `tools/verify_research_release.py`.
