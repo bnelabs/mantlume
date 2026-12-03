@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 · 2026-12-03
+
+- Added macOS `.dmg` drag-to-`Applications` installer packaging (`tools/package_macos_dmg.sh`, `.dmg` verification in `tools/verify_macos_preview.py`, and CI preview packaging in `.github/workflows/package-cli-previews.yml`) alongside the existing `.app` `.zip` archive.
+- Added direct in-app data acquisition in the Palikoi Import sheet: grab current-view spatial bounds or Türkiye / MTA regional presets directly into `Packs/`, fetch live USGS FDSN seismicity (`usgs-earthquakes`, format `palikoi-usgs-earthquakes/1`) and PBDB fossil records directly inside the app, and ingest arbitrary HTTPS GeoJSON / OGC / ArcGIS JSON URLs without leaving the workbench.
+- Added native in-app BYOK and local AI integration (`AI` top-bar button, `Cmd+Shift+A`, `0600` `ai-credentials.json`, OpenAI / Anthropic / Gemini / OpenRouter / Ollama / LM Studio / llama.cpp / vLLM / Custom providers, native Apple Foundation `http::post_json`, and 1-click `Copy MCP config`).
+- Removed all legacy prior-brand artifacts, aliases, environment fallbacks, preferences migrations, and wording across the repository.
+- Upgraded CI and Linux packaging baselines from Ubuntu 22.04 to Ubuntu 24.04 (`glibc` 2.39) and resolved cross-platform Clippy `-D warnings` errors on Linux and Windows.
+
 ## 0.9.0 · 2026-12-03
 
 - Added pure-Rust cross-disciplinary consistency auditor (`src/research/consistency.rs`: `palikoi research audit-consistency` / `audit_study_consistency`, format `palikoi-consistency-audit/1`) quantifying `verified_agreements`, moderate/major `quantitative_tensions`, `unmodeled_degrees_of_freedom`, `ranked_falsifiable_next_steps`, and `consistency_svg` across $P$–$T$ vs. thermochronology, Bouguer gravity vs. section restoration, paleomagnetism vs. EarthByte/APWP paleolatitude, isotopic water–rock exchange vs. dry petrology, fault slip tendency $T_s$ vs. seismicity, geochronology vs. mapped stratigraphy, thermal vs. lithostatic $P$–$T$, geodesy vs. seismicity, and QA blockers.

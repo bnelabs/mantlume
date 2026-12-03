@@ -2,7 +2,7 @@
 
 **An offline geoscience workbench for maps, measurements and reproducible simulations.**
 
-**Release v0.9.0** is the latest Palikoi release, including the macOS desktop app and CLI/MCP tools across Rounds 1–3. **Archive v0.5.0** is the earlier macOS archive with the Ontario Grenville pack and the released Whetstone projects. [Latest release (v0.9.0)](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0) · [v0.5.0 archive](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0)
+**Release v0.9.1** is the latest Palikoi release, including the macOS desktop app (`.dmg` installer and `.zip`), CLI/MCP tools, direct in-app data grabbing, and native AI integration. **Archive v0.5.0** is the earlier macOS archive with the Ontario Grenville pack and the released Whetstone projects. [Latest release (v0.9.1)](https://github.com/bnelabs/palikoi/releases/tag/v0.9.1) · [v0.5.0 archive](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0)
 
 Palikoi (PAH-li-koy) takes its name from Sicily’s twin gods of volcanic springs.
 

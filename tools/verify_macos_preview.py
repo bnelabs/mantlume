@@ -58,9 +58,27 @@ def check(download, extracted):
     subprocess.run(["sandbox-exec", "-p", POLICY, binary], env=env, check=True, timeout=75)
     screenshot = captures / "site.png"
     assert screenshot.is_file() and screenshot.stat().st_size > 1024
-    print(json.dumps({"host": platform.platform(), "bundle_id": plist["CFBundleIdentifier"],
-                      "archive_sha256": digest(archive), "desktop_capture_sha256": digest(screenshot),
-                      "data_inventory": inventory, "core": json.loads(smoke)}, indent=2))
+    report = {"host": platform.platform(), "bundle_id": plist["CFBundleIdentifier"],
+              "archive_sha256": digest(archive), "desktop_capture_sha256": digest(screenshot),
+              "data_inventory": inventory, "core": json.loads(smoke)}
+    dmg = download / f"palikoi-{version}-macos-arm64.dmg"
+    if dmg.is_file():
+        subprocess.run(["hdiutil", "verify", dmg], check=True, stdout=sys.stderr)
+        mount_dir = extracted / "dmg-mount"
+        mount_dir.mkdir()
+        subprocess.run(["hdiutil", "attach", dmg, "-nobrowse", "-readonly", "-mountpoint", mount_dir],
+                       check=True, stdout=sys.stderr)
+        try:
+            apps_link = mount_dir / "Applications"
+            assert apps_link.is_symlink() and os.readlink(apps_link) == "/Applications"
+            dmg_app = mount_dir / "Palikoi.app"
+            subprocess.run(["codesign", "--verify", "--deep", "--strict", dmg_app], check=True)
+            assert digest(dmg_app / "Contents/MacOS/palikoi") == info["standalone_binary_sha256"]
+        finally:
+            if subprocess.run(["hdiutil", "detach", mount_dir], stdout=sys.stderr).returncode != 0:
+                subprocess.run(["hdiutil", "detach", "-force", mount_dir], check=True, stdout=sys.stderr)
+        report["dmg_sha256"] = digest(dmg)
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

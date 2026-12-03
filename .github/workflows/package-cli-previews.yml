@@ -239,10 +239,12 @@ jobs:
           mkdir "$RUNNER_TEMP/app-stage" "$RUNNER_TEMP/desktop-download"
           bash tools/package_macos.sh "$binary" "$RUNNER_TEMP/app-stage/Palikoi.app"
           dist="$RUNNER_TEMP/desktop-download"
+          dmg="palikoi-$version-macos-arm64.dmg"
           archive="palikoi-$version-macos-arm64.zip"
+          bash tools/package_macos_dmg.sh "$RUNNER_TEMP/app-stage/Palikoi.app" "$dist/$dmg"
           ditto -c -k --keepParent "$RUNNER_TEMP/app-stage/Palikoi.app" "$dist/$archive"
           python3 -B tools/verify_macos_preview.py record "$RUNNER_TEMP/app-stage/Palikoi.app/Contents/MacOS/palikoi" "$version" "$dist"
-          (cd "$dist" && shasum -a 256 "$archive" build-info.json > SHA256SUMS.txt)
+          (cd "$dist" && shasum -a 256 "$dmg" "$archive" build-info.json > SHA256SUMS.txt)
           python3 -B tools/verify_macos_preview.py check "$dist" "$RUNNER_TEMP/extracted" > "$dist/macos-15-smoke.json"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:

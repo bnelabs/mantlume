@@ -1,10 +1,10 @@
 # Downloads and first launch
 
-**[Download Palikoi v0.9.0](https://github.com/bnelabs/palikoi/releases/tag/v0.9.0)** (latest release). The earlier macOS archive remains at [v0.5.0](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0). [All releases](https://github.com/bnelabs/palikoi/releases)
+**[Download Palikoi v0.9.1](https://github.com/bnelabs/palikoi/releases/tag/v0.9.1)** (latest release). The earlier macOS archive remains at [v0.5.0](https://github.com/bnelabs/palikoi/releases/tag/v0.5.0). [All releases](https://github.com/bnelabs/palikoi/releases)
 
 | Target | Archive or package | Interface | Preview verification |
 | --- | --- | --- | --- |
-| macOS arm64 | `.app` ZIP | AppKit desktop, CLI and MCP | Apple Silicon on macOS 27.2.1 |
+| macOS arm64 | `.dmg` installer and `.app` ZIP | AppKit desktop, CLI and MCP | Apple Silicon on macOS 27.2.1 |
 | Windows x64 and ARM64 | `palikoi.exe` ZIP | CLI and MCP | Windows Server 2025 x64 and Windows 11 ARM64 |
 | Linux x86_64 and aarch64 | Standalone tar.gz | CLI and MCP | Ubuntu 24.04 native runners with glibc 2.39 |
 | Ubuntu amd64 and arm64 | `.deb` | CLI and MCP | Install, upgrade and remove on Ubuntu 24.04 and 26.04 |
@@ -20,7 +20,7 @@ Download from the tagged Palikoi release and compare SHA-256 with that release's
 On macOS:
 
 ```sh
-shasum -a 256 ~/Downloads/palikoi-X.Y.Z-macos-arm64.zip
+shasum -a 256 ~/Downloads/palikoi-X.Y.Z-macos-arm64.dmg ~/Downloads/palikoi-X.Y.Z-macos-arm64.zip
 ```
 
 On Windows PowerShell:
@@ -33,7 +33,7 @@ Replace the archive if its checksum differs. For a malware or damage alert, chec
 
 ## macOS 27
 
-The ad hoc preview build carries a local integrity signature. A downloaded preview can show an unidentified developer warning because it lacks Developer ID signing and Apple notarization. After matching the checksum, expand the ZIP, move Palikoi.app into Applications and try to open it in Finder. If macOS offers **Open Anyway** under **System Settings → Privacy & Security**, choose it for Palikoi and confirm **Open**. If device policy blocks it, request an approved build. [Apple first-launch guidance](https://support.apple.com/en-us/102445)
+The ad hoc preview build carries a local integrity signature. A downloaded preview can show an unidentified developer warning because it lacks Developer ID signing and Apple notarization. After matching the checksum, open the `.dmg` disk image and drag `Palikoi.app` into `Applications` (or expand the `.zip` and move `Palikoi.app` into `Applications`), then try to open it in Finder. If macOS offers **Open Anyway** under **System Settings → Privacy & Security**, choose it for Palikoi and confirm **Open**. If device policy blocks it, request an approved build. [Apple first-launch guidance](https://support.apple.com/en-us/102445)
 
 ## Windows
 
