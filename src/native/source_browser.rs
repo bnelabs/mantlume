@@ -16,8 +16,10 @@ use crate::packs::catalog::{DATABASES, PRESETS};
 
 pub(super) fn data_sources() {
     let options = [
+        "Grab map data for current view…",
         "Browse atlas packs…",
-        "Browse public databases…",
+        "Browse public databases (Türkiye, Global, Surveys)…",
+        "Fetch GeoJSON / OGC API URL into Palikoi…",
         "Explore planetary imagery…",
         "Search literature and cited measurements…",
         "Add local pack…",
@@ -29,26 +31,75 @@ pub(super) fn data_sources() {
     .map(String::from);
     match choose(
         "Data sources",
-        "Choose a source or work with installed data.",
+        "Grab live map data directly into Palikoi or choose a prepared pack.",
         &options,
     ) {
-        Some(0) => browse_atlas_sources(),
-        Some(1) => browse_public_databases(),
-        Some(2) => browse_planetary_imagery(),
-        Some(3) => browse_literature(),
-        Some(4) => add_atlas_pack(None),
-        Some(5) => import_age_table(),
-        Some(6) => offline_layers(),
-        Some(7) => {
+        Some(0) => grab_current_view(),
+        Some(1) => browse_atlas_sources(),
+        Some(2) => browse_public_databases(),
+        Some(3) => public_catalog::fetch_geojson_url(),
+        Some(4) => browse_planetary_imagery(),
+        Some(5) => browse_literature(),
+        Some(6) => add_atlas_pack(None),
+        Some(7) => import_age_table(),
+        Some(8) => offline_layers(),
+        Some(9) => {
             if let Err(error) = terrain_view::from_atlas() {
                 experiment_notice("Terrain section", &error);
             }
         }
-        Some(8) => {
+        Some(10) => {
             if let Err(error) = subsurface_view::from_atlas() {
                 experiment_notice("Subsurface section", &error);
             }
         }
+        _ => {}
+    }
+}
+
+pub(super) fn grab_current_view() {
+    let (lat, lon, zoom) = with_state(|state| {
+        (
+            state.camera.latitude,
+            state.camera.longitude,
+            state.camera.zoom,
+        )
+    });
+    let half_span = (18.0 / zoom.max(1.0)).clamp(0.15, 12.0);
+    let south = (lat - half_span).clamp(-89.0, 88.5);
+    let north = (lat + half_span).clamp(south + 0.1, 89.5);
+    let west = (lon - half_span * 1.3).clamp(-179.5, 179.0);
+    let east = (lon + half_span * 1.3).clamp(west + 0.1, 179.5);
+    let bbox = format!("{west:.3},{south:.3},{east:.3},{north:.3}");
+    let macro_scale = if zoom >= 25.0 {
+        "large"
+    } else if zoom >= 6.0 {
+        "medium"
+    } else {
+        "small"
+    };
+    let options = [
+        "Geologic map polygons at current view (Macrostrat)".into(),
+        "Stratigraphic columns at current view (Macrostrat)".into(),
+        "Active earthquakes around current view (USGS FDSN)".into(),
+        "Fossil collections around current view (PBDB)".into(),
+        "Fetch GeoJSON / OGC API / ArcGIS URL into Palikoi…".into(),
+    ];
+    let summary = format!(
+        "Center: {lat:.4}°, {lon:.4}° · BBox: [{west:.2}, {south:.2}] to [{east:.2}, {north:.2}]"
+    );
+    match choose("Grab map data into Palikoi", &summary, &options) {
+        Some(0) => public_catalog::fetch_direct(
+            "macrostrat-map",
+            format!("{lat:.4},{lon:.4}@{macro_scale}"),
+            250,
+        ),
+        Some(1) => {
+            public_catalog::fetch_direct("macrostrat-columns", format!("{lat:.4},{lon:.4}"), 250)
+        }
+        Some(2) => public_catalog::fetch_direct("usgs-earthquakes", bbox, 100),
+        Some(3) => public_catalog::fetch_direct("pbdb-fossil-collections", bbox, 100),
+        Some(4) => public_catalog::fetch_geojson_url(),
         _ => {}
     }
 }
@@ -422,6 +473,55 @@ fn browse_researchers() {
     }
 }
 
+fn browse_turkiye_data() {
+    let (lat, lon) = with_state(|state| (state.camera.latitude, state.camera.longitude));
+    let regions: Vec<(&str, String)> = vec![
+        ("Current map view", format!("{lat:.4},{lon:.4}@medium")),
+        (
+            "North Anatolian Fault / Marmara (40.75, 29.50)",
+            "40.75,29.50@medium".into(),
+        ),
+        (
+            "Lake Van & Eastern Anatolia (38.75, 43.00)",
+            "38.75,43.00@medium".into(),
+        ),
+        (
+            "Cappadocia & Central Anatolia (38.65, 34.80)",
+            "38.65,34.80@medium".into(),
+        ),
+        (
+            "Aegean & Western Anatolia (38.42, 27.14)",
+            "38.42,27.14@medium".into(),
+        ),
+        (
+            "Taurides & Southern Anatolia (37.00, 31.00)",
+            "37.00,31.00@medium".into(),
+        ),
+    ];
+    let mut labels: Vec<String> = regions.iter().map(|(label, _)| (*label).into()).collect();
+    labels.push("Enter custom latitude, longitude…".into());
+    let Some(choice) = choose(
+        "Türkiye · grab geology polygons into Palikoi",
+        "Select a region in Türkiye to download surface geology polygons directly into your Atlas.",
+        &labels,
+    ) else {
+        return;
+    };
+    let region = if let Some((_, region)) = regions.get(choice) {
+        region.clone()
+    } else {
+        let Some(entry) = text_input(
+            "Türkiye geology query",
+            "Enter latitude, east longitude and optionally @large, @medium, @small or @tiny.",
+            "39.92,32.85@medium",
+        ) else {
+            return;
+        };
+        entry
+    };
+    public_catalog::fetch_direct("macrostrat-map", region, 250);
+}
+
 fn browse_public_databases() {
     let names = DATABASES
         .iter()
@@ -429,7 +529,7 @@ fn browse_public_databases() {
         .collect::<Vec<_>>();
     let Some(index) = choose(
         "Public databases",
-        "Choose a publisher to collect supported records or browse its data catalog.",
+        "Choose a database to grab records directly into Palikoi.",
         &names,
     ) else {
         return;
@@ -439,32 +539,72 @@ fn browse_public_databases() {
         "{}\n{}\n\nRecords\n{}\n\nMetadata\n{}",
         source.publisher, source.coverage, source.records, source.metadata
     );
-    let mut options = vec![
-        "Open publisher’s catalog ↗".into(),
-        "Add prepared atlas pack…".into(),
-    ];
-    if source.age_table {
-        options.push("Import selected ages from a prepared table…".into());
+    if source.id == "mta-earth-sciences" {
+        let options = [
+            "Grab Türkiye geology polygons into Palikoi (Macrostrat)…",
+            "Grab Türkiye active seismicity into Palikoi (USGS FDSN)…",
+            "Grab Türkiye fossil collections into Palikoi (PBDB)…",
+            "Anatolia–Iran Belt geochemistry (GEOROC)…",
+            "Fetch GeoJSON / OGC API / ArcGIS URL into Palikoi…",
+            "Add prepared atlas pack…",
+            "Open MTA website in browser (reference) ↗",
+        ]
+        .map(String::from);
+        match choose(source.name, &message, &options) {
+            Some(0) => browse_turkiye_data(),
+            Some(1) => {
+                public_catalog::fetch_direct("usgs-earthquakes", "26.0,35.5,45.0,42.5".into(), 100)
+            }
+            Some(2) => public_catalog::fetch_direct(
+                "pbdb-fossil-collections",
+                "26.0,35.5,45.0,42.5".into(),
+                100,
+            ),
+            Some(3) => public_catalog::browse_georoc(),
+            Some(4) => public_catalog::fetch_geojson_url(),
+            Some(5) => add_atlas_pack(None),
+            Some(6) => open_source(source.url),
+            _ => {}
+        }
+        return;
     }
+
     let direct = crate::packs::public_data::PRODUCTS
         .iter()
         .any(|product| product.database == source.id);
-    let first_direct = options.len();
+    let mut actions: Vec<(&str, u8)> = Vec::new();
     if direct {
-        options.push("Collect records from the publisher…".into());
-        options.push("Open a saved publisher response…".into());
+        actions.push(("Grab records directly into Palikoi…", 1));
+        actions.push(("Open a saved publisher response…", 2));
+    } else {
+        actions.push(("Grab geology at current map view (Macrostrat)…", 6));
     }
-    let georoc = source.id == "georoc";
-    let georoc_index = options.len();
-    if georoc {
-        options.push("Anatolia–Iran Belt · versioned files…".into());
+    actions.push(("Fetch GeoJSON / OGC API / ArcGIS URL into Palikoi…", 7));
+    if source.id == "georoc" {
+        actions.push(("Anatolia–Iran Belt · versioned files…", 5));
     }
-    match choose(source.name, &message, &options) {
-        Some(0) => open_source(source.url),
-        Some(1) => add_atlas_pack(None),
-        Some(2) if source.age_table => import_age_table(),
-        Some(index) if georoc && index == georoc_index => public_catalog::browse_georoc(),
-        Some(index) if direct => public_catalog::browse(source.id, index == first_direct),
+    if source.age_table {
+        actions.push(("Import selected ages from a prepared table…", 3));
+    }
+    actions.push(("Add prepared atlas pack…", 4));
+    actions.push(("Open publisher website (reference) ↗", 0));
+
+    let labels = actions
+        .iter()
+        .map(|(label, _)| (*label).into())
+        .collect::<Vec<_>>();
+    let Some(picked) = choose(source.name, &message, &labels) else {
+        return;
+    };
+    match actions[picked].1 {
+        0 => open_source(source.url),
+        1 => public_catalog::browse(source.id, true),
+        2 => public_catalog::browse(source.id, false),
+        3 => import_age_table(),
+        4 => add_atlas_pack(None),
+        5 => public_catalog::browse_georoc(),
+        6 => grab_current_view(),
+        7 => public_catalog::fetch_geojson_url(),
         _ => {}
     }
 }

@@ -20,6 +20,7 @@ struct Transfer {
     limit: usize,
     oversized: bool,
     with_metadata: bool,
+    is_json_post: bool,
 }
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
@@ -96,7 +97,35 @@ extern "C" fn finish(_: Obj, _: Sel, session: Obj, task: Obj, error: Obj) {
                 0
             }
         };
-        if status != 200 {
+        if transfer.is_json_post {
+            if !(200..300).contains(&status) {
+                let snippet: String = String::from_utf8_lossy(&transfer.bytes)
+                    .chars()
+                    .map(|c| if c.is_control() { ' ' } else { c })
+                    .take(240)
+                    .collect();
+                let detail = snippet.trim();
+                Err(if detail.is_empty() {
+                    format!("The provider returned HTTP status {status}.")
+                } else {
+                    format!("The provider returned HTTP {status}: {detail}")
+                })
+            } else if transfer.bytes.is_empty() {
+                Err("The provider returned an empty response.".into())
+            } else {
+                let (final_url, headers) = if transfer.with_metadata {
+                    details(response)
+                } else {
+                    (String::new(), BTreeMap::new())
+                };
+                Ok(Response {
+                    bytes: transfer.bytes,
+                    status,
+                    final_url,
+                    headers,
+                })
+            }
+        } else if status != 200 {
             Err(format!("The publisher returned HTTP status {status}."))
         } else if transfer.bytes.is_empty() {
             Err("The publisher returned an empty response.".into())
@@ -138,6 +167,43 @@ fn details(response: Obj) -> (String, BTreeMap<String, String>) {
     }
 }
 
+pub(crate) fn valid_ai_url(url: &str) -> bool {
+    if url.is_empty()
+        || url.len() > 2048
+        || url.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return false;
+    }
+    if let Some(rest) = url.strip_prefix("https://") {
+        let authority = rest.split('/').next().unwrap_or("");
+        return !authority.is_empty()
+            && !authority.contains('@')
+            && !authority.contains('?')
+            && !authority.contains('#');
+    }
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split('/').next().unwrap_or("");
+    if authority.contains('@') || authority.contains('?') || authority.contains('#') {
+        return false;
+    }
+    let (host, port) = if let Some(bracketed) = authority.strip_prefix("[::1]") {
+        match bracketed {
+            "" => ("[::1]", None),
+            _ if bracketed.starts_with(':') => ("[::1]", Some(&bracketed[1..])),
+            _ => return false,
+        }
+    } else if let Some((h, p)) = authority.split_once(':') {
+        (h, Some(p))
+    } else {
+        (authority, None)
+    };
+    let is_loopback_host =
+        host == "127.0.0.1" || host.eq_ignore_ascii_case("localhost") || host == "[::1]";
+    is_loopback_host && port.is_none_or(|p| p.parse::<u16>().is_ok_and(|n| n > 0))
+}
+
 pub(crate) fn capture(url: &str, limit: usize) -> Result<Response, String> {
     let _pool = super::ffi::Pool::new();
     let session = Session::new(1, 12.0, 35.0);
@@ -150,6 +216,31 @@ pub(crate) fn capture(url: &str, limit: usize) -> Result<Response, String> {
     receive
         .recv_timeout(std::time::Duration::from_secs(38))
         .map_err(|error| format!("Wait for the publisher response: {error}"))?
+}
+
+pub(crate) fn post_json(
+    url: &str,
+    body: &[u8],
+    headers: &[(&str, &str)],
+    timeout: f64,
+    limit: usize,
+) -> Result<Response, String> {
+    if !valid_ai_url(url) {
+        return Err(
+            "Use an https:// URL or a local loopback URL (127.0.0.1, localhost, [::1]).".into(),
+        );
+    }
+    let _pool = super::ffi::Pool::new();
+    let session = Session::new(1, timeout.min(30.0), timeout);
+    let (send, receive) = std::sync::mpsc::channel();
+    if !session.post_json_response(url, body, headers, timeout, limit, move |response| {
+        let _ = send.send(response);
+    }) {
+        return Err("Could not prepare the HTTPS JSON request.".into());
+    }
+    receive
+        .recv_timeout(std::time::Duration::from_secs_f64(timeout + 5.0))
+        .map_err(|error| format!("Wait for the AI provider response: {error}"))?
 }
 
 pub(super) struct Session(Obj);
@@ -241,6 +332,65 @@ impl Session {
                     limit,
                     oversized: false,
                     with_metadata,
+                    is_json_post: false,
+                },
+            );
+            send!(task, "resume" => ());
+        }
+        true
+    }
+
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &[u8],
+        headers: &[(&str, &str)],
+        timeout: f64,
+        limit: usize,
+        done: impl FnOnce(Result<Response, String>) + Send + 'static,
+    ) -> bool {
+        if !valid_ai_url(url) {
+            return false;
+        }
+        unsafe {
+            let url = send!(class(c"NSURL"), "URLWithString:" => Obj, string(url) => Obj);
+            if url.is_null() {
+                return false;
+            }
+            let request = send!(
+                class(c"NSMutableURLRequest"),
+                "requestWithURL:cachePolicy:timeoutInterval:" => Obj,
+                url => Obj,
+                1_usize => usize,
+                timeout => f64
+            );
+            send!(request, "setHTTPMethod:" => (), string("POST") => Obj);
+            send!(request, "setValue:forHTTPHeaderField:" => (), string("application/json") => Obj, string("Content-Type") => Obj);
+            send!(request, "setValue:forHTTPHeaderField:" => (), string("application/json") => Obj, string("Accept") => Obj);
+            for (name, value) in headers {
+                send!(request, "setValue:forHTTPHeaderField:" => (), string(value) => Obj, string(name) => Obj);
+            }
+            let data = send!(
+                class(c"NSData"),
+                "dataWithBytes:length:" => Obj,
+                body.as_ptr() as *const std::ffi::c_void => *const std::ffi::c_void,
+                body.len() => usize
+            );
+            send!(request, "setHTTPBody:" => (), data => Obj);
+            let task = send!(self.0, "dataTaskWithRequest:" => Obj, request => Obj);
+            if task.is_null() {
+                return false;
+            }
+            let key = key(self.0, task);
+            TRANSFERS.lock().unwrap_or_else(|e| e.into_inner()).insert(
+                key,
+                Transfer {
+                    done: Box::new(done),
+                    bytes: Vec::new(),
+                    limit,
+                    oversized: false,
+                    with_metadata: false,
+                    is_json_post: true,
                 },
             );
             send!(task, "resume" => ());
@@ -292,6 +442,7 @@ mod tests {
                         limit: 1024,
                         oversized: false,
                         with_metadata: false,
+                        is_json_post: false,
                     },
                 );
                 send!(task, "cancel" => ());
@@ -335,6 +486,28 @@ mod tests {
             let response = Response::parse(product, bytes).unwrap();
             response.matches_query(region, 3).unwrap();
             assert_eq!(response.records().len(), 3);
+        }
+    }
+
+    #[test]
+    fn valid_ai_url_accepts_https_and_loopback_only() {
+        for ok in [
+            "https://api.openai.com/v1/chat/completions",
+            "https://api.anthropic.com/v1/messages",
+            "http://127.0.0.1:11434/v1/chat/completions",
+            "http://localhost:1234/v1/chat/completions",
+            "http://[::1]:8080/v1/chat/completions",
+        ] {
+            assert!(valid_ai_url(ok), "expected valid AI url: {ok}");
+        }
+        for bad in [
+            "http://api.openai.com/v1/chat/completions",
+            "http://192.168.1.5:11434/v1/chat/completions",
+            "http://127.0.0.1:0/v1/chat/completions",
+            "https://user:pass@api.openai.com/v1/chat/completions",
+            "https://api.openai.com/v1/chat completions",
+        ] {
+            assert!(!valid_ai_url(bad), "expected rejected AI url: {bad}");
         }
     }
 }

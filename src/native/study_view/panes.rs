@@ -516,30 +516,27 @@ fn assistant(ui: &mut Ui, state: &State, area: Rect) {
     let x = area.x();
     let w = area.w();
     let y = area.y();
-    let companion = crate::native::study_assistant::installed();
-    if companion {
-        let base = area.bottom() - 34.;
-        ui.button(
-            Rect::new(x, base, w, 29.),
-            "Ask research assistant…",
-            action(Action::AskModel),
-            false,
+    let base = area.bottom() - 34.;
+    ui.button(
+        Rect::new(x, base, w, 29.),
+        "Ask AI assistant…",
+        action(Action::AskModel),
+        state.assistant_job.is_some(),
+    );
+    if let Some(advice) = &state.study.advice {
+        ui.link(
+            Rect::new(x, base - 27., w, 25.),
+            if advice
+                .get("prose_verification")
+                .and_then(|prose| text(prose, "status"))
+                == Some("review-needed")
+            {
+                "Review reply, warnings and actions…"
+            } else {
+                "Review reply and actions…"
+            },
+            action(Action::Advice),
         );
-        if let Some(advice) = &state.study.advice {
-            ui.link(
-                Rect::new(x, base - 27., w, 25.),
-                if advice
-                    .get("prose_verification")
-                    .and_then(|prose| text(prose, "status"))
-                    == Some("review-needed")
-                {
-                    "Review reply, warnings and actions…"
-                } else {
-                    "Review reply and actions…"
-                },
-                action(Action::Advice),
-            );
-        }
     }
     if selected_project(state).is_none() {
         p.wrap("Choose the bound assay to preview a model action. Evidence questions about the current selection can be investigated with the source records.", Rect::new(x, y, w, 100.), 13., 0., LABEL);

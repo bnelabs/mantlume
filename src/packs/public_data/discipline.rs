@@ -20,9 +20,12 @@ pub(super) const USGS_FAULTS: &str = "https://services.arcgis.com/v01gqwM5QqNysA
 const BRITROCKS: &str = "https://webapps.bgs.ac.uk/data/britrocks/britrocks.cfc?method=viewSamples";
 pub(crate) const KINNAIRDY_SECTION: &str =
     "https://webapps.bgs.ac.uk/data/britrocks/britrocks.cfc?method=viewSamples&sampleId=113799";
+pub(super) const USGS_QUAKES_DOCS: &str = "https://earthquake.usgs.gov/fdsnws/event/1/";
+const USGS_QUAKES_API: &str = "https://earthquake.usgs.gov/fdsnws/event/1/query";
 pub(crate) const MAP_SCHEMA: &str = "palikoi-macrostrat-map/1";
 pub(crate) const FOSSIL_SCHEMA: &str = "palikoi-pbdb-collections/1";
 pub(crate) const FAULT_SCHEMA: &str = "palikoi-usgs-qfaults/1";
+pub(crate) const EARTHQUAKE_SCHEMA: &str = "palikoi-usgs-earthquakes/1";
 pub(crate) const ROCK_SCHEMA: &str = "palikoi-bgs-rock-collections/1";
 pub(crate) const ENGINEERING_SCHEMA: &str = "palikoi-bgs-engineering-bedrock/1";
 
@@ -34,6 +37,7 @@ pub(super) enum Discipline {
     Fossils,
     Boreholes,
     Faults,
+    Earthquakes,
     RockSpecimens,
     Engineering,
 }
@@ -84,6 +88,12 @@ impl Discipline {
                 "Enter west, south, east, north in decimal degrees.",
                 10,
             ),
+            Self::Earthquakes => (
+                "Türkiye · Anatolia & Aegean seismicity",
+                "26.0,35.5,45.0,42.5",
+                "Enter west, south, east, north in decimal degrees.",
+                100,
+            ),
             Self::RockSpecimens => (
                 "Kinnairdy · BRITROCKS specimen S93839",
                 "113799",
@@ -108,7 +118,9 @@ impl Discipline {
     pub(super) fn kind(self) -> Option<Kind> {
         match self {
             Self::Map | Self::Engineering => Some(Kind::Areas),
-            Self::Fossils | Self::Boreholes | Self::RockSpecimens => Some(Kind::Points),
+            Self::Fossils | Self::Boreholes | Self::Earthquakes | Self::RockSpecimens => {
+                Some(Kind::Points)
+            }
             Self::Faults => Some(Kind::Lines),
             Self::Columns | Self::MapSources => None,
         }
@@ -120,6 +132,7 @@ impl Discipline {
             Self::Fossils
                 | Self::Boreholes
                 | Self::Faults
+                | Self::Earthquakes
                 | Self::RockSpecimens
                 | Self::Engineering
         )
@@ -132,7 +145,7 @@ impl Discipline {
         } else {
             region
         };
-        if self == Self::Engineering {
+        if matches!(self, Self::Engineering | Self::Earthquakes) {
             let [west, south, east, north] = bbox(region).ok()?;
             return Some(((south + north) * 0.5, (west + east) * 0.5));
         }
@@ -217,6 +230,17 @@ impl Discipline {
                     "{BGS_API}?bbox={bbox}&limit={count}&f=json{offset_param}"
                 ))
             }
+            Self::Earthquakes => {
+                let [west, south, east, north] = bbox(region)?;
+                let fdsn_offset = if offset == 0 {
+                    String::new()
+                } else {
+                    format!("&offset={}", offset + 1)
+                };
+                Ok(format!(
+                    "{USGS_QUAKES_API}?format=geojson&minlatitude={south}&maxlatitude={north}&minlongitude={west}&maxlongitude={east}&minmagnitude=3.0&limit={count}&orderby=time{fdsn_offset}"
+                ))
+            }
             Self::Faults | Self::RockSpecimens | Self::Engineering => {
                 if self == Self::RockSpecimens
                     && let Ok(id) = region.trim().parse::<u32>()
@@ -248,9 +272,11 @@ impl Discipline {
             Self::Map => macro_data()?.get("features"),
             Self::Columns | Self::MapSources => macro_data(),
             Self::Fossils => payload.get("records"),
-            Self::Boreholes | Self::Faults | Self::RockSpecimens | Self::Engineering => {
-                payload.get("features")
-            }
+            Self::Boreholes
+            | Self::Faults
+            | Self::Earthquakes
+            | Self::RockSpecimens
+            | Self::Engineering => payload.get("features"),
         })
     }
 
@@ -258,6 +284,7 @@ impl Discipline {
         match self {
             Self::Fossils => payload.get("records_found"),
             Self::Boreholes => payload.get("numberMatched"),
+            Self::Earthquakes => payload.get("metadata").and_then(|meta| meta.get("count")),
             _ => None,
         }
     }
@@ -270,6 +297,7 @@ impl Discipline {
             Self::Fossils => "Paleobiology Database v1.2 · original references per occurrence",
             Self::Boreholes => "British Geological Survey · Single Onshore Borehole Index",
             Self::Faults => "U.S. Geological Survey · Quaternary Fault and Fold Database",
+            Self::Earthquakes => "U.S. Geological Survey · FDSN Event Web Service",
             Self::RockSpecimens => "British Geological Survey GeoIndex · BRITROCKS",
             Self::Engineering => {
                 "British Geological Survey GeoIndex · 1:1M Bedrock Engineering Geology"
@@ -294,6 +322,7 @@ impl Discipline {
             }
             Self::Boreholes => Ok(BGS_LICENSE.into()),
             Self::Faults => Ok("USGS public data · retain trace-specific credits and cited surveys".into()),
+            Self::Earthquakes => Ok("USGS public domain earthquake catalog · retain event IDs and contributing networks".into()),
             Self::RockSpecimens => Ok("Contains British Geological Survey materials © UKRI 2026 · consult GeoIndex terms; linked thin-section images have Open Government Licence terms".into()),
             Self::Engineering => Ok("Contains British Geological Survey materials © UKRI 2026 · consult GeoIndex terms".into()),
         }
@@ -327,6 +356,12 @@ impl Discipline {
                 feature_collection(Some(payload))?;
                 for row in rows {
                     features.push(borehole(row)?);
+                }
+            }
+            Self::Earthquakes => {
+                feature_collection(Some(payload))?;
+                for (index, row) in rows.iter().enumerate() {
+                    features.push(earthquake(row, index, &mut ids)?);
                 }
             }
             Self::Faults | Self::RockSpecimens | Self::Engineering => {
@@ -439,6 +474,7 @@ impl Discipline {
                 subsurface::INDEX_SCHEMA,
             ),
             Self::Faults => ("Original mapped scale per trace", FAULT_SCHEMA),
+            Self::Earthquakes => ("FDSN GeoJSON event catalog (M >= 3.0)", EARTHQUAKE_SCHEMA),
             Self::RockSpecimens => (
                 "Specimen locations · original geographic precision per row",
                 ROCK_SCHEMA,
@@ -467,6 +503,7 @@ impl Discipline {
                 Self::Boreholes => "BGS OGC CRS84 response · source British National Grid fields retained",
                 Self::Map => "GeoJSON longitude/latitude · original survey CRS retained where verified",
                 Self::Faults => "ArcGIS GeoJSON · longitude/latitude in WGS84",
+                Self::Earthquakes => "USGS FDSN GeoJSON · WGS84 longitude/latitude with reported depth (km)",
                 Self::RockSpecimens => "ArcGIS GeoJSON · WGS84; original British National Grid fields retained",
                 Self::Engineering => "ArcGIS GeoJSON reprojected to WGS84 · web service reports EPSG:3857",
                 _ => "PBDB present-day longitude/latitude · original fields and precision codes retained",
@@ -517,18 +554,25 @@ impl Discipline {
             }) {
                 return Err("The publisher returned a different BRITROCKS sample ID.".into());
             }
-        } else if matches!(self, Self::Fossils | Self::Boreholes | Self::RockSpecimens) {
+        } else if matches!(
+            self,
+            Self::Fossils | Self::Boreholes | Self::Earthquakes | Self::RockSpecimens
+        ) {
             let bounds = region.split_once('@').map_or(region, |(bounds, _)| bounds);
             let [west, south, east, north] = bbox(bounds)?;
+            let tol = if self == Self::Earthquakes { 1e-4 } else { 0.0 };
             let extent = Extent {
-                west,
-                south,
-                east,
-                north,
+                west: west - tol,
+                south: south - tol,
+                east: east + tol,
+                north: north + tol,
             };
             for row in rows {
                 let (lon, lat) = if self == Self::Fossils {
                     fossil_point(row)?
+                } else if self == Self::Earthquakes {
+                    let (lon, lat, _) = earthquake_point(row)?;
+                    (lon, lat)
                 } else {
                     point(row)?
                 };
@@ -1092,5 +1136,102 @@ fn engineering(row: &Value) -> Result<SourceFeature, String> {
         color: [134, 170, 183],
         attributes: attrs(description, &id.to_string(), original),
         parts: polygon(row)?,
+    })
+}
+
+fn earthquake_point(row: &Value) -> Result<(f64, f64, Option<f64>), String> {
+    let (kind, coords) = geometry(row)?;
+    if kind != "Point" {
+        return Err("Expected a GeoJSON Point for earthquake hypocenter.".into());
+    }
+    let numbers = array(Some(coords)).ok_or("Expected earthquake coordinates.")?;
+    if numbers.len() < 2 {
+        return Err("Expected longitude and latitude for earthquake hypocenter.".into());
+    }
+    let lon = numbers[0].number().ok_or("Invalid earthquake longitude.")?;
+    let lat = numbers[1].number().ok_or("Invalid earthquake latitude.")?;
+    if !valid_coordinate(lat, lon) {
+        return Err("Earthquake coordinate lies outside the geographic grid.".into());
+    }
+    let depth_km = numbers
+        .get(2)
+        .and_then(Value::number)
+        .filter(|d| d.is_finite());
+    Ok((lon, lat, depth_km))
+}
+
+fn earthquake(row: &Value, index: usize, seen: &mut HashSet<u32>) -> Result<SourceFeature, String> {
+    let (lon, lat, depth_km) = earthquake_point(row)?;
+    let properties = row
+        .get("properties")
+        .ok_or("Missing USGS earthquake event properties.")?;
+    let event_id = row
+        .get("id")
+        .and_then(Value::text)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("eq-{}", index + 1));
+    let mut hash: u32 = 2_166_136_261;
+    for byte in event_id.bytes() {
+        hash = (hash ^ u32::from(byte)).wrapping_mul(16_777_619);
+    }
+    let mut id = hash.max(1);
+    while seen.contains(&id) {
+        id = id.wrapping_add(1).max(1);
+    }
+    seen.insert(id);
+    let mag = properties.get("mag").and_then(Value::number);
+    let place = properties
+        .get("place")
+        .and_then(Value::text)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Unreported locality");
+    let label = match mag {
+        Some(m) => format!("M{m:.1} · {place}"),
+        None => place.to_owned(),
+    };
+    let code = match depth_km {
+        Some(d) => format!("{event_id} · {d:.1} km"),
+        None => event_id.clone(),
+    };
+    let color = match mag.unwrap_or(3.0) {
+        m if m >= 6.0 => [244, 102, 92],
+        m if m >= 5.0 => [247, 159, 122],
+        m if m >= 4.0 => [244, 200, 118],
+        _ => [138, 200, 214],
+    };
+    let mut original = Vec::from([
+        ("event_id", event_id.into()),
+        ("place", place.into()),
+        ("magnitude", mag.map_or(Value::Null, Value::from)),
+        (
+            "magnitude_type",
+            properties.get("magType").cloned().unwrap_or(Value::Null),
+        ),
+        ("depth_km", depth_km.map_or(Value::Null, Value::from)),
+        (
+            "time_utc_ms",
+            properties.get("time").cloned().unwrap_or(Value::Null),
+        ),
+        ("horizontal_accuracy_m", Value::Null),
+        (
+            "citation_url",
+            https_link(properties.get("url"))
+                .unwrap_or(USGS_QUAKES_DOCS)
+                .into(),
+        ),
+        ("source_properties", properties.clone()),
+    ]);
+    if let Some(alert) = properties
+        .get("alert")
+        .filter(|v| !matches!(v, Value::Null))
+    {
+        original.push(("alert", alert.clone()));
+    }
+    Ok(SourceFeature {
+        id,
+        color,
+        attributes: attrs(&label, &code, Value::object(original)),
+        parts: vec![(0, vec![(lon, lat)])],
     })
 }

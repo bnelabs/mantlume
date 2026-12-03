@@ -6,7 +6,8 @@ pub(crate) use discipline::FOSSIL_SCHEMA;
 
 #[cfg(target_os = "macos")]
 pub(crate) use discipline::{
-    Coverage, ENGINEERING_SCHEMA, FAULT_SCHEMA, KINNAIRDY_SECTION, MAP_SCHEMA, ROCK_SCHEMA,
+    Coverage, EARTHQUAKE_SCHEMA, ENGINEERING_SCHEMA, FAULT_SCHEMA, KINNAIRDY_SECTION, MAP_SCHEMA,
+    ROCK_SCHEMA,
 };
 
 use super::{
@@ -174,6 +175,14 @@ pub(crate) const PRODUCTS: &[Product] = &[
         description: "Present-day trace geometry with section IDs, mapping method and certainty, activity-age class and source scale.",
         citation_url: discipline::USGS_FAULTS,
         provider: Provider::Earth(Discipline::Faults),
+    },
+    Product {
+        id: "usgs-earthquakes",
+        name: "USGS · global seismicity (FDSN)",
+        database: "usgs-earthquakes",
+        description: "Catalogued earthquake hypocenters (M >= 3.0) with magnitudes, depths, event IDs and origin metadata.",
+        citation_url: discipline::USGS_QUAKES_DOCS,
+        provider: Provider::Earth(Discipline::Earthquakes),
     },
     Product {
         id: "bgs-rock-specimens",
@@ -863,5 +872,49 @@ mod tests {
         assert_eq!(response.raw(), raw);
         assert_eq!(response.matched, Some(12));
         assert!(Response::parse(spectra, raw.to_vec()).is_err());
+    }
+
+    #[test]
+    fn usgs_earthquakes_fdsn_geojson_builds_verified_atlas_pack() {
+        let quakes = product("usgs-earthquakes").unwrap();
+        let url = quakes.query("26.0,35.5,45.0,42.5", 10, 0).unwrap();
+        assert!(url.contains("minlongitude=26&maxlongitude=45"));
+        assert!(url.contains("minlatitude=35.5&maxlatitude=42.5"));
+        let page2 = quakes.query("26.0,35.5,45.0,42.5", 10, 10).unwrap();
+        assert!(page2.contains("&offset=11"));
+        let raw = br#"{
+          "type":"FeatureCollection",
+          "metadata":{"count":2},
+          "features":[
+            {
+              "type":"Feature",
+              "id":"us6000anatolia1",
+              "geometry":{"type":"Point","coordinates":[37.014,37.226,10.0]},
+              "properties":{"mag":5.4,"magType":"mww","place":"Central Turkiye","time":1735689600000,"url":"https://earthquake.usgs.gov/earthquakes/eventpage/us6000anatolia1"}
+            },
+            {
+              "type":"Feature",
+              "id":"us6000aegean2",
+              "geometry":{"type":"Point","coordinates":[27.142,38.419,12.5]},
+              "properties":{"mag":4.2,"magType":"mb","place":"Izmir region, Turkiye","time":1735686000000}
+            }
+          ]
+        }"#;
+        let response = Response::parse(quakes, raw.to_vec()).unwrap();
+        response.matches_query("26.0,35.5,45.0,42.5", 10).unwrap();
+        assert_eq!(response.matched, Some(2));
+        assert_eq!(response.records().len(), 2);
+        let dir = std::env::temp_dir().join(format!("palikoi-quakes-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let pack = response
+            .to_pack(&dir, "usgs-quakes-test", None, Some(&url))
+            .unwrap();
+        assert_eq!(pack.layers.len(), 1);
+        assert_eq!(
+            pack.layers[0].record_schema.as_deref(),
+            Some(discipline::EARTHQUAKE_SCHEMA)
+        );
+        Pack::open(&dir).unwrap().verify().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

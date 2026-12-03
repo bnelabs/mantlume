@@ -28,6 +28,7 @@ Choose **Collect records from the publisher** to set the record level and covera
 | **PBDB fossil collections** | A 10-occurrence Jurassic Dorset page becomes one point for Ringstead collection `col:1612`. Expand the collection to read each taxon, original formation, age bounds and cited reference. The collection's age ribbon spans the returned occurrence bounds. The source `__` precision code leaves positional accuracy unreported. The API payload declares CC0 and the original references remain attached. [PBDB API](https://doi.org/10.1017/PAB.2015.39) |
 | **BGS onshore borehole index** | The Westminster box includes `TQ27NE59`, which reports a 9 m borehole length and ±10 m positional precision. Keep the British National Grid fields, source precision and missing/confidential codes, plus scan and AGS links where listed. The shared section workflow plots the reported length at each projected position. [BGS index and attribution](https://www.bgs.ac.uk/datasets/boreholes-index/) · [Index depth codes](https://mapapps2.bgs.ac.uk/geoindex_layer_help/Borehole_scans.htm) |
 | **BGS regional engineering bedrock** | The Westminster page includes feature 14, which the 1:1,000,000 survey classifies as `Fine Soil and Coarse Soil 8:1`. Use the generalized polygons for regional context. Site properties require the checked log and local measurements. [BGS engineering geology layer](https://map.bgs.ac.uk/arcgis/rest/services/GeoIndex_Onshore/engineering_geology/MapServer/3) |
+| **USGS global seismicity (FDSN)** | `26.0,35.5,45.0,42.5` covers Türkiye / Anatolia and the Aegean (`M >= 3.0`), retaining event ID, magnitude, magnitude type, depth (km), origin timestamp, and USGS catalog link. Also available directly from **Grab map data for current view…**. [USGS FDSN Event API](https://earthquake.usgs.gov/fdsnws/event/1/) |
 | **USGS Quaternary fault traces** | The Santa Cruz Mountains page includes trace 899 on the San Andreas fault zone, section `d`. It retains the 1:24,000 mapped scale, historic activity class, inferred linework and mapped certainty. These are present-day source traces. [Quaternary faults and archived reports](https://www.usgs.gov/programs/earthquake-hazards/earthquake-geology) |
 | **BGS rock specimens** | Use BRITROCKS sample ID `113799` for Kinnairdy or enter a map box to browse rock samples with image records. Each point retains its registration, original map precision and specimen link. The Kinnairdy source and the linked West Buchan study offer the checked plane- and cross-polarized images of S93839. [BRITROCKS record](https://webapps.bgs.ac.uk/data/britrocks/britrocks.cfc?method=viewSamples&sampleId=113799) · [Image terms](https://www.bgs.ac.uk/information-hub/photos-and-images/) |
 
@@ -37,12 +38,15 @@ The new paginated Earth requests offer 10, 25, 100 or 250 publisher rows. Fossil
 
 ```sh
 palikoi atlas source-query macrostrat-map '36.061,-112.116@large'
+palikoi atlas source-query usgs-earthquakes '26.0,35.5,45.0,42.5' 100
 palikoi atlas source-query pbdb-fossil-collections '-3.1,50.55,-1.7,50.9@Jurassic' 10
 palikoi atlas source-query bgs-boreholes '-0.13,51.50,-0.10,51.52' 10
 palikoi atlas source-report pbdb-fossil-collections dorset.json
 palikoi atlas import-source pbdb-fossil-collections dorset.json dorset-pack dorset --request all 10 0
 palikoi atlas feature dorset-pack pbdb-fossil-collections 1612
 ```
+
+In the macOS app, **Data sources → Grab map data for current view…** and **Data sources → Browse public databases** (including **Türkiye · Earth Sciences Map Viewer** regional presets and **Fetch GeoJSON / OGC API URL into Palikoi…**) pull live map layers directly into Palikoi and auto-save verified packs under `Packs/`.
 
 ### GEOROC petrology
 

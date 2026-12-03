@@ -445,6 +445,17 @@ pub(crate) const DATABASES: &[Database] = &[
         age_table: false,
     },
     Database {
+        id: "usgs-earthquakes",
+        jurisdiction: "Global",
+        name: "USGS · global earthquakes (FDSN)",
+        publisher: "U.S. Geological Survey",
+        coverage: "Global, including Türkiye / Anatolia, Mediterranean and active plate boundaries",
+        records: "Catalogued earthquake hypocenters (M >= 3.0) with magnitude, depth and origin time",
+        metadata: "Event ID, magnitude type, depth in km, locality and contributing seismic network",
+        url: "https://earthquake.usgs.gov/fdsnws/event/1/",
+        age_table: false,
+    },
+    Database {
         id: "macrostrat",
         jurisdiction: "Global",
         name: "Macrostrat · stratigraphy",

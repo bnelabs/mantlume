@@ -361,6 +361,12 @@ fn header(ui: &mut Ui, state: &State, layout: &Layout) {
         x += width;
     }
     ui.button(
+        Rect::new(top.right() - 256., 14., 62., 34.),
+        "AI",
+        Action::AskAssistant,
+        state.assistant_job.is_some() || state.study.advice.is_some(),
+    );
+    ui.button(
         Rect::new(top.right() - 185., 14., 76., 34.),
         "Import",
         Action::Import,

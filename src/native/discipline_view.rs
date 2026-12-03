@@ -12,6 +12,7 @@ pub(super) fn supported(layer: &Layer) -> bool {
                 | public_data::FOSSIL_SCHEMA
                 | subsurface::INDEX_SCHEMA
                 | public_data::FAULT_SCHEMA
+                | public_data::EARTHQUAKE_SCHEMA
                 | public_data::ROCK_SCHEMA
                 | public_data::ENGINEERING_SCHEMA
                 | crate::packs::georoc::SCHEMA
@@ -77,6 +78,14 @@ pub(super) fn summary(attributes: &Value) -> String {
         let age = text(data, "activity_age_class").unwrap_or("Age class unreported");
         let scale = text(data, "source_map_scale").unwrap_or("Survey scale unreported");
         return format!("{section}\n{age} · {scale}");
+    }
+    if let Some(event_id) = text(data, "event_id") {
+        let depth = data.get("depth_km").and_then(Value::number).map_or_else(
+            || "Depth unreported".to_string(),
+            |d| format!("{d:.1} km depth"),
+        );
+        let mag_type = text(data, "magnitude_type").unwrap_or("mag");
+        return format!("{event_id} · {mag_type} · {depth}\nUSGS FDSN earthquake catalog");
     }
     if data.get("britrocks_sample_id").is_some() {
         let precision = text(data, "reported_precision").unwrap_or("Position precision unreported");

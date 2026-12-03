@@ -17,8 +17,13 @@ struct Query {
     offset: usize,
 }
 
+enum Target {
+    Product(Query),
+    GeoJsonUrl { url: String, title: String },
+}
+
 pub(super) struct Pending {
-    query: Query,
+    target: Target,
     url: String,
     receiver: Receiver<Result<Vec<u8>, String>>,
     _session: Session,
@@ -102,6 +107,88 @@ pub(super) fn browse(database: &str, live: bool) {
     });
 }
 
+pub(super) fn fetch_direct(product_id: &str, region: String, limit: usize) {
+    let product = match crate::packs::public_data::product(product_id) {
+        Ok(product) => product,
+        Err(error) => {
+            experiment_notice("Public data request", &error);
+            return;
+        }
+    };
+    fetch(Query {
+        product,
+        region,
+        limit: limit.clamp(1, 250),
+        offset: 0,
+    });
+}
+
+pub(super) fn fetch_geojson_url() {
+    let Some(url) = text_input(
+        "Fetch GeoJSON URL into Palikoi",
+        "Enter an https:// URL returning GeoJSON (OGC API Features, ArcGIS f=geojson, or raw FeatureCollection).",
+        "https://",
+    ) else {
+        return;
+    };
+    let url = url.trim().to_owned();
+    if !url.starts_with("https://") || url.len() <= 10 || url.chars().any(char::is_whitespace) {
+        experiment_notice("Fetch GeoJSON URL", "Enter a valid https:// URL.");
+        return;
+    }
+    let Some(title) = text_input(
+        "Layer name",
+        "Enter a display title for this imported atlas layer.",
+        "Imported map layer",
+    ) else {
+        return;
+    };
+    let title = if title.trim().is_empty() {
+        "Imported map layer".to_owned()
+    } else {
+        title.trim().to_owned()
+    };
+    start_url_fetch(url, title);
+}
+
+fn start_url_fetch(url: String, title: String) {
+    if with_state(|state| state.publisher_request.is_some()) {
+        experiment_notice(
+            "Publisher request",
+            "A public data request is already in progress.",
+        );
+        return;
+    }
+    let _pool = Pool::new();
+    let (sender, receiver) = mpsc::channel();
+    let session = Session::new(1, 15.0, 45.0);
+    if !session.fetch(
+        &url,
+        Some("application/geo+json, application/json"),
+        15.0,
+        MAX_RESPONSE_BYTES as usize,
+        move |result| {
+            let _ = sender.send(result);
+        },
+    ) {
+        experiment_notice("Fetch GeoJSON URL", "Could not start the HTTPS request.");
+        return;
+    }
+    let display = title.clone();
+    with_state(|state| {
+        state.publisher_request = Some(Pending {
+            target: Target::GeoJsonUrl {
+                url: url.clone(),
+                title,
+            },
+            url,
+            receiver,
+            _session: session,
+        });
+        state.status = format!("Fetching {display}…");
+    });
+}
+
 fn fetch(query: Query) {
     if with_state(|state| state.publisher_request.is_some()) {
         experiment_notice(
@@ -138,12 +225,12 @@ fn fetch(query: Query) {
     let name = query.product.name;
     with_state(|state| {
         state.publisher_request = Some(Pending {
-            query,
+            target: Target::Product(query),
             url,
             receiver,
             _session: session,
         });
-        state.status = format!("Requesting {name}…");
+        state.status = format!("Fetching {name}…");
     });
 }
 
@@ -175,19 +262,89 @@ pub(super) fn poll() -> bool {
     let Some((pending, result)) = ready else {
         return false;
     };
-    let query = pending.query;
-    match result.and_then(|raw| {
-        let response = Response::parse(query.product, raw)?;
-        response.matches_query(&query.region, query.limit)?;
-        Ok(response)
-    }) {
-        Ok(response) => review(&response, Some((&pending.url, &query))),
-        Err(error) => experiment_notice(query.product.name, &error),
+    match pending.target {
+        Target::Product(query) => {
+            match result.and_then(|raw| {
+                let response = Response::parse(query.product, raw)?;
+                response.matches_query(&query.region, query.limit)?;
+                Ok(response)
+            }) {
+                Ok(response) => review(&response, Some((&pending.url, &query))),
+                Err(error) => experiment_notice(query.product.name, &error),
+            }
+        }
+        Target::GeoJsonUrl { url, title } => match result {
+            Ok(raw) => import_downloaded_geojson(&url, &title, &raw),
+            Err(error) => experiment_notice(&title, &error),
+        },
     }
     true
 }
 
+fn import_downloaded_geojson(url: &str, title: &str, raw: &[u8]) {
+    let digest = crate::packs::sha256_hex(raw);
+    let slug: String = title
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let slug = slug.trim_matches('-');
+    let id = format!(
+        "url-{}-{}",
+        if slug.is_empty() { "layer" } else { slug },
+        &digest[..12]
+    );
+    let Some(destination) = auto_pack_path(&id) else {
+        experiment_notice(title, "Unable to locate the local Palikoi Packs folder.");
+        return;
+    };
+    let scratch = std::env::temp_dir().join(format!(
+        "palikoi-url-{}-{}.geojson",
+        std::process::id(),
+        &digest[..8]
+    ));
+    if let Err(error) = std::fs::write(&scratch, raw) {
+        experiment_notice(title, &error.to_string());
+        return;
+    }
+    let created = crate::ingest::formats::create("geojson", &scratch, &destination);
+    let _ = std::fs::remove_file(&scratch);
+    match created.and_then(|_| crate::packs::Pack::open(&destination)) {
+        Ok(pack) => {
+            let first = pack.layers.first().and_then(|layer| match layer.dataset() {
+                Ok(crate::packs::Dataset::Vector(vector)) => vector
+                    .features
+                    .iter()
+                    .find_map(|feature| vector.coordinates(feature.parts.first()?).next()),
+                _ => None,
+            });
+            if let Err(error) = install_atlas_pack(pack, None) {
+                experiment_notice(title, &error);
+                return;
+            }
+            if let Some((lon, lat)) = first {
+                with_state(|state| {
+                    state.set_plate_view(false);
+                    state.center_imagery_site(lat, lon, 30.0);
+                    state.selection = Selection::Point(lat, lon);
+                    state.status = format!("Grabbed {title} from {url}");
+                });
+            }
+        }
+        Err(error) => {
+            let _ = std::fs::remove_dir_all(&destination);
+            experiment_notice(title, &error);
+        }
+    }
+}
+
 enum ResponseAction {
+    AutoPack,
     Select,
     Pack,
     Raw,
@@ -201,9 +358,13 @@ fn review(response: &Response, query: Option<(&str, &Query)>) {
         if response.product.is_atlas_layer() {
             actions.insert(
                 0,
+                ("Choose folder & save as atlas layer…", ResponseAction::Pack),
+            );
+            actions.insert(
+                0,
                 (
-                    "Add all returned records as an atlas layer…",
-                    ResponseAction::Pack,
+                    "Add straight to Atlas (auto-save)",
+                    ResponseAction::AutoPack,
                 ),
             );
         }
@@ -241,6 +402,10 @@ fn review(response: &Response, query: Option<(&str, &Query)>) {
         .collect::<Vec<_>>();
     while let Some(index) = choose(response.product.name, &message, &names) {
         match &actions[index].1 {
+            ResponseAction::AutoPack => {
+                save_pack_auto(response, query, None);
+                return;
+            }
             ResponseAction::Pack => {
                 save_pack(response, query, None);
                 return;
@@ -364,6 +529,37 @@ fn browse_records(response: &Response, query: Option<(&str, &Query)>) {
     }
 }
 
+fn auto_pack_path(id: &str) -> Option<std::path::PathBuf> {
+    let base = crate::packs::configuration_directory()?.join("Packs");
+    std::fs::create_dir_all(&base).ok()?;
+    let candidate = base.join(id);
+    if !candidate.exists() {
+        return Some(candidate);
+    }
+    for n in 2..1000 {
+        let next = base.join(format!("{id}-{n}"));
+        if !next.exists() {
+            return Some(next);
+        }
+    }
+    None
+}
+
+fn save_pack_auto(response: &Response, query: Option<(&str, &Query)>, index: Option<usize>) {
+    let suffix = index.map_or_else(String::new, |i| format!("-record-{}", i + 1));
+    let id = format!(
+        "{}-{}{}",
+        response.product.id,
+        &response.digest[..12],
+        suffix
+    );
+    let Some(path) = auto_pack_path(&id) else {
+        save_pack(response, query, index);
+        return;
+    };
+    write_and_install_pack(response, query, index, &id, &path);
+}
+
 fn save_pack(response: &Response, query: Option<(&str, &Query)>, index: Option<usize>) {
     let suffix = index.map_or_else(String::new, |i| format!("-record-{}", i + 1));
     let id = format!(
@@ -375,7 +571,17 @@ fn save_pack(response: &Response, query: Option<(&str, &Query)>, index: Option<u
     let Some(path) = save_path("Save a new offline atlas layer", &id) else {
         return;
     };
-    match response.to_pack(&path, &id, index, query.map(|(url, _)| url)) {
+    write_and_install_pack(response, query, index, &id, &path);
+}
+
+fn write_and_install_pack(
+    response: &Response,
+    query: Option<(&str, &Query)>,
+    index: Option<usize>,
+    id: &str,
+    path: &std::path::Path,
+) {
+    match response.to_pack(path, id, index, query.map(|(url, _)| url)) {
         Ok(pack) => {
             if let Err(error) = install_atlas_pack(pack, None) {
                 experiment_notice("Open publisher data", &error);
@@ -389,6 +595,7 @@ fn save_pack(response: &Response, query: Option<(&str, &Query)>, index: Option<u
                     let zoom = match response.product.id {
                         "bgs-boreholes" => 1700.0,
                         "bgs-rock-specimens" => 350.0,
+                        "usgs-earthquakes" => 18.0,
                         _ if index.is_some() || response.product.coverage().is_some() => 62.0,
                         _ => 8.0,
                     };

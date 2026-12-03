@@ -18,7 +18,7 @@ pub(in crate::native) struct Form {
     question: Obj,
     endpoint: Obj,
     model: Obj,
-    key_env: Obj,
+    api_key: Obj,
     minimize: Obj,
     preview: Obj,
     status: Obj,
@@ -32,62 +32,72 @@ struct Preset {
     name: &'static str,
     id: &'static str,
     endpoint: &'static str,
+    default_model: &'static str,
     key_env: Option<&'static str>,
 }
 
 const PROFILES: &[Preset] = &[
     Preset {
-        name: "Local loopback",
-        id: "Local",
-        endpoint: "",
-        key_env: None,
-    },
-    Preset {
-        name: "Ollama",
-        id: "Ollama",
-        endpoint: "http://127.0.0.1:11434/v1",
-        key_env: None,
-    },
-    Preset {
-        name: "LM Studio",
-        id: "LMStudio",
-        endpoint: "http://127.0.0.1:1234/v1",
-        key_env: None,
-    },
-    Preset {
-        name: "llama.cpp",
-        id: "LlamaCpp",
-        endpoint: "http://127.0.0.1:8080/v1",
-        key_env: None,
-    },
-    Preset {
-        name: "vLLM",
-        id: "VLLM",
-        endpoint: "http://127.0.0.1:8000/v1",
-        key_env: None,
-    },
-    Preset {
-        name: "OpenAI HTTPS",
+        name: "OpenAI (HTTPS)",
         id: "OpenAI",
         endpoint: "https://api.openai.com/v1",
+        default_model: "gpt-4.1-mini",
         key_env: Some("OPENAI_API_KEY"),
     },
     Preset {
-        name: "Claude compatibility HTTPS",
+        name: "Anthropic Claude (HTTPS)",
         id: "Claude",
-        endpoint: "https://api.anthropic.com/v1",
+        endpoint: "https://api.anthropic.com/v1/messages",
+        default_model: "claude-sonnet-4-20250514",
         key_env: Some("ANTHROPIC_API_KEY"),
     },
     Preset {
-        name: "Gemini compatibility HTTPS",
+        name: "Google Gemini (HTTPS)",
         id: "Gemini",
         endpoint: "https://generativelanguage.googleapis.com/v1beta/openai",
+        default_model: "gemini-2.5-flash",
         key_env: Some("GEMINI_API_KEY"),
     },
     Preset {
-        name: "Custom compatible HTTPS",
+        name: "Ollama (Local)",
+        id: "Ollama",
+        endpoint: "http://127.0.0.1:11434/v1",
+        default_model: "llama3.1",
+        key_env: None,
+    },
+    Preset {
+        name: "LM Studio (Local)",
+        id: "LMStudio",
+        endpoint: "http://127.0.0.1:1234/v1",
+        default_model: "local-model",
+        key_env: None,
+    },
+    Preset {
+        name: "OpenRouter (HTTPS)",
+        id: "OpenRouter",
+        endpoint: "https://openrouter.ai/api/v1",
+        default_model: "anthropic/claude-sonnet-4",
+        key_env: Some("OPENROUTER_API_KEY"),
+    },
+    Preset {
+        name: "llama.cpp (Local)",
+        id: "LlamaCpp",
+        endpoint: "http://127.0.0.1:8080/v1",
+        default_model: "local-model",
+        key_env: None,
+    },
+    Preset {
+        name: "vLLM (Local)",
+        id: "VLLM",
+        endpoint: "http://127.0.0.1:8000/v1",
+        default_model: "local-model",
+        key_env: None,
+    },
+    Preset {
+        name: "Custom OpenAI-compatible",
         id: "Remote",
         endpoint: "",
+        default_model: "",
         key_env: Some(""),
     },
 ];
@@ -161,12 +171,8 @@ fn load(profile: &Preset, item: &str, fallback: &str) -> String {
     }
 }
 
-fn save(preset: &Preset, profile: &Profile) {
-    for (name, value) in [
-        ("Endpoint", profile.endpoint.as_str()),
-        ("Model", profile.model.as_str()),
-        ("KeyEnv", profile.key_env.as_deref().unwrap_or("")),
-    ] {
+fn save(preset: &Preset, endpoint: &str, model: &str) {
+    for (name, value) in [("Endpoint", endpoint), ("Model", model)] {
         unsafe {
             let defaults = send!(class(c"NSUserDefaults"), "standardUserDefaults" => Obj);
             send!(defaults, "setObject:forKey:" => (), string(value) => Obj,
@@ -176,23 +182,85 @@ fn save(preset: &Preset, profile: &Profile) {
 }
 
 extern "C" fn choose_provider(_: Obj, _: Sel, _: Obj) {
-    let Some((provider, endpoint, model, key_env)) =
-        controls(|form| (form.provider, form.endpoint, form.model, form.key_env))
+    let Some((provider, endpoint, model, api_key)) =
+        controls(|form| (form.provider, form.endpoint, form.model, form.api_key))
     else {
         return;
     };
     let selected = preset(provider);
-    let remote = selected.key_env.is_some();
     set(endpoint, &load(selected, "Endpoint", selected.endpoint));
-    set(model, &load(selected, "Model", ""));
-    set(
-        key_env,
-        &load(selected, "KeyEnv", selected.key_env.unwrap_or("")),
-    );
-    unsafe {
-        send!(key_env, "setEnabled:" => (), remote => bool);
+    set(model, &load(selected, "Model", selected.default_model));
+    if super::has_saved_key(selected.id) {
+        set(
+            api_key,
+            &super::load_api_key(selected.id, selected.key_env).unwrap_or_default(),
+        );
+    } else {
+        set(api_key, "");
     }
-    clear("Prepare the exact request to review the data and destination.");
+    let placeholder = match selected.key_env {
+        Some(env) if !env.is_empty() && std::env::var_os(env).is_some() => {
+            format!("Using {env} from environment (or paste key)")
+        }
+        Some(env) if !env.is_empty() => format!("Paste API key (or set {env})"),
+        _ => "Optional API key (not needed for local loopback)".into(),
+    };
+    unsafe {
+        send!(api_key, "setPlaceholderString:" => (), string(&placeholder) => Obj);
+    }
+    clear("Prepare the exact request to review what will be sent, or copy MCP config.");
+}
+
+extern "C" fn clear_key(_: Obj, _: Sel, _: Obj) {
+    let Some((provider, api_key)) = controls(|form| (form.provider, form.api_key)) else {
+        return;
+    };
+    let selected = preset(provider);
+    set(api_key, "");
+    match super::save_api_key(selected.id, "") {
+        Ok(()) => clear(&format!("Cleared saved API key for {}.", selected.name)),
+        Err(error) => clear(&error),
+    }
+}
+
+extern "C" fn copy_mcp(_: Obj, _: Sel, _: Obj) {
+    let exe = std::env::current_exe().ok().map_or_else(
+        || "palikoi".to_owned(),
+        |p| p.to_string_lossy().into_owned(),
+    );
+    let config = crate::json::Value::object([(
+        "mcpServers",
+        crate::json::Value::object([(
+            "palikoi",
+            crate::json::Value::object([
+                ("command", exe.into()),
+                ("args", crate::json::Value::Array(vec!["mcp".into()])),
+            ]),
+        )]),
+    )])
+    .encode_pretty();
+    unsafe {
+        let pasteboard = send!(class(c"NSPasteboard"), "generalPasteboard" => Obj);
+        send!(pasteboard, "clearContents" => isize);
+        send!(
+            pasteboard,
+            "setString:forType:" => bool,
+            string(&config) => Obj,
+            string("public.utf8-plain-text") => Obj
+        );
+    }
+    let message = format!(
+        "Copied MCP config to clipboard.\nPaste into Claude Desktop, Cursor, Codex, or Antigravity MCP settings:\n\n{config}"
+    );
+    if let Some((status, preview, send_button)) =
+        controls(|form| (form.status, form.preview, form.send_button))
+    {
+        set(status, "Copied Palikoi MCP configuration to clipboard.");
+        set_preview(preview, &message);
+        unsafe {
+            send!(send_button, "setEnabled:" => (), false => bool);
+        }
+    }
 }
 
 extern "C" fn invalidate(_: Obj, _: Sel, _: Obj) {
@@ -200,13 +268,13 @@ extern "C" fn invalidate(_: Obj, _: Sel, _: Obj) {
 }
 
 extern "C" fn compose(_: Obj, _: Sel, _: Obj) {
-    let Some((provider, endpoint, model, key_env, question, minimize, attachment)) =
+    let Some((provider, endpoint, model, api_key, question, minimize, attachment)) =
         controls(|form| {
             (
                 form.provider,
                 form.endpoint,
                 form.model,
-                form.key_env,
+                form.api_key,
                 form.question,
                 form.minimize,
                 form.attachment.clone(),
@@ -216,10 +284,20 @@ extern "C" fn compose(_: Obj, _: Sel, _: Obj) {
         return;
     };
     let selected = preset(provider);
+    let entered_key = value(api_key);
+    let resolved_key = if !entered_key.is_empty() {
+        if let Err(error) = super::save_api_key(selected.id, &entered_key) {
+            clear(&error);
+            return;
+        }
+        Some(entered_key)
+    } else {
+        super::load_api_key(selected.id, selected.key_env)
+    };
     let profile = Profile {
         endpoint: value(endpoint),
         model: value(model),
-        key_env: selected.key_env.map(|_| value(key_env)),
+        api_key: resolved_key,
     };
     let minimize = unsafe { send!(minimize, "state" => isize) == 1 };
     match super::prepare(profile, value(question), minimize, attachment) {
@@ -233,7 +311,7 @@ extern "C" fn compose(_: Obj, _: Sel, _: Obj) {
             let body = study::text(&pending.preview, "payload").unwrap_or("");
             let title = format!("{bytes} UTF-8 bytes · {}", pending.profile.model);
             let review = format!("{destination}\n\n{body}");
-            save(selected, &pending.profile);
+            save(selected, &pending.profile.endpoint, &pending.profile.model);
             let handles = APP.with(|app| {
                 let mut forms = app.assistant_form.borrow_mut();
                 let form = forms.as_mut()?;
@@ -367,6 +445,27 @@ unsafe fn input(content: Obj, target: Obj, name: &str, placeholder: &str, y: f64
     }
 }
 
+unsafe fn secure_input(
+    content: Obj,
+    target: Obj,
+    name: &str,
+    placeholder: &str,
+    y: f64,
+    width: f64,
+) -> Obj {
+    unsafe {
+        label(content, name, 22., y + 1., 138.);
+        let field = send!(allocation(class(c"NSSecureTextField")), "initWithFrame:" => Obj,
+            Rect::new(164., y, width, 24.) => Rect);
+        send!(field, "setAccessibilityLabel:" => (), string(name) => Obj);
+        send!(field, "setPlaceholderString:" => (), string(placeholder) => Obj);
+        send!(field, "setDelegate:" => (), target => Obj);
+        send!(content, "addSubview:" => (), field => Obj);
+        release(field);
+        field
+    }
+}
+
 pub(super) fn open() {
     if controls(|_| ()).is_none() {
         let target_class = register(
@@ -378,6 +477,8 @@ pub(super) fn open() {
                     choose_provider as *const (),
                     c"v@:@",
                 ),
+                (selector("clearApiKey:\0"), clear_key as *const (), c"v@:@"),
+                (selector("copyMcpConfig:\0"), copy_mcp as *const (), c"v@:@"),
                 (
                     selector("controlTextDidChange:\0"),
                     invalidate as *const (),
@@ -409,7 +510,7 @@ pub(super) fn open() {
         let form = unsafe {
             let window = send!(allocation(class(c"NSPanel")), "initWithContentRect:styleMask:backing:defer:" => Obj,
                 Rect::new(0., 0., 698., 530.) => Rect, 3_usize => usize, 2_usize => usize, false => bool);
-            send!(window, "setTitle:" => (), string("Research assistant") => Obj);
+            send!(window, "setTitle:" => (), string("AI assistant & provider setup") => Obj);
             send!(window, "setReleasedWhenClosed:" => (), false => bool);
             let content = send!(window, "contentView" => Obj);
             let target = send!(allocation(target_class), "init" => Obj);
@@ -428,7 +529,7 @@ pub(super) fn open() {
                 content,
                 target,
                 "API root",
-                "http://127.0.0.1:11434/v1",
+                "https://api.openai.com/v1 or http://127.0.0.1:11434/v1",
                 448.,
             );
             let model = input(
@@ -438,18 +539,22 @@ pub(super) fn open() {
                 "Model served by this provider",
                 415.,
             );
-            let key_env = input(
+            let api_key = secure_input(
                 content,
                 target,
-                "API key variable",
-                "Environment variable name",
+                "API key",
+                "Paste API key (saved locally with 0600 permissions)",
                 382.,
+                408.,
             );
+            let clear_key_button = send!(class(c"NSButton"), "buttonWithTitle:target:action:" => Obj,
+                string("Clear key") => Obj, target => Obj, selector("clearApiKey:\0") => Sel);
+            add(content, clear_key_button, Rect::new(577., 380., 99., 27.));
             let question = input(
                 content,
                 target,
                 "Question",
-                "Ask about observations or a model result",
+                "Ask about geology, seismicity, observations, or a model result",
                 349.,
             );
             let minimize = send!(class(c"NSButton"), "checkboxWithTitle:target:action:" => Obj,
@@ -477,18 +582,21 @@ pub(super) fn open() {
             send!(content, "addSubview:" => (), scroll => Obj);
             release(preview);
             release(scroll);
+            let mcp_button = send!(class(c"NSButton"), "buttonWithTitle:target:action:" => Obj,
+                string("Copy MCP config") => Obj, target => Obj, selector("copyMcpConfig:\0") => Sel);
+            add(content, mcp_button, Rect::new(18., 19., 140., 33.));
+            let read = send!(class(c"NSButton"), "buttonWithTitle:target:action:" => Obj,
+                string("Review reply…") => Obj, target => Obj, selector("reviewReply:\0") => Sel);
+            add(content, read, Rect::new(166., 19., 145., 33.));
             let prepare = send!(class(c"NSButton"), "buttonWithTitle:target:action:" => Obj,
                 string("Prepare request") => Obj, target => Obj, selector("composeRequest:\0") => Sel);
             add(content, prepare, Rect::new(324., 19., 155., 33.));
-            let read = send!(class(c"NSButton"), "buttonWithTitle:target:action:" => Obj,
-                string("Review reply and actions…") => Obj, target => Obj, selector("reviewReply:\0") => Sel);
-            add(content, read, Rect::new(18., 19., 212., 33.));
             let send_button = send!(class(c"NSButton"), "buttonWithTitle:target:action:" => Obj,
                 string("Send reviewed request") => Obj, target => Obj, selector("sendStudiedRequest:\0") => Sel);
             add(content, send_button, Rect::new(486., 19., 190., 33.));
             set(
                 question,
-                "Explain the modeled assemblage and any discrepancies.",
+                "Explain the geology, observations, or modeled assemblage in this view.",
             );
             Form {
                 window,
@@ -497,7 +605,7 @@ pub(super) fn open() {
                 question,
                 endpoint,
                 model,
-                key_env,
+                api_key,
                 minimize,
                 preview,
                 status,

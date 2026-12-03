@@ -31,6 +31,8 @@ impl Drop for Panel {
 
 fn commands(state: &State) -> Vec<(String, Action)> {
     let mut results = [
+        ("AI assistant & provider setup", Action::AskAssistant),
+        ("Grab map data for current view", Action::GrabCurrentView),
         ("Study workspace", Action::StudyWorkspace),
         ("Import data or open study", Action::Import),
         ("Preview a dataset or mapping recipe", Action::IngestPreview),

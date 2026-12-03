@@ -184,6 +184,10 @@ extern "C" fn keyboard(view: Obj, _: Sel, event: Obj) {
         perform(view, Action::CommandPalette);
         return;
     }
+    if key.eq_ignore_ascii_case("a") && modifiers & (1 << 20) != 0 && modifiers & (1 << 17) != 0 {
+        perform(view, Action::AskAssistant);
+        return;
+    }
     if study_accessibility::keyboard(view, event, &key) {
         return;
     }
@@ -230,6 +234,12 @@ pub(super) fn perform(view: Obj, action: Action) {
         Action::StructuralView => super::structural_view::open_reference(),
         Action::IngestPreview => super::ingest_view::open(),
         Action::OfflineLayers => data_sources(),
+        Action::GrabCurrentView => super::source_browser::grab_current_view(),
+        Action::AskAssistant => {
+            if let Err(error) = study_assistant::ask() {
+                experiment_notice("AI assistant", &error);
+            }
+        }
         Action::PlateAge => choose_plate_age(),
         Action::PlateSource => choose_plate_model(),
         Action::PlateDataset => plate_dataset(),

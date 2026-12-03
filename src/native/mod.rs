@@ -139,6 +139,8 @@ enum Action {
     AuditData,
     StructuralView,
     OfflineLayers,
+    GrabCurrentView,
+    AskAssistant,
     OnlineImagery,
     Aster,
     PackRecords(f64, f64),
