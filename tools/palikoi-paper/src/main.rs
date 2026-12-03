@@ -70,6 +70,8 @@ impl<'a> Evidence<'a> {
             struct Analysis<'a> {
                 #[serde(borrow)]
                 analysis: &'a RawValue,
+                #[serde(borrow, default)]
+                geological_history: Option<&'a RawValue>,
             }
             let input: Analysis = serde_json::from_slice(bytes)?;
             let primary_bytes = input.analysis.get();
@@ -77,6 +79,11 @@ impl<'a> Evidence<'a> {
                 return Err("The analysis differs from its original evidence digest.".into());
             }
             text(&json, "/analysis/format")?;
+            if let Some(history) = input.geological_history
+                && text(&json, "/geological_history_sha256")? != digest(history.get().as_bytes())
+            {
+                return Err("The geological history differs from its evidence digest.".into());
+            }
             for figure in array(&json, "/figures")? {
                 if text(figure, "/svg_sha256")? != digest(text(figure, "/svg")?.as_bytes()) {
                     return Err("A diagnostic SVG differs from its evidence digest.".into());

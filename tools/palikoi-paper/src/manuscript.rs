@@ -126,19 +126,56 @@ fn assemble(
             .blocks
             .iter()
             .filter(|block| block.enabled && block.kind != "custom_table")
-            .map(|block| block.text.as_str()),
+            .map(|block| block.text.as_str())
+            .chain(layout.highlights.iter().map(String::as_str))
+            .chain(std::iter::once(layout.plain_language_summary.as_str())),
         layout.citation_style,
     )?;
     let mut result = vec![Element::Prose(Role::Title, vec![Run::plain(&layout.title)])];
-    for name in [&layout.author, &layout.affiliation] {
-        if !name.trim().is_empty() {
-            result.push(Element::Prose(Role::Byline, vec![Run::plain(name)]));
+    if layout.authors.is_empty() {
+        for name in [&layout.author, &layout.affiliation] {
+            if !name.trim().is_empty() {
+                result.push(Element::Prose(Role::Byline, vec![Run::plain(name)]));
+            }
+        }
+    } else {
+        for author in &layout.authors {
+            let mut runs = vec![Run::plain(&author.name)];
+            if !author.affiliations.is_empty() {
+                runs.push(Run::plain(format!(", {}", author.affiliations.join(" · "))));
+            }
+            if let Some(id) = &author.orcid {
+                runs.push(Run::plain(" "));
+                runs.push(Run::link(id, id));
+            }
+            result.push(Element::Prose(Role::Byline, runs));
         }
     }
     if !layout.keywords.trim().is_empty() {
         result.push(Element::Prose(
             Role::Byline,
             vec![Run::plain(format!("Keywords  {}", layout.keywords))],
+        ));
+    }
+    if !layout.highlights.is_empty() {
+        result.push(Element::Prose(
+            Role::Heading,
+            vec![Run::plain("Highlights")],
+        ));
+        for highlight in &layout.highlights {
+            let mut runs = vec![Run::plain("• ")];
+            runs.extend(citations.inlines(highlight)?);
+            result.push(Element::Prose(Role::Text, runs));
+        }
+    }
+    if !layout.plain_language_summary.trim().is_empty() {
+        result.push(Element::Prose(
+            Role::Heading,
+            vec![Run::plain("Plain-language summary")],
+        ));
+        result.push(Element::Prose(
+            Role::Text,
+            citations.inlines(&layout.plain_language_summary)?,
         ));
     }
     let mut fig_no = 0usize;
@@ -304,6 +341,30 @@ fn assemble(
             _ => unreachable!("layout was validated"),
         }
     }
+    if layout
+        .authors
+        .iter()
+        .any(|author| !author.credit_roles.is_empty())
+    {
+        result.push(Element::Prose(
+            Role::Heading,
+            vec![Run::plain("CRediT author contributions")],
+        ));
+        for author in layout
+            .authors
+            .iter()
+            .filter(|author| !author.credit_roles.is_empty())
+        {
+            result.push(Element::Prose(
+                Role::Text,
+                vec![Run::plain(format!(
+                    "{} · {}",
+                    author.name,
+                    author.credit_roles.join(", ")
+                ))],
+            ));
+        }
+    }
     let references = citations.bibliography();
     if !references.is_empty() {
         result.push(Element::Prose(
@@ -464,6 +525,7 @@ fn tex_symbols(input: &str) -> String {
         let replacement = match ch {
             '–' => "--",
             '—' => "---",
+            '•' => r"\textbullet{}",
             '‘' => r"\textquoteleft{}",
             '’' => r"\textquoteright{}",
             '“' => r"\textquotedblleft{}",

@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::fmt::Write as _;
 
 pub(super) const TITLE: &str = "Geological section";
-pub(super) const CAPTION: &str = "The profile uses the pinned terrain grid. Contact bars bracket changes between sampled survey units. Mapped fault crossings are surface picks. Dashed traces use the supplied apparent dip and maximum depth. When archived core runs are available, the lower panel shows up to six nearest projected holes on their reported local depths. Fill intensity represents whole-run recovery and short horizontal marks show published boundary picks.";
+pub(super) const CAPTION: &str = "The profile uses the pinned terrain grid. Contact bars bracket changes between sampled survey units. Mapped fault crossings are surface picks. Dashed traces use the supplied apparent dip and maximum depth. Color fills show interpreted units where provided. Core-run fill intensity represents recovery. Registered gravity, thermal flux and projected reaction crossings share the transect's distance and recorded datum.";
 
 const LEFT: f64 = 105.0;
 const RIGHT: f64 = 854.0;
@@ -20,10 +20,21 @@ const PROJECTION: &str = "#d55e00";
 const CORE: &str = "#00775e";
 
 pub(super) fn available(evidence: &Value) -> bool {
-    evidence["analysis"]["format"] == "crustal-cross-section-2d/v1"
-        && evidence["analysis"]["result"]["surface"]
-            .as_array()
-            .is_some_and(|rows| rows.iter().any(|row| row["elevation_m"].as_f64().is_some()))
+    let (section, _) = selected(evidence);
+    section["surface"]
+        .as_array()
+        .is_some_and(|rows| rows.iter().any(|row| row["elevation_m"].as_f64().is_some()))
+}
+
+fn selected(evidence: &Value) -> (&Value, &Value) {
+    let result = &evidence["analysis"]["result"];
+    if evidence["analysis"]["format"] == "palikoi-geological-section-assembly/1" {
+        (&result["section"], result)
+    } else if evidence["analysis"]["format"] == "crustal-cross-section-2d/v1" {
+        (result, &Value::Null)
+    } else {
+        (&Value::Null, &Value::Null)
+    }
 }
 
 struct Projection {
@@ -51,7 +62,7 @@ fn rows<'a>(value: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
 }
 
 pub(super) fn render(evidence: &Value) -> Result<String> {
-    let result = &evidence["analysis"]["result"];
+    let (result, assembly) = selected(evidence);
     let distance = number(result, "/total_length_m")?;
     if distance <= 0.0 {
         return Err("The section requires a positive transect length.".into());
@@ -75,10 +86,45 @@ pub(super) fn render(evidence: &Value) -> Result<String> {
         })
         .collect::<Result<Vec<_>>>()?;
     let offsets: Vec<_> = offsets.into_iter().flatten().collect();
+    let units = &result["interpreted_lithology"];
+    let thermal = &assembly["thermal"];
+    let gravity = &assembly["gravity"];
+    let geotherm_top = thermal["grid_top_depth_below_section_datum_m"]
+        .as_f64()
+        .unwrap_or(0.0);
+    let isotherms: Vec<_> = rows(thermal, "isotherms")
+        .flat_map(|isotherm| {
+            rows(isotherm, "column_crossings").filter_map(|p| {
+                Some((
+                    p["distance_m"].as_f64()?,
+                    -geotherm_top - p["depth_m"].as_f64()?,
+                    isotherm["temperature_c"].as_f64()?,
+                ))
+            })
+        })
+        .collect();
+    let isograds: Vec<_> = rows(thermal, "projected_isograds")
+        .flat_map(|isograd| {
+            rows(isograd, "column_crossings").filter_map(|p| {
+                Some((
+                    p["distance_m"].as_f64()?,
+                    -p["depth_below_section_datum_m"].as_f64()?,
+                    isograd["criterion"]["id"].as_str()?,
+                ))
+            })
+        })
+        .collect();
     let (low, high) = samples
         .iter()
         .filter_map(|row| row.1)
         .chain(offsets.iter().map(|row| row.elevation - row.depth))
+        .chain(
+            rows(units, "units")
+                .flat_map(|unit| rows(unit, "vertices"))
+                .filter_map(|p| p[1].as_f64().map(|v| -v)),
+        )
+        .chain(isotherms.iter().map(|p| p.1))
+        .chain(isograds.iter().map(|p| p.1))
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), value| {
             (lo.min(value), hi.max(value))
         });
@@ -101,7 +147,10 @@ pub(super) fn render(evidence: &Value) -> Result<String> {
         let along = |row: &Value| row["distance_m"].as_f64().unwrap_or_default();
         along(a).total_cmp(&along(b))
     });
-    let height = if holes.is_empty() { 341 } else { 632 };
+    let base_height = if holes.is_empty() { 341 } else { 632 };
+    let height = base_height
+        + if gravity.is_null() { 0 } else { 153 }
+        + if thermal.is_null() { 0 } else { 153 };
     let mut svg = SvgWriter::new();
     svg.root()
         .attr("viewBox", format!("0 0 900 {height}"))
@@ -164,12 +213,14 @@ pub(super) fn render(evidence: &Value) -> Result<String> {
             rows(result, "mapped_fault_crossings").next().is_some(),
         ),
         ("Specified dip", PROJECTION, !offsets.is_empty()),
+        ("Isotherm", "#4079bb", !isotherms.is_empty()),
+        ("Isograd", "#972451", !isograds.is_empty()),
     ]
     .into_iter()
     .filter(|entry| entry.2)
     .enumerate()
     {
-        let key_x = LEFT + index as f64 * 174.0;
+        let key_x = LEFT + index as f64 * 122.0;
         line(&mut svg, (key_x, 75.0), (key_x + 20.0, 75.0), color, 3.0);
         label(&mut svg, key_x + 26.0, 79.0, name, 13, "start");
     }
@@ -199,6 +250,30 @@ pub(super) fn render(evidence: &Value) -> Result<String> {
     svg.tag("g")
         .attr("clip-path", "url(#profile-extent)")
         .open();
+    for (index, unit) in rows(units, "units").enumerate() {
+        let mut points = String::new();
+        for vertex in rows(unit, "vertices") {
+            write!(
+                points,
+                "{:.2},{:.2} ",
+                x(number(vertex, "/0")?),
+                y(-number(vertex, "/1")?)
+            )?;
+        }
+        svg.tag("polygon")
+            .attr("points", points)
+            .attr("fill", super::COLORS[index % super::COLORS.len()])
+            .attr("fill-opacity", 0.26)
+            .attr("stroke", "#566675")
+            .attr("stroke-width", 0.7)
+            .open();
+        svg.tag("title").text(&format!(
+            "{} · {}",
+            text(unit, "/id")?,
+            text(unit, "/lithology")?
+        ));
+        svg.close();
+    }
     let mut profile = String::new();
     let mut stroke = 'M';
     for &(along, elevation) in &samples {
@@ -248,6 +323,26 @@ pub(super) fn render(evidence: &Value) -> Result<String> {
             .attr("stroke-dasharray", "5 4")
             .empty();
     }
+    for (along, elevation, temperature) in isotherms {
+        svg.tag("circle")
+            .attr("cx", x(along))
+            .attr("cy", y(elevation))
+            .attr("r", 2.1)
+            .attr("fill", "#4079bb")
+            .open();
+        svg.tag("title").text(&format!("{temperature} °C"));
+        svg.close();
+    }
+    for (along, elevation, id) in isograds {
+        svg.tag("circle")
+            .attr("cx", x(along))
+            .attr("cy", y(elevation))
+            .attr("r", 2.7)
+            .attr("fill", "#972451")
+            .open();
+        svg.tag("title").text(id);
+        svg.close();
+    }
     svg.close();
     label(
         &mut svg,
@@ -260,8 +355,108 @@ pub(super) fn render(evidence: &Value) -> Result<String> {
     if !holes.is_empty() {
         core_panel(&mut svg, &holes)?;
     }
+    let mut cursor = f64::from(base_height);
+    let mut panel = if holes.is_empty() { 'b' } else { 'c' };
+    if !gravity.is_null() {
+        let mut points: Vec<_> = rows(gravity, "stations")
+            .filter_map(|row| {
+                Some((
+                    row["distance_m"].as_f64()?,
+                    row["vertical_gravity_mgal"].as_f64()?,
+                    row["observed_minus_modeled_mgal"].as_f64(),
+                ))
+            })
+            .collect();
+        points.sort_by(|a, b| a.0.total_cmp(&b.0));
+        physics_panel(
+            &mut svg,
+            cursor,
+            &format!("({panel}) Talwani gravity (mGal)"),
+            x,
+            &points,
+        )?;
+        cursor += 153.0;
+        panel = if panel == 'b' { 'c' } else { 'd' };
+    }
+    if !thermal.is_null() {
+        let dx = number(thermal, "/dx_m")?;
+        let points: Vec<_> = rows(thermal, "first_face_upward_heat_flow_w_m2")
+            .enumerate()
+            .filter_map(|(i, value)| Some((i as f64 * dx, value.as_f64()? * 1000.0, None)))
+            .collect();
+        physics_panel(
+            &mut svg,
+            cursor,
+            &format!("({panel}) Conductive heat flow (mW/m²)"),
+            x,
+            &points,
+        )?;
+    }
     svg.close();
     Ok(svg.finish())
+}
+
+fn physics_panel(
+    svg: &mut SvgWriter,
+    origin: f64,
+    title: &str,
+    x: impl Fn(f64) -> f64,
+    points: &[(f64, f64, Option<f64>)],
+) -> Result<()> {
+    if points.is_empty() {
+        return Ok(());
+    }
+    let (low, high) = points
+        .iter()
+        .flat_map(|(_, model, residual)| [*model, model + residual.unwrap_or(0.0)])
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+            (lo.min(v), hi.max(v))
+        });
+    let pad = ((high - low) * 0.10).max(0.01);
+    let y = |v| origin + 117.0 - (v - low + pad) / (high - low + 2.0 * pad) * 72.0;
+    label(svg, LEFT, origin + 29.0, title, 17, "start");
+    for v in [low - pad, (low + high) / 2.0, high + pad] {
+        line(svg, (LEFT, y(v)), (RIGHT, y(v)), "#dbe2e7", 0.8);
+        label(svg, LEFT - 9.0, y(v) + 4.0, &format!("{v:.2}"), 11, "end");
+    }
+    for (i, (distance, model, residual)) in points.iter().enumerate() {
+        if let Some(previous) = i.checked_sub(1).map(|j| points[j]) {
+            line(
+                svg,
+                (x(previous.0), y(previous.1)),
+                (x(*distance), y(*model)),
+                TERRAIN,
+                1.6,
+            );
+        }
+        svg.tag("circle")
+            .attr("cx", x(*distance))
+            .attr("cy", y(*model))
+            .attr("r", 2.5)
+            .attr("fill", TERRAIN)
+            .empty();
+        if let Some(difference) = residual {
+            svg.tag("circle")
+                .attr("cx", x(*distance))
+                .attr("cy", y(model + difference))
+                .attr("r", 3.2)
+                .attr("fill", "white")
+                .attr("stroke", PROJECTION)
+                .attr("stroke-width", 1.3)
+                .empty();
+        }
+    }
+    if points.iter().any(|p| p.2.is_some()) {
+        label(
+            svg,
+            RIGHT,
+            origin + 140.0,
+            "Filled · calculated     Open · observed",
+            12,
+            "end",
+        );
+    }
+    Ok(())
 }
 
 fn core_panel(svg: &mut SvgWriter, holes: &[&Value]) -> Result<()> {

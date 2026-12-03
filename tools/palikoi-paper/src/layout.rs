@@ -47,6 +47,63 @@ impl Block {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Contributor {
+    pub name: String,
+    #[serde(default)]
+    pub affiliations: Vec<String>,
+    #[serde(default)]
+    pub orcid: Option<String>,
+    #[serde(default)]
+    pub credit_roles: Vec<String>,
+}
+
+const CREDIT_ROLES: [&str; 14] = [
+    "Conceptualization",
+    "Data curation",
+    "Formal analysis",
+    "Funding acquisition",
+    "Investigation",
+    "Methodology",
+    "Project administration",
+    "Resources",
+    "Software",
+    "Supervision",
+    "Validation",
+    "Visualization",
+    "Writing – original draft",
+    "Writing – review & editing",
+];
+
+fn valid_orcid(value: &str) -> bool {
+    let Some(value) = value.strip_prefix("https://orcid.org/") else {
+        return false;
+    };
+    let bytes = value.as_bytes();
+    if bytes.len() != 19 || [4, 9, 14].into_iter().any(|i| bytes[i] != b'-') {
+        return false;
+    }
+    let Some(total) = bytes[..18]
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| ![4, 9, 14].contains(i))
+        .try_fold(0_u32, |sum, (_, &digit)| {
+            digit
+                .is_ascii_digit()
+                .then(|| 2 * (sum + u32::from(digit - b'0')))
+        })
+    else {
+        return false;
+    };
+    let check = (12 - total % 11) % 11;
+    bytes[18]
+        == if check == 10 {
+            b'X'
+        } else {
+            b'0' + check as u8
+        }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Manuscript {
     pub format: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -62,6 +119,12 @@ pub(crate) struct Manuscript {
     pub author: String,
     #[serde(default)]
     pub affiliation: String,
+    #[serde(default)]
+    pub authors: Vec<Contributor>,
+    #[serde(default)]
+    pub highlights: Vec<String>,
+    #[serde(default)]
+    pub plain_language_summary: String,
     #[serde(default)]
     pub keywords: String,
     pub blocks: Vec<Block>,
@@ -152,6 +215,18 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
             area["radius_km"], layers.len(), area["layers_considered"],
         ));
     }
+    if let Some(history) = area.get("geological_history") {
+        context.push_str(&format!(
+            "\n\nThe age context uses nominal boundaries from the June 2026 International Chronostratigraphic Chart{}. Measured apparent ages, mapped age ranges and modeled events have separate evidence records{}.",
+            citation("ics-history", ""), citation("formation", "") + &citation("methods", ""),
+        ));
+        if let Some(plate) = history["paleolatitude"]["present_plate_id"].as_u64() {
+            context.push_str(&format!(
+                " EarthByte assigns the modern coordinate to resolved plate {plate}. Its reconstructed latitude follows the available rotation chain for that plate{}.",
+                citation("earthbyte-history", ""),
+            ));
+        }
+    }
     let mut materials = format!(
         "The modeled bulk derives from the measured {sample} assay, analyzed by {}{}. The source reports the following uncertainty status: {}. The measurement table retains published units and excluded analytes separately.",
         text(assay, "/analysis_method")?,
@@ -202,7 +277,7 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
         Block::section(
             "Abstract",
             format!(
-                "This study evaluates {sample} from {unit} on {body} using a reproducible {model} calculation. {findings} {scope}"
+                "Background\nThis study evaluates {sample} from {unit} on {body}.\n\nMethods\nThe replay uses {model} and the archived input assumptions.\n\nResults\n{findings}\n\nInterpretation\n{scope}"
             ),
         ),
         Block::section("Introduction", introduction),
@@ -319,6 +394,15 @@ pub(crate) fn template(evidence: &Value, options: &Options) -> Result<Template> 
             }),
             author: options.author.clone().unwrap_or_default(),
             affiliation: String::new(),
+            authors: Vec::new(),
+            highlights: vec![
+                format!("The calculation uses the archived measurements of {sample}."),
+                format!("The registered survey identifies its setting as {unit}."),
+                format!("The bundle replays the calculation with {model}."),
+            ],
+            plain_language_summary: format!(
+                "We used measurements from {sample} to calculate how the material responds to the conditions described in this study. The archived results show which findings come from measurements and which depend on the model inputs."
+            ),
             keywords: format!("{body}, {unit}, {sample}"),
             blocks,
             references,
@@ -417,6 +501,12 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
         ));
     }
     let method_citation = cite(&references, "methods", "");
+    if !evidence["geological_history"].is_null() {
+        blocks.push(Block::section("Chronostratigraphic setting", format!(
+            "The nominal geological time bands accompanying the analytical ages use the International Chronostratigraphic Chart, June 2026{}.",
+            cite(&references, "ics-history", ""),
+        )));
+    }
     blocks.push(Block::section(
         "Materials and methods",
         format!(
@@ -480,6 +570,32 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
             "",
         ));
     }
+    if format == "palikoi-data-quality/1" {
+        let mut table = vec!["Severity\tCheck\tAffected rows\tRecommended action".to_owned()];
+        for row in result["findings"].as_array().into_iter().flatten().take(64) {
+            let clean = |key: &str| {
+                row[key]
+                    .as_str()
+                    .unwrap_or("")
+                    .replace(['\t', '\n', '\r'], " ")
+            };
+            let count = row["affected_rows"].as_array().map_or(0, Vec::len);
+            table.push(format!(
+                "{}\t{}\t{count}\t{}",
+                clean("severity"),
+                clean("id"),
+                clean("recommended_action")
+            ));
+        }
+        if table.len() > 1 {
+            blocks.push(Block::new(
+                "custom_table",
+                "Data quality findings",
+                table.join("\n"),
+                "",
+            ));
+        }
+    }
     if let Some(disconfirming) = result["disconfirming_evidence"].as_array()
         && !disconfirming.is_empty()
     {
@@ -517,6 +633,33 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
     } else {
         "Interpret the numerical result within the sensitivity, calibration and observation scope recorded in the analysis."
     }));
+    if let Some(trace) = result["traceability"]
+        .as_array()
+        .filter(|rows| !rows.is_empty())
+    {
+        let mut table = vec!["Reserved record\tEvidence stream\tObservation SHA-256".to_owned()];
+        for row in trace.iter().take(64) {
+            let clean = |key: &str| {
+                row[key]
+                    .as_str()
+                    .unwrap_or("")
+                    .replace(['\t', '\n', '\r'], " ")
+            };
+            table.push(format!(
+                "{}\t{}\t{}",
+                clean("validation_id"),
+                clean("evidence_stream"),
+                clean("observation_sha256")
+            ));
+        }
+        blocks.push(Block::section("Claim-to-evidence traceability", "The analysis supplement retains every reserved record, its original observations, both predictions and any disconfirming reason."));
+        blocks.push(Block::new(
+            "custom_table",
+            "Reserved observation digests",
+            table.join("\n"),
+            "",
+        ));
+    }
     blocks.push(Block::section("Data availability and reproducibility",
         format!("{} verified the evidence supplied to this export. The supplement contains analysis.json and the SHA-256 inventory.", text(evidence, "/generator")?)));
     let available_blocks = blocks
@@ -534,6 +677,9 @@ fn analysis_template(evidence: &Value, options: &Options) -> Result<Template> {
             title: options.title.clone().unwrap_or(title),
             author: options.author.clone().unwrap_or_default(),
             affiliation: String::new(),
+            authors: Vec::new(),
+            highlights: Vec::new(),
+            plain_language_summary: String::new(),
             keywords: String::new(),
             blocks,
             references,
@@ -566,6 +712,43 @@ impl Manuscript {
             || !self.blocks.iter().any(|block| block.enabled)
         {
             return Err("Enter a title and include at least one block. A manuscript supports up to 250 blocks and 500 references.".into());
+        }
+        if self.authors.len() > 128
+            || (!self.highlights.is_empty() && !(3..=5).contains(&self.highlights.len()))
+            || self
+                .highlights
+                .iter()
+                .any(|item| item.trim().is_empty() || item.len() > 320)
+            || self.plain_language_summary.len() > 4_000
+        {
+            return Err("Use three to five concise highlights and up to 128 authors.".into());
+        }
+        let mut identifiers = BTreeSet::new();
+        for author in &self.authors {
+            if author.name.trim().is_empty()
+                || author.name.len() > 256
+                || author.affiliations.len() > 32
+                || author
+                    .affiliations
+                    .iter()
+                    .any(|item| item.trim().is_empty() || item.len() > 512)
+                || author
+                    .credit_roles
+                    .iter()
+                    .any(|role| !CREDIT_ROLES.contains(&role.as_str()))
+                || author.credit_roles.iter().collect::<BTreeSet<_>>().len()
+                    != author.credit_roles.len()
+                || author
+                    .orcid
+                    .as_deref()
+                    .is_some_and(|id| !valid_orcid(id) || !identifiers.insert(id))
+            {
+                return Err(format!(
+                    "Check the author name, unique ORCID URI, affiliation and CRediT roles for {}.",
+                    author.name
+                )
+                .into());
+            }
         }
         for block in self.blocks.iter().filter(|b| b.enabled) {
             if !matches!(

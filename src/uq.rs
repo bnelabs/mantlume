@@ -274,9 +274,14 @@ pub(crate) fn invert(request: &Value, installed: &[&Pack]) -> Result<Value, Stri
             "model",
             "parameters",
             "observations",
+            "posterior_draw_limit",
         ],
     )?;
     label(request, "source")?;
+    let posterior_draw_limit = request
+        .get("posterior_draw_limit")
+        .map(|_| count(request, "posterior_draw_limit", 32, 2048))
+        .transpose()?;
     let model = Forward::read(field(request, "model")?, installed)?;
     let mut names = Vec::new();
     let mut ranges = Vec::new();
@@ -453,35 +458,50 @@ pub(crate) fn invert(request: &Value, installed: &[&Pack]) -> Result<Value, Stri
             ])
         })
         .collect();
-    Ok(receipt(
-        INVERSION,
-        request,
-        Value::object([
-            ("sampler", chain.diagnostics(&names)),
-            ("seed_generator", "splitmix64/v1".into()),
-            ("forward_model", model.version().into()),
-            ("observations_in_order", Value::Array(result)),
-            ("fit_waic", waic.into()),
-            (
-                "held_out_log_predictive_density",
-                if held_out_count > 0.0 {
-                    held_out_log.into()
-                } else {
-                    Value::Null
-                },
-            ),
-            ("held_out_rmse_by_quantity", Value::Array(held_out_rmse)),
-            (
-                "held_out_standardized_rmse",
-                if held_out_count > 0.0 {
-                    (normalized_square / held_out_count).sqrt().into()
-                } else {
-                    Value::Null
-                },
-            ),
-            ("identifiability", model.identifiability().into()),
-        ]),
-    ))
+    let mut result = Value::object([
+        ("sampler", chain.diagnostics(&names)),
+        ("seed_generator", "splitmix64/v1".into()),
+        ("forward_model", model.version().into()),
+        ("observations_in_order", Value::Array(result)),
+        ("fit_waic", waic.into()),
+        (
+            "held_out_log_predictive_density",
+            if held_out_count > 0.0 {
+                held_out_log.into()
+            } else {
+                Value::Null
+            },
+        ),
+        ("held_out_rmse_by_quantity", Value::Array(held_out_rmse)),
+        (
+            "held_out_standardized_rmse",
+            if held_out_count > 0.0 {
+                (normalized_square / held_out_count).sqrt().into()
+            } else {
+                Value::Null
+            },
+        ),
+        ("identifiability", model.identifiability().into()),
+    ]);
+    if let (Some(limit), Value::Object(fields)) = (posterior_draw_limit, &mut result) {
+        let count = chain.draws().count();
+        let limit = limit.min(count);
+        let draws = chain
+            .draws()
+            .enumerate()
+            // Give each interval in the archived walker-order sequence one point.
+            .filter(|&(index, _)| {
+                index == 0 || index * limit / count != (index - 1) * limit / count
+            })
+            .map(|(_, draw)| Value::Array(draw.iter().copied().map(Value::from).collect()))
+            .collect();
+        fields.insert("plot_draws".into(), Value::object([
+            ("scope", "Evenly spaced archived post-burn-in walker-order draws for figures; diagnostics use the full chain.".into()),
+            ("parameters_in_order", Value::Array(names.into_iter().map(Value::from).collect())),
+            ("values", Value::Array(draws)),
+        ]));
+    }
+    Ok(receipt(INVERSION, request, result))
 }
 
 pub(crate) fn derivatives(request: &Value) -> Result<Value, String> {

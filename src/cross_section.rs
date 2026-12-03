@@ -13,11 +13,47 @@ use crate::{
 };
 
 pub(crate) const SECTION: &str = "crustal-cross-section-2d/v1";
+pub(crate) const ASSEMBLY: &str = "palikoi-geological-section-assembly/1";
 pub(crate) const GRAVITY: &str = "talwani-polygon-gravity/v1";
 pub(crate) const THERMAL: &str = "steady-conductive-section-2d/v1";
 const G: f64 = 6.674_30e-11;
 
 type Point = (f64, f64);
+
+pub(crate) fn assemble(request: &Value, packs: &[&Pack]) -> Result<Value, String> {
+    fields(
+        request,
+        "geological section assembly",
+        &["section", "gravity", "thermal"],
+    )?;
+    let section = lithology::checked_section(field(request, "section")?, packs)?;
+    let digest = crate::project::study::digest(&section);
+    let mut evidence = Vec::new();
+    for (key, format) in [("gravity", GRAVITY), ("thermal", THERMAL)] {
+        if let Some(saved) = request.get(key) {
+            if label(saved, "format")? != format {
+                return Err(format!("Use a {format} receipt for {key}."));
+            }
+            let replay = crate::research::replay(saved, packs)?
+                .ok_or("The physical section receipt could not be replayed.")?;
+            let result = field(&replay, "result")?;
+            if label(result, "section_sha256")? != digest {
+                return Err(format!(
+                    "{key} was registered to a different geological section."
+                ));
+            }
+            evidence.push((key, result.clone()));
+        }
+    }
+    if evidence.is_empty() {
+        return Err("Include registered gravity, thermal or both in the section assembly.".into());
+    }
+    evidence.extend([
+        ("section", field(&section, "result")?.clone()),
+        ("section_sha256", digest.into()),
+    ]);
+    Ok(receipt(ASSEMBLY, request, Value::object(evidence)))
+}
 
 fn dimensions(data: &Value, length: usize, bounds: (f64, f64)) -> Result<Vec<f64>, String> {
     let valid = |value: &Value| {

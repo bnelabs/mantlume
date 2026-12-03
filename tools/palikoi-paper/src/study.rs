@@ -418,12 +418,17 @@ pub(crate) fn tables(evidence: &Value) -> Result<BTreeMap<&'static str, Rows>> {
         }
         for (i, labels) in selected {
             if let Some(frame) = frames.get(i) {
+                let display = |key: &str, places| {
+                    frame[key]
+                        .as_f64()
+                        .map_or_else(|| "—".into(), |value| format!("{value:.places$}"))
+                };
                 rows.push(vec![
                     labels.join(", "),
                     i.to_string(),
-                    quantity(&frame["elapsed_myr"]),
-                    quantity(&frame["temperature_c"]),
-                    quantity(&frame["pressure_gpa"]),
+                    display("elapsed_myr", 3),
+                    display("temperature_c", 2),
+                    display("pressure_gpa", 4),
                     frame["equilibrium"]
                         .as_str()
                         .unwrap_or("—")

@@ -112,6 +112,16 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
     },
     Workflow {
         command: "section",
+        action: "assemble",
+        tool: "assemble_geological_section",
+        format: cross_section::ASSEMBLY,
+        description: "Replay a geological section and its jointly registered thermal or gravity receipts for publication.",
+        required: &[("section", "object")],
+        optional: &[("gravity", "object"), ("thermal", "object")],
+        calculate: Calculation::PackBound(cross_section::assemble, |_| true),
+    },
+    Workflow {
+        command: "section",
         action: "build",
         tool: "build_geological_section",
         format: cross_section::SECTION,
@@ -675,7 +685,7 @@ pub(crate) static WORKFLOWS: &[Workflow] = &[
             ("steps", "integer"),
             ("burn_in", "integer"),
         ],
-        optional: &[],
+        optional: &[("posterior_draw_limit", "integer")],
         calculate: Calculation::PackBound(uq::invert, uq::needs_packs),
     },
     Workflow {

@@ -108,7 +108,7 @@ def check_analysis_bundle(target, evidence, expected_format, style, min_figures)
 
 
 def validate(core, paper, controls, output, west_buchan=None, analysis_controls=False,
-             section_terrain=None):
+             section_terrain=None, plate_model=None):
     output.mkdir()
     results = {}
     project_cases = [(f"{version}-{name}", controls / version / f"{name}.json",
@@ -117,6 +117,8 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
         project_cases.append(("west-buchan", west_buchan / "buchan-kinnairdy-project.json",
                               (west_buchan / "earth-uk-bgs-625k", west_buchan / "earth-uk-buchan-observations")))
     for label, source, assets in project_cases:
+        if plate_model and label == "west-buchan":
+            assets = (*assets, plate_model)
         evidence = output / f"{label}.json"
         target = output / label
         environment = {**os.environ, "PALIKOI_ATLAS_PACKS": os.pathsep.join(map(str, assets))}
@@ -131,6 +133,7 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
         for path, digest in receipt["files_sha256"].items():
             assert sha256(target / path) == digest, path
         assert read_json(target / "project.json") == data["project"]
+        assert digest_bytes((target / "project.json").read_bytes().removesuffix(b"\n")).hexdigest() == data["pinned_project_canonical_sha256"]
         assert read_json(target / "references.json") == data["references"]
         draft = read_json(target / "manuscript.json")
         area = read_json(target / "study-area.json")
@@ -174,6 +177,14 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
         for svg in svgs:
             check_figure(svg)
             assert f"{{{svg.with_suffix('.pdf').name}}}" in tex
+        if history := area.get("geological_history"):
+            assert history["ics_source"]["edition"] == "2026-06"
+            assert history["ics_intervals"] and all(row["record_sha256"] for row in history["events"])
+            assert any("<title>Geological history</title>" in svg.read_text() for svg in svgs)
+            if plate_model and label == "west-buchan":
+                plate = history["paleolatitude"]
+                assert plate["present_snapshot_sha256"]
+                assert any(row["status"] == "reconstructed" for row in plate["reconstruction"]["points"])
         modeled_path = data["project"]["simulation"]["format"] in {
             "mantlume-metapelite-path-result/1", "mantlume-coupled-transect-result/1",
         }
@@ -207,7 +218,28 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
                 name = f"{label}-{style}"
                 target = output / name
                 subprocess.run([paper, evidence, target, "--citation-style", style], check=True)
-                results[name] = check_analysis_bundle(target, evidence, expected, style, 1)
+                results[name] = check_analysis_bundle(target, evidence, expected, style, 2)
+                if label == "geochronology":
+                    assert any("<title>Geological history</title>" in svg.read_text() for svg in target.glob("figure-*.svg"))
+                elif label == "iodp313":
+                    assert any("<title>Aligned scientific results</title>" in svg.read_text() for svg in target.glob("figure-*.svg"))
+        template = json.loads(subprocess.check_output([paper, "template", evidence], text=True))["manuscript"]
+        template["authors"] = [{
+            "name": "Example Author",
+            "affiliations": ["Example Research Institute"],
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "credit_roles": ["Formal analysis", "Visualization"],
+        }]
+        layout = output / "geochronology-author-layout.json"
+        layout.write_text(json.dumps(template))
+        target = output / "geochronology-author"
+        subprocess.run([paper, evidence, target, "--manuscript", layout], check=True)
+        results["geochronology-author"] = check_analysis_bundle(target, evidence, expected, "harvard", 2)
+        with ZipFile(target / "paper.docx") as bundle:
+            contents = bundle.read("word/document.xml").decode()
+            links = bundle.read("word/_rels/document.xml.rels").decode()
+            assert "Example Research Institute" in contents and "CRediT author contributions" in contents
+            assert template["authors"][0]["orcid"] in links
     if section_terrain is not None:
         holes = output / "iodp313-source-pack"
         subprocess.run([core, "atlas", "install-iodp313", holes], stdout=subprocess.DEVNULL, check=True)
@@ -236,6 +268,44 @@ def validate(core, paper, controls, output, west_buchan=None, analysis_controls=
         graphic = (target / "figure-1.svg").read_text()
         assert all(label in graphic for label in ("313-M0027A", "313-M0028A", "313-M0029A", "VE ="))
         assert "https://doi.org/10.1594/PANGAEA.753971" in (target / "references.bib").read_text()
+        model = read_json(request)
+        model["interpreted_units"] = [{
+            "id": "illustrative-shelf", "lithology": "Illustrative section unit",
+            "source": "Synthetic density and thermal overlay control",
+            "vertices": [[0,0],[2000,0],[2000,700],[0,700]],
+        }]
+
+        def section_action(action, request):
+            path = output / f"overlay-{action}-request.json"
+            path.write_text(json.dumps(request))
+            return json.loads(subprocess.check_output([core, "section", action, path], env=environment))
+
+        registered = section_action("build", model)
+        gravity = section_action("gravity", {
+            "source":"Synthetic section gravity control", "section":registered,
+            "section_density_contrasts":[{"unit_id":"illustrative-shelf","contrast_kg_m3":300,"source":"Synthetic"}],
+            "stations":[{"id":"G1","distance_m":100,"depth_m":-10},{"id":"G2","distance_m":1000,"depth_m":-10}],
+        })
+        thermal = section_action("thermal", {
+            "source":"Synthetic section thermal control","width":5,"height":8,"dx_m":500,"dz_m":100,
+            "surface_c":10,"base_c":80,"conductivity_w_m_k":2,"heat_production_w_m3":0,
+            "section_materials":{"section":registered,"grid_top_depth_m":0,
+                "assignments":[{"unit_id":"illustrative-shelf","conductivity_w_m_k":3,"heat_production_w_m3":0,"source":"Synthetic"}]},
+            "isotherms_c":[40,60],
+            "isograds":[{"id":"controlled-reaction","reaction":"A = B","source":"Synthetic","unit_id":"illustrative-shelf",
+                "temperature_c":45,"reference_pressure_gpa":0,"slope_c_per_gpa":500,"density_kg_m3":2700,
+                "minimum_pressure_gpa":0,"maximum_pressure_gpa":0.1,"minimum_temperature_c":10,"maximum_temperature_c":100}],
+        })
+        assembly = section_action("assemble", {"section":registered, "gravity":gravity, "thermal":thermal})
+        assembled = output / "assembled-section.json"
+        assembled.write_text(json.dumps(assembly))
+        evidence = output / "assembled-section-evidence.json"
+        target = output / "assembled-section"
+        subprocess.run([core, "study", "export-paper", assembled, evidence], check=True, env=environment)
+        subprocess.run([paper, evidence, target], check=True)
+        results["assembled-section"] = check_analysis_bundle(target, evidence, "palikoi-geological-section-assembly/1", "harvard", 1)
+        graphic = (target / "figure-1.svg").read_text()
+        assert all(label in graphic for label in ("Talwani gravity", "Conductive heat flow", "controlled-reaction", "illustrative-shelf"))
     (output / "paper-verification.json").write_text(json.dumps(results, indent=2) + "\n")
     return results
 
@@ -247,6 +317,7 @@ if __name__ == "__main__":
     parser.add_argument("--west-buchan", type=Path, help="published West Buchan project and both packs")
     parser.add_argument("--analysis-controls", action="store_true", help="IODP 313 and five geochronology styles")
     parser.add_argument("--section-terrain", type=Path, help="ETOPO2 pack for the IODP 313 core-recovery figure")
+    parser.add_argument("--plate-model", type=Path, help="EarthByte 3.0 pack for the West Buchan history")
     args = parser.parse_args()
     validate(args.palikoi, args.palikoi_paper, args.published_control_folder, args.new_output,
-             args.west_buchan, args.analysis_controls, args.section_terrain)
+             args.west_buchan, args.analysis_controls, args.section_terrain, args.plate_model)

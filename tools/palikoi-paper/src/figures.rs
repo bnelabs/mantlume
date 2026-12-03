@@ -1,3 +1,5 @@
+mod domain;
+mod history;
 mod section;
 
 use crate::{Bundle, Result, array, number, text};
@@ -14,12 +16,15 @@ const WIDTH: f64 = 900.0;
 const HEIGHT: f64 = 485.0;
 const COLORS: [&str; 5] = ["#116686", "#B34926", "#367356", "#765591", "#7D5D18"];
 const MARGIN: [f64; 4] = [102.0, 108.0, 864.0, 405.0];
-const NAMES: [(&str, &str); 5] = [
+const NAMES: [(&str, &str); 8] = [
     ("figure-1.svg", "figure-1.png"),
     ("figure-2.svg", "figure-2.png"),
     ("figure-3.svg", "figure-3.png"),
     ("figure-4.svg", "figure-4.png"),
     ("figure-5.svg", "figure-5.png"),
+    ("figure-6.svg", "figure-6.png"),
+    ("figure-7.svg", "figure-7.png"),
+    ("figure-8.svg", "figure-8.png"),
 ];
 
 pub(crate) struct Figure {
@@ -598,13 +603,65 @@ fn analysis_graphs(evidence: &Value) -> Vec<Graph> {
             ("First isotope ratio", "Second isotope ratio"), &result["curve"], ("x", "y")).into_iter().collect(),
         Some("geochronology-luhf-evolution/v1") => trace("Time-corrected Lu–Hf",
             "Time-corrected epsilon values for the supplied dated spots and assumed reservoir constants.",
-            ("Age (Ma)", "εHf(t)"), &result["spots"], ("age_ma", "epsilon_hf_t")).into_iter().collect(),
-        Some("palikoi-basin-backstripping/1") => [
-            trace("Airy tectonic subsidence", "Backstripped tectonic subsidence relative to the prescribed sediment and water loads.",
-                ("Age (Ma)", "Subsidence (m)"), &result["frames"], ("age_ma", "airy_tectonic_subsidence_m")),
-            trace("Basal thermal history", "Basal temperature along the transient backstripping history.",
-                ("Age (Ma)", "Temperature (°C)"), &result["frames"], ("age_ma", "basal_temperature_c")),
+            ("Age (Ma)", "εHf(t)"), &result["spots"], ("age_ma", "epsilon_hf_t")).map(|mut graph| {
+                let bars = result["spots"].as_array().into_iter().flatten().flat_map(|row| {
+                    let Some((age,epsilon,error)) = row["age_ma"].as_f64().zip(row["epsilon_hf_t"].as_f64()).zip(row["epsilon_hf_t_2sigma"].as_f64()).map(|((a,e),u)|(a,e,u)) else { return [None;3] };
+                    [Some((age,epsilon-error)),Some((age,epsilon+error)),None]
+                }).collect::<Vec<_>>();
+                if bars.iter().any(Option::is_some) { graph.add("Analytical 2σ", bars); }
+                graph
+            }).into_iter().collect(),
+        Some("geochronology-kde-provenance/v1") => {
+            let mut density = Graph::new("Detrital age distributions", "Adaptive Gaussian KDE of archived grain ages.", "Age (Ma)", "Density (per Ma)");
+            let mut ordination = Graph::new("Age-provenance ordination", "Metric MDS of pairwise Wasserstein distances.", "First coordinate (Ma)", "Second coordinate (Ma)");
+            let grid = result["grid_age_ma"].as_array();
+            for sample in result["samples"].as_array().into_iter().flatten().take(COLORS.len()) {
+                let id = sample["id"].as_str().unwrap_or("Sample");
+                let values: Vec<_> = grid.into_iter().flatten().zip(sample["kde_per_ma"].as_array().into_iter().flatten())
+                    .map(|(a,k)| a.as_f64().zip(k.as_f64())).collect();
+                if !values.is_empty() { density.add(id,values); }
+                if let Some(pair) = sample["mds_ma"][0].as_f64().zip(sample["mds_ma"][1].as_f64()) {
+                    ordination.add(id,vec![Some(pair)]);
+                }
+            }
+            [density,ordination].into_iter().filter(|graph| !graph.series.is_empty()).collect()
+        }
+        Some("palikoi-study-sensitivity-suite/1") => {
+            let names = result["parameters_in_order"].as_array().into_iter().flatten();
+            let indices = result["sensitivity"]["indices"].as_array().into_iter().flatten();
+            let mut rows: Vec<_> = names.zip(indices).filter_map(|(name, row)| {
+                Some((name.as_str()?,row["first_order"].as_f64()?,row["total_order"].as_f64()?))
+            }).collect();
+            rows.sort_by(|a,b| b.2.total_cmp(&a.2));
+            if rows.is_empty() { return Vec::new(); }
+            [("First-order Sobol effects",1),("Total-order Sobol effects",2)].into_iter().map(|(title,index)| {
+                let mut graph = Graph::new(title,"Parameter sensitivity estimate on the archived range and seed.","Input parameter","Sobol index");
+                graph.categories = rows.iter().map(|row| row.0.replace('_'," ")).collect();
+                graph.add("Estimated effect", rows.iter().enumerate().map(|(i,row)| Some((i as f64, if index==1 { row.1 } else { row.2 }))).collect());
+                graph
+            }).collect()
+        }
+        Some("palikoi-modified-gaussian-spectrum/1") => [
+            trace("Modified Gaussian fit","Calculated spectral reflectance in the measured wavelength domain.",
+            ("Wavelength (µm)","Reflectance"),&result["spectrum"],("wavelength_um","fitted_reflectance")),
+            trace("Spectral residual","Measured minus fitted log reflectance.",
+            ("Wavelength (µm)","Log reflectance residual"),&result["spectrum"],("wavelength_um","residual_log_reflectance")),
         ].into_iter().flatten().collect(),
+        Some("palikoi-basin-backstripping/1") => {
+            let mut bounds = Graph::new("Paleowater sensitivity", "Subsidence uncertainty from the prescribed paleowater depth range.", "Age (Ma)", "Subsidence (m)");
+            let frames = result["frames"].as_array();
+            for (index, label) in ["Lower depth assumption", "Upper depth assumption"].into_iter().enumerate() {
+                let points: Vec<_> = frames.into_iter().flatten().map(|row| row["age_ma"].as_f64().zip(row["paleowater_depth_bracket_m"][index].as_f64())).collect();
+                if points.iter().any(Option::is_some) { bounds.add(label, points); }
+            }
+            [
+                trace("Airy tectonic subsidence", "Backstripped tectonic subsidence relative to the prescribed sediment and water loads.",
+                    ("Age (Ma)", "Subsidence (m)"), &result["frames"], ("age_ma", "airy_tectonic_subsidence_m")),
+                (!bounds.series.is_empty()).then_some(bounds),
+                trace("Basal thermal history", "Basal temperature along the backstripping history.",
+                    ("Age (Ma)", "Temperature (°C)"), &result["frames"], ("age_ma", "basal_temperature_c")),
+            ].into_iter().flatten().collect()
+        }
         Some("talwani-polygon-gravity/v1") => trace("Gravitational response of the section",
             "Calculated downward-positive gravity from the supplied density contrasts and infinite-strike assumptions.",
             ("Along-section distance (m)", "Calculated gravity (mGal)"), &result["stations"], ("distance_m", "vertical_gravity_mgal")).into_iter().collect(),
@@ -638,6 +695,12 @@ pub(crate) fn outline(evidence: &Value) -> Result<Vec<(String, String)>> {
         .collect::<Vec<_>>();
     if study_map::available(evidence) {
         items.push((study_map::TITLE.into(), study_map::caption(evidence)?));
+    }
+    if !history::data(evidence).is_null() {
+        items.push((history::TITLE.into(), history::CAPTION.into()));
+    }
+    if let Some((title, caption)) = domain::description(evidence, &charts(evidence)?.0) {
+        items.push((title.to_owned(), caption.to_owned()));
     }
     Ok(items)
 }
@@ -702,7 +765,7 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
             .as_array()
             .filter(|figures| !figures.is_empty())
     {
-        if diagnostics.len() > NAMES.len() {
+        if diagnostics.len() > 5 {
             return Err("A diagnostic bundle supports at most five figures.".into());
         }
         for (record, (svg_name, png_name)) in diagnostics.iter().zip(NAMES) {
@@ -745,6 +808,38 @@ pub(crate) fn export(evidence: &Value, bundle: &mut Bundle) -> Result<Vec<Figure
             caption: study_map::caption(evidence)?,
             png,
             svg,
+            file: png_name,
+        });
+    }
+    if !history::data(evidence).is_null() {
+        let &(svg_name, png_name) = NAMES
+            .get(figures.len())
+            .ok_or("Missing history figure slot.")?;
+        let svg = history::render(evidence)?;
+        let png = rasterize_diagnostic(&svg, &options)?;
+        bundle.write(svg_name, svg.as_bytes())?;
+        bundle.write(png_name, &png)?;
+        figures.push(Figure {
+            title: history::TITLE.into(),
+            caption: history::CAPTION.into(),
+            png,
+            svg,
+            file: png_name,
+        });
+    }
+    if let Some((title, caption)) = domain::description(evidence, &charts) {
+        let &(svg_name, png_name) = NAMES
+            .get(figures.len())
+            .ok_or("Missing domain figure slot.")?;
+        let svg = domain::render(evidence, &charts)?;
+        let png = rasterize_diagnostic(&svg, &options)?;
+        bundle.write(svg_name, svg.as_bytes())?;
+        bundle.write(png_name, &png)?;
+        figures.push(Figure {
+            title: title.into(),
+            caption: caption.into(),
+            svg,
+            png,
             file: png_name,
         });
     }

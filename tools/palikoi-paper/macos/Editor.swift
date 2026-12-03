@@ -21,13 +21,25 @@ struct PaperReference: Codable {
     var accessed = ""
 }
 
+struct PaperContributor: Codable {
+    var name: String
+    var affiliations: [String]
+    var orcid: String?
+    var credit_roles: [String]
+}
+
 struct Draft: Codable {
     var format: String
-    var project_sha256: String
+    var project_sha256: String?
+    var analysis_sha256: String?
+    var citation_style: String?
     var study_area_sha256: String?
     var title: String
     var author: String
     var affiliation: String
+    var authors: [PaperContributor]?
+    var highlights: [String]?
+    var plain_language_summary: String?
     var keywords: String
     var blocks: [PaperBlock]
     var references: [PaperReference]
@@ -542,6 +554,7 @@ final class Editor: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWind
             var incoming = try JSONDecoder().decode(Draft.self, from: Data(contentsOf: url))
             let compatibleFormats = ["palikoi-manuscript/1", "mantlume-manuscript/1"]
             guard incoming.project_sha256 == draft.project_sha256,
+                  incoming.analysis_sha256 == draft.analysis_sha256,
                   incoming.study_area_sha256 == draft.study_area_sha256,
                   compatibleFormats.contains(incoming.format) else {
                 throw EditorError("This layout belongs to a different verified project.")

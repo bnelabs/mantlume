@@ -41,9 +41,9 @@ fn points(input: &Value, minimum: usize) -> Result<Vec<Vec3>, String> {
         .collect()
 }
 
-fn ring_area(points: &[Vec3]) -> f64 {
+fn signed_ring_area(points: &[Vec3]) -> f64 {
     let origin = points[0];
-    let signed_area: f64 = points[1..]
+    points[1..]
         .windows(2)
         .map(|pair| {
             let (b, c) = (pair[0], pair[1]);
@@ -51,9 +51,57 @@ fn ring_area(points: &[Vec3]) -> f64 {
                 .dot(b.cross(c))
                 .atan2(1.0 + origin.dot(b) + b.dot(c) + c.dot(origin))
         })
-        .sum();
+        .sum()
+}
+
+fn ring_area(points: &[Vec3]) -> f64 {
+    let signed_area = signed_ring_area(points);
     let unsigned = signed_area.abs() % (2.0 * TAU);
     unsigned.min(2.0 * TAU - unsigned)
+}
+
+fn ring_contains(ring: &[Vec3], site: Vec3) -> bool {
+    let signed_winding: f64 = ring
+        .iter()
+        .zip(ring.iter().cycle().skip(1))
+        .map(|(a, b)| {
+            site.dot(a.cross(*b))
+                .atan2(a.dot(*b) - site.dot(*a) * site.dot(*b))
+        })
+        .sum();
+    // The antipodal interior has opposite winding. Match the oriented spherical area.
+    let area = (signed_ring_area(ring) + TAU).rem_euclid(2.0 * TAU) - TAU;
+    signed_winding.abs() > PI && signed_winding.signum() == area.signum()
+}
+
+pub(super) fn containing_plate(frame: &Value, site: Vec3) -> Result<Option<u32>, String> {
+    use super::plate_model::{array, integer};
+    let mut found = None;
+    for polygon in array(frame, "polygons")? {
+        if polygon.get("kind").and_then(Value::text) != Some("plate")
+            || polygon.get("plate_id") == Some(&Value::Null)
+        {
+            continue;
+        }
+        let (outer, inner) = array(polygon, "rings")?
+            .split_first()
+            .ok_or("Missing plate boundary ring.")?;
+        if !ring_contains(&points(outer, 3)?, site) {
+            continue;
+        }
+        let mut inside_hole = false;
+        for ring in inner {
+            inside_hole |= ring_contains(&points(ring, 3)?, site);
+        }
+        if !inside_hole {
+            let plate = integer(polygon, "plate_id")?;
+            if found.is_some_and(|previous| previous != plate) {
+                return Ok(None);
+            }
+            found = Some(plate);
+        }
+    }
+    Ok(found)
 }
 
 impl Snapshot {

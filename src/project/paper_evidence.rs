@@ -1,3 +1,4 @@
+mod history;
 mod map;
 
 use super::{migrate, transect_csv};
@@ -212,6 +213,8 @@ fn area(
             let mut points = Vec::new();
             let mut matched = 0;
             let mut anchor = Value::Null;
+            let mut neighboring = Vec::new();
+            let mut relief = Value::Null;
             match layer.dataset()? {
                 Dataset::Vector(vector) if vector.kind == Kind::Points => {
                     let mut located = Vec::new();
@@ -259,9 +262,64 @@ fn area(
                         Some(data) if data.get("value") == Some(&Value::Null) => {}
                         Some(data) => anchor = data.clone(),
                     }
+                    match layer.dataset()? {
+                        Dataset::Vector(vector)
+                            if matches!(vector.kind, Kind::Areas | Kind::Lines) =>
+                        {
+                            for feature in vector.visible(&views).into_iter().take(24) {
+                                let record = vector.properties(feature);
+                                let size = record.encode().len();
+                                if size > remaining_bytes {
+                                    break;
+                                }
+                                remaining_bytes -= size;
+                                neighboring.push(record);
+                            }
+                        }
+                        Dataset::Grid(grid)
+                            if grid.quantity.as_deref() == Some("surface-elevation")
+                                || (pack.id == "earth-relief-etopo2"
+                                    && layer.id == "etopo2-elevation") =>
+                        {
+                            let angle = radius_km * 1000.0 / radius;
+                            let mut values = Vec::new();
+                            for y in -3_i32..=3 {
+                                for x in -3_i32..=3 {
+                                    if x * x + y * y > 9 {
+                                        continue;
+                                    }
+                                    let latitude =
+                                        site.lat + angle.to_degrees() * f64::from(y) / 3.0;
+                                    let longitude = site.lon
+                                        + angle.to_degrees() * f64::from(x)
+                                            / (3.0 * site.lat.to_radians().cos().max(0.001));
+                                    if let Some(value) = grid.sample(
+                                        latitude,
+                                        (longitude + 180.0).rem_euclid(360.0) - 180.0,
+                                    ) {
+                                        values.push(value);
+                                    }
+                                }
+                            }
+                            if !values.is_empty() {
+                                relief = Value::object([
+                                    ("sampling", "29 positions on a site-centered local east/north lattice, with missing values omitted".into()),
+                                    ("datum", grid.datum.as_str().into()),
+                                    ("sample_count", (values.len() as f64).into()),
+                                    ("minimum_m", values.iter().copied().fold(f64::INFINITY, f64::min).into()),
+                                    ("maximum_m", values.iter().copied().fold(f64::NEG_INFINITY, f64::max).into()),
+                                ]);
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
-            if matched == 0 && anchor == Value::Null {
+            if matched == 0
+                && anchor == Value::Null
+                && neighboring.is_empty()
+                && relief == Value::Null
+            {
                 continue;
             }
             let cite_id = if let Some(record) = references.iter().find(|record| {
@@ -288,6 +346,8 @@ fn area(
                 ("anchor_query", anchor),
                 ("matching_points", (matched as f64).into()),
                 ("points", Value::Array(points)),
+                ("nearby_map_features", Value::Array(neighboring)),
+                ("sampled_relief", relief),
             ]));
         }
     }
@@ -384,7 +444,12 @@ pub(crate) fn build(saved: &Value, installed: &[&Pack], radius_km: f64) -> Resul
             citation("equilibrium", "Riel et al. (2022), MAGEMin, an efficient Gibbs energy minimizer. Geochemistry, Geophysics, Geosystems 23, e2022GC010427.", "https://doi.org/10.1029/2022GC010427", Value::Null),
         ]);
     }
-    let study_area = area(&project, installed, radius_km, &mut references)?;
+    let mut study_area = area(&project, installed, radius_km, &mut references)?;
+    if let Some(history) = history::regional(&project, &study_area, installed, &mut references)?
+        && let Value::Object(fields) = &mut study_area
+    {
+        fields.insert("geological_history".into(), history);
+    }
     let area_sha256 = sha256_hex(study_area.encode().as_bytes());
     Ok(Value::object([
         ("format", FORMAT.into()),
@@ -526,6 +591,16 @@ pub(crate) fn analysis(saved: &Value, installed: &[&Pack]) -> Result<Value, Stri
     references.extend(experiment_sources);
     if format == crate::cross_section::SECTION {
         cite_section(field(&rebuilt, "result")?, &mut references)?;
+    } else if format == crate::cross_section::ASSEMBLY {
+        cite_section(
+            field(field(&rebuilt, "result")?, "section")?,
+            &mut references,
+        )?;
+        cite_source(
+            &mut references,
+            "talwani-section",
+            "Talwani, Worzel and Landisman (1959), Rapid gravity computations for two-dimensional bodies. https://doi.org/10.1029/JZ064i001p00049",
+        );
     }
     if let Some(source) = rebuilt.get("request").and_then(|r| r.get("source")) {
         if let Some(text) = source.text() {
@@ -557,13 +632,16 @@ pub(crate) fn analysis(saved: &Value, installed: &[&Pack]) -> Result<Value, Stri
             references.push(citation("analysis-source", title, url, Value::Null));
         }
     }
-    Ok(analysis_evidence(
-        rebuilt,
-        summary,
-        method,
-        references,
-        Vec::new(),
-    ))
+    let history = history::analytical(&rebuilt, &mut references)?;
+    let mut evidence = analysis_evidence(rebuilt, summary, method, references, Vec::new());
+    if let (Some(history), Value::Object(fields)) = (history, &mut evidence) {
+        fields.insert(
+            "geological_history_sha256".into(),
+            sha256_hex(history.encode().as_bytes()).into(),
+        );
+        fields.insert("geological_history".into(), history);
+    }
+    Ok(evidence)
 }
 
 fn cite_section(section: &Value, references: &mut Vec<Value>) -> Result<(), String> {

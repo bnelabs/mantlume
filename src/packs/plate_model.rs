@@ -243,6 +243,21 @@ impl Model {
         self.first..=self.last
     }
 
+    pub(crate) fn present_plate(
+        &self,
+        latitude: f64,
+        longitude: f64,
+    ) -> Result<Option<(u32, &str)>, String> {
+        if !self.age_range().contains(&0) {
+            return Ok(None);
+        }
+        let (_, frame, pin) = self.read_frame(0)?;
+        Ok(
+            super::plate_topology::containing_plate(&frame, Vec3::from_geo(latitude, longitude))?
+                .map(|plate| (plate, pin)),
+        )
+    }
+
     fn read_frame(&self, age: u32) -> Result<(Snapshot, Value, &str), String> {
         if !self.age_range().contains(&age) {
             return Err(format!(
